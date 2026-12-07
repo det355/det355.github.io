@@ -1,0 +1,189 @@
+// Small shared helpers: escaping, formatting, dates, CSV, names, statistics.
+
+export const esc = (s) =>
+  String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+export const plural = (n, s, p) => `${n} ${n === 1 ? s : p || s + "s"}`;
+export const listAnd = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+export const ord = (n) => {
+  const s = ["th", "st", "nd", "rd"], v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+};
+export const f1 = (v) => (v == null || isNaN(v) ? "" : (Math.round(v * 10) / 10).toFixed(1));
+export const f2 = (v) => (v == null || isNaN(v) ? "n/a" : v.toFixed(2).replace("-", "−"));
+export const fs = (v) => (v == null || isNaN(v) ? "" : Number.isInteger(+v) ? String(+v) : (Math.round(v * 10) / 10).toFixed(1));
+export const pct = (v) => (v == null || isNaN(v) ? "n/a" : Math.round(v * 100) + "%");
+export const signed = (v) => {
+  if (v == null) return "";
+  const s = fs(Math.abs(v));
+  return v > 0 ? "+" + s : v < 0 ? "−" + s : "±0";
+};
+export const num = (s) => {
+  if (s == null) return null;
+  if (typeof s === "number") return isFinite(s) ? s : null;
+  const t = String(s).trim();
+  if (t === "") return null;
+  const v = Number(t.replace(/[^0-9.\-]/g, ""));
+  return isFinite(v) && /\d/.test(t) ? v : null;
+};
+export const uniq = (a) => [...new Set(a)];
+export const by = (f) => (a, b) => { const x = f(a), y = f(b); return x < y ? -1 : x > y ? 1 : 0; };
+export const groupBy = (a, f) => a.reduce((m, x) => { const k = f(x); (m[k] = m[k] || []).push(x); return m; }, {});
+
+// ---------- dates (all local, YYYY-MM-DD strings) ----------
+export const iso = (d) => {
+  const x = d instanceof Date ? d : new Date(d);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+};
+export const parseDay = (s) => { const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
+export const today = () => iso(new Date());
+export const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return iso(d); };
+export const weekStart = (s) => { const d = parseDay(s); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return iso(d); }; // Monday
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const fmtDay = (s) => { if (!s) return ""; const d = parseDay(s); return `${d.getDate()} ${MON[d.getMonth()]}`; };
+export const fmtDayY = (s) => { if (!s) return ""; const d = parseDay(s); return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`; };
+export const fmtWeek = (ws) => `${fmtDay(ws)} to ${fmtDay(addDays(ws, 6))}`;
+export const fmtWhen = (t) => { if (!t) return ""; const d = new Date(t); return `${fmtDay(iso(d))} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+// Accepts 2026-09-15, 9/15/2026, 15 Sep 2026, Excel serials and Date objects. Returns YYYY-MM-DD or null.
+export function toISODate(v) {
+  if (v == null || v === "") return null;
+  if (v instanceof Date && !isNaN(v)) return iso(v);
+  if (typeof v === "number" && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 86400000)); return iso(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); }
+  const t = String(v).trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return fixYear(+m[1], +m[2], +m[3]);
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (m) return fixYear(+m[3], +m[1], +m[2]);
+  const d = new Date(t);
+  return isNaN(d) ? null : iso(d);
+}
+function fixYear(y, m, d) {
+  if (y < 100) y += 2000;
+  if (y < 1000) y = 2000 + (y % 100); // "0026" typed for 2026
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+// ---------- CSV ----------
+export function parseCSV(text) {
+  text = String(text).replace(/^﻿/, "");
+  const first = text.split(/\r?\n/).find((l) => l.trim() && !/^\s*"?\s*#/.test(l)) || "";
+  const delim = (first.match(/,/g) || []).length ? "," : (first.match(/;/g) || []).length ? ";" : first.includes("\t") ? "\t" : ",";
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); rows.push(row); }
+  return rows.filter((r) => r.some((x) => String(x).trim() !== ""));
+}
+const csvCell = (v) => { const s = v == null ? "" : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+export const toCSV = (rows) => rows.map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
+export const hkey = (h) => String(h == null ? "" : h).trim().toLowerCase().replace(/[\s\-\/]+/g, "_").replace(/[^a-z0-9_]/g, "");
+
+// ---------- names ----------
+export function cleanName(s) {
+  return String(s == null ? "" : s).replace(/^\s*[cb]\/\s*/i, "").replace(/^\d\s*c\s+/i, "").replace(/\*+\s*$/, "").replace(/\s+/g, " ").trim();
+}
+export const normLast = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[^a-z' -]/g, "").replace(/\s+/g, " ").trim();
+// "Wang, E" / "C/Wang, Ethan" / "Ethan Wang" / "Krawczyk Evan" -> {last, first}
+export function splitName(raw) {
+  const c = cleanName(raw);
+  if (c.includes(",")) { const i = c.indexOf(","); return { last: c.slice(0, i).trim(), first: c.slice(i + 1).trim() }; }
+  return { last: c, first: "" };
+}
+export function lev(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  let p = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) {
+    const c = [i];
+    for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    p = c;
+  }
+  return p[n];
+}
+const tol = (a, b) => { const L = Math.max(a.length, b.length); return L >= 7 ? 2 : L >= 5 ? 1 : 0; };
+
+// Match a free-typed name to a cadet. Returns {cadet, how} or {cadet:null, candidates}.
+export function matchCadet(raw, cadets, opts = {}) {
+  let { last, first } = splitName(raw);
+  if (opts.first) first = opts.first;
+  let L = normLast(last), F = normLast(first);
+  const tryList = (list) => {
+    let c = list;
+    if (F) { const f1 = c.filter((x) => normLast(x.first_name) === F); if (f1.length) c = f1; else { const f2 = c.filter((x) => normLast(x.first_name).startsWith(F[0])); if (f2.length) c = f2; } }
+    if (opts.as_level && c.length > 1) { const f3 = c.filter((x) => x.as_level === opts.as_level); if (f3.length) c = f3; }
+    return c;
+  };
+  let cand = cadets.filter((x) => normLast(x.last_name) === L);
+  // "Krawczyk Evan" / "Ethan Wang" with no comma: try both orders
+  if (!cand.length && !first && L.includes(" ")) {
+    const parts = L.split(" ");
+    for (const [l, f] of [[parts[0], parts.slice(1).join(" ")], [parts[parts.length - 1], parts.slice(0, -1).join(" ")]]) {
+      const c2 = cadets.filter((x) => normLast(x.last_name) === l);
+      if (c2.length) { cand = c2; F = f; break; }
+    }
+  }
+  let how = "exact";
+  if (!cand.length) {
+    cand = cadets.filter((x) => { const xl = normLast(x.last_name); const d = lev(xl, L); return d > 0 && d <= tol(xl, L); });
+    how = "close spelling";
+  }
+  if (!cand.length) return { cadet: null, candidates: [] };
+  const c = tryList(cand);
+  if (c.length === 1) return { cadet: c[0], how };
+  const active = c.filter((x) => x.status === "active");
+  if (active.length === 1) return { cadet: active[0], how };
+  return { cadet: null, candidates: c };
+}
+export const cadetName = (c) => (c ? c.last_name + (c.first_name ? ", " + c.first_name : "") : "Unknown");
+export const cadetShort = (c) => (c ? "C/" + c.last_name : "Unknown");
+
+// ---------- stats ----------
+export const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN);
+export const median = (a) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+export const sdev = (a) => { if (!a.length) return NaN; const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
+export function ranks(a) {
+  const idx = a.map((v, i) => i).sort((i, j) => a[i] - a[j]); const r = new Array(a.length); let i = 0;
+  while (i < idx.length) { let j = i; while (j + 1 < idx.length && a[idx[j + 1]] === a[idx[i]]) j++; for (let k = i; k <= j; k++) r[idx[k]] = (i + j) / 2 + 1; i = j + 1; }
+  return r;
+}
+export function spearman(a, b) {
+  if (a.length < 3) return NaN;
+  const ra = ranks(a), rb = ranks(b), ma = mean(ra), mb = mean(rb); let n = 0, da = 0, db = 0;
+  for (let i = 0; i < ra.length; i++) { n += (ra[i] - ma) * (rb[i] - mb); da += (ra[i] - ma) ** 2; db += (rb[i] - mb) ** 2; }
+  return da && db ? n / Math.sqrt(da * db) : NaN;
+}
+export function pctile(vals, v) {
+  const lower = vals.filter((x) => x < v).length, eq = vals.filter((x) => x === v).length - 1, n = vals.length - 1;
+  return n <= 0 ? 50 : Math.round(((lower + eq / 2) / n) * 100);
+}
+export function rng(seed) {
+  return function () { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ---------- misc UI ----------
+let toastTimer;
+export function toast(msg, kind = "") {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = "toast " + kind; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), kind === "err" ? 6000 : 2600);
+}
+export function download(name, data, type) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type: type || "text/plain" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+export const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+export const AS_LEVELS = ["AS100", "AS200", "AS250", "AS300", "AS400", "AS500", "AS700", "AS800"];
+export const POC_LEVELS = ["AS300", "AS400", "AS700", "AS800"];
+export const tierFor = (as) => (POC_LEVELS.includes(String(as || "").toUpperCase()) ? "POC" : "GMC");
+export const normAS = (s) => { const m = String(s || "").toUpperCase().replace(/\s+/g, "").match(/^AS?(\d{3})S?$/); return m ? "AS" + m[1] : (String(s || "").trim() || null); };

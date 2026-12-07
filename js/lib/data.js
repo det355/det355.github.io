@@ -1,0 +1,142 @@
+// Supabase connection, sign-in, and a small cache of the tables each page needs.
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { CONFIG } from "../config.js";
+
+export const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: "tigerhq-auth" },
+});
+
+export const S = {
+  me: null,          // my profile row
+  dets: [],          // detachments I can see
+  det: "all",        // detachment filter for people who cover more than one
+  t: {},             // table name -> rows
+  at: {},            // table name -> loaded time
+};
+
+// ---------- auth ----------
+export const loginEmail = (username) => `${String(username).trim().toLowerCase()}@${CONFIG.LOGIN_DOMAIN}`;
+
+export async function signIn(username, password) {
+  const { error } = await sb.auth.signInWithPassword({ email: loginEmail(username), password });
+  if (error) throw new Error(error.message === "Invalid login credentials" ? "Wrong username or password." : error.message);
+  return loadMe();
+}
+export async function signOut() {
+  await sb.auth.signOut();
+  S.me = null; S.t = {}; S.at = {};
+}
+export async function loadMe() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { S.me = null; return null; }
+  const { data, error } = await sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+  if (error) throw error;
+  S.me = data || { id: session.user.id, username: session.user.email.split("@")[0], display_name: "New account", role: "pending" };
+  const d = await sb.from("detachments").select("*").order("code");
+  S.dets = d.data || [];
+  const saved = sessionStorage.getItem("tigerhq-det");
+  S.det = S.me.all_detachments && S.dets.length > 1 ? (saved && (saved === "all" || S.dets.some((x) => String(x.id) === saved)) ? saved : "all") : String(S.me.detachment_id || (S.dets[0] && S.dets[0].id) || "all");
+  return S.me;
+}
+export async function changePassword(pw) {
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if (error) throw error;
+}
+
+// ---------- roles ----------
+export const role = () => (S.me ? S.me.role : "pending");
+export const isStaff = () => ["poc", "cadre", "admin"].includes(role());
+export const isCadre = () => ["cadre", "admin"].includes(role());
+export const isAdmin = () => role() === "admin";
+export const canSeeSensitive = (c) => isCadre() || (c && c.tier === "GMC");
+export const ROLE_LABEL = { admin: "Admin", cadre: "Cadre", poc: "POC", gmc: "GMC", pending: "No access yet" };
+
+// ---------- detachment filter ----------
+export const multiDet = () => !!(S.me && S.me.all_detachments && S.dets.length > 1);
+export const setDet = (v) => { S.det = String(v); sessionStorage.setItem("tigerhq-det", S.det); };
+export const inDet = (detId) => S.det === "all" || String(detId) === S.det;
+export const defaultDet = () => (S.det !== "all" ? Number(S.det) : S.me.detachment_id || (S.dets[0] && S.dets[0].id));
+export const detName = (id) => { const d = S.dets.find((x) => x.id === id); return d ? `Det ${d.code}` : ""; };
+
+// ---------- loading ----------
+async function selectAll(table, order, build) {
+  const out = []; const size = 1000;
+  for (let from = 0; ; from += size) {
+    let q = sb.from(table).select("*");
+    if (build) q = build(q);
+    for (const o of order) q = q.order(o, { ascending: true });
+    const { data, error } = await q.range(from, from + size - 1);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < size) break;
+  }
+  return out;
+}
+
+const TABLES = {
+  cadets: () => selectAll("cadets", ["last_name", "first_name", "id"]),
+  events: () => selectAll("events", ["event_date", "name", "id"]),
+  attendance: () => selectAll("attendance", ["event_id", "cadet_id"]),
+  pfa_tests: () => selectAll("pfa_tests", ["test_date", "name", "id"]),
+  pfa_results: () => selectAll("pfa_results", ["test_id", "cadet_id"]),
+  eval_items: () => selectAll("eval_items", ["sort", "id"]),
+  evaluations: () => selectAll("evaluations", ["eval_date", "created_at", "id"]),
+  cadet_notes: () => selectAll("cadet_notes", ["created_at", "id"]),
+  discipline: () => selectAll("discipline", ["incident_date", "created_at", "id"]),
+  weekly_reports: () => selectAll("weekly_reports", ["week_start", "detachment_id"]),
+  ranking_cycles: () => selectAll("ranking_cycles", ["created_at", "id"]),
+  ranking_submissions: () => selectAll("ranking_submissions", ["updated_at", "id"]),
+  profiles: () => selectAll("profiles", ["display_name", "id"]),
+  det_settings: () => selectAll("det_settings", ["detachment_id"]),
+};
+
+const inflight = {};
+export async function need(...names) {
+  const now = Date.now();
+  await Promise.all(names.map(async (n) => {
+    if (S.t[n] && now - (S.at[n] || 0) < 45000) return;
+    if (!inflight[n]) inflight[n] = TABLES[n]().then((rows) => { S.t[n] = rows; S.at[n] = Date.now(); }).finally(() => delete inflight[n]);
+    await inflight[n];
+  }));
+}
+export const stale = (...names) => names.forEach((n) => delete S.at[n]);
+export const T = (n) => S.t[n] || [];
+
+// Shortcuts most pages use
+export const cadetsAll = () => T("cadets").filter((c) => inDet(c.detachment_id));
+export const cadetsActive = () => cadetsAll().filter((c) => c.status === "active");
+export const cadetById = () => Object.fromEntries(T("cadets").map((c) => [c.id, c]));
+
+// Throws a readable error from a Supabase response.
+export function ok(res) {
+  if (res.error) {
+    const m = res.error.message || String(res.error);
+    throw new Error(/row-level security|permission denied/i.test(m) ? "You don't have permission to change that." : m);
+  }
+  return res.data;
+}
+
+// ---------- per-detachment settings ----------
+export const DEFAULT_SETTINGS = {
+  pfa_pass: 85,     // same starting cutoffs as the original rankings board
+  pfa_top: 95,
+  ladder_pt: [
+    { n: 1, action: "No action" },
+    { n: 2, action: "Verbal counseling" },
+    { n: 3, action: "Verbal counseling + CW/CC notification" },
+    { n: 4, action: "Cadet-level LOC + CW/CC notification to the OFC" },
+    { n: 5, action: "LOC from OFC" },
+    { n: 6, action: "LLAB failure" },
+  ],
+  ladder_llab: [
+    { n: 1, action: "CW/CC notification to the OFC" },
+    { n: 2, action: "LOC from OFC" },
+    { n: 3, action: "LLAB failure" },
+  ],
+  attendance_goal: 0.9,
+};
+export function settingsFor(detId) {
+  const row = T("det_settings").find((s) => s.detachment_id === detId);
+  return { ...DEFAULT_SETTINGS, ...(row ? row.data : {}) };
+}
+export const curSettings = () => settingsFor(defaultDet());

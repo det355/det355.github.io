@@ -1,0 +1,17 @@
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+.env
+.env.*
+
+# Never commit cadet data. Keep exports and source spreadsheets out of the repo.
+*.xlsx
+*.xls
+*.csv
+*.zip
+*.pdf
+data/
+
+.DS_Store
+node_modules/
+.claude/

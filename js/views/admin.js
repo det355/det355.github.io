@@ -1,0 +1,154 @@
+import { sb, S, need, stale, T, ok, settingsFor, DEFAULT_SETTINGS, ROLE_LABEL, detName } from "../lib/data.js";
+import { esc, toast, by, download, toCSV } from "../lib/util.js";
+import { pageHead, editDialog, confirmDialog } from "../lib/ui.js";
+
+const ROLES = ["admin", "cadre", "poc", "pending"];
+const ROLE_HELP = { admin: "Everything, plus accounts and settings", cadre: "Sees and ranks everyone, including POC", poc: "Ranks and evaluates GMC; sees attendance and PFRA for all", pending: "Signed in but sees nothing" };
+let tab = "accounts";
+
+export async function render(el) {
+  await need("profiles", "det_settings", "eval_items");
+  const d = await sb.from("detachments").select("*").order("code"); S.dets = d.data || S.dets;
+  const draw = () => {
+    const tabs = [["accounts", "Accounts"], ["settings", "Settings"], ["dets", "Detachments"], ["items", "Evaluation items"]];
+    el.innerHTML = pageHead("Admin", "Accounts, roles and detachment settings. Only admins see this page.", `<span class="seg" role="group">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span>`) + `<div id="ab"></div>`;
+    el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
+    const ab = el.querySelector("#ab");
+    ({ accounts, settings, dets, items })[tab](ab, draw);
+  };
+  draw();
+}
+
+const genPw = () => { const w = "abcdefghjkmnpqrstuvwxyz23456789"; const a = crypto.getRandomValues(new Uint32Array(12)); return [...a].map((x, i) => (i === 4 || i === 8 ? "-" : "") + w[x % w.length]).join(""); };
+const detOpts = (cur) => S.dets.map((x) => `<option value="${x.id}"${x.id === cur ? " selected" : ""}>Det ${esc(x.code)}</option>`).join("");
+const roleOpts = (cur) => ROLES.map((r) => `<option value="${r}"${r === cur ? " selected" : ""}>${ROLE_LABEL[r]}: ${ROLE_HELP[r]}</option>`).join("");
+
+function accounts(el, redraw) {
+  const ps = [...T("profiles")].sort(by((p) => ROLES.indexOf(p.role) + (p.staff_group || "") + p.display_name));
+  el.innerHTML = `<div class="toolbar"><button class="btn primary" id="new">New account</button><button class="btn" id="bulk">Create several</button><span class="sp"></span><span class="mut small">Logins are usernames. People change their own password from the menu under their name.</span></div>
+    <div class="panel tablewrap"><table class="t"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Detachment</th><th>Group</th><th></th></tr></thead><tbody>
+    ${ps.map((p) => `<tr><td><b>${esc(p.display_name)}</b>${p.active ? "" : ' <span class="tag bad">disabled</span>'}</td><td>${esc(p.username)}</td><td>${esc(ROLE_LABEL[p.role])}</td><td>${p.all_detachments ? "All" : esc(detName(p.detachment_id))}</td><td>${esc(p.staff_group || "")}</td>
+      <td class="num nowrap"><button class="btn small" data-edit="${p.id}">Edit</button> <button class="btn small" data-pw="${p.id}">Reset password</button>${p.id !== S.me.id ? ` <button class="btn small danger" data-del="${p.id}">Delete</button>` : ""}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="note" style="margin-top:12px">Group is what the rankings use for "each group equal" (for example A3/A1, A2/A5, Cadre). A shared login for a whole group works, but its ranking counts as one person.</p>`;
+  const refresh = async () => { stale("profiles"); await need("profiles"); redraw(); };
+  el.querySelector("#new").onclick = async () => {
+    const pw = genPw(); let made = null;
+    await editDialog("New account", `<div class="form">
+      <label class="f">Name shown on the site<input type="text" name="display_name" required placeholder="C/Kumar, J"></label>
+      <label class="f">Username<input type="text" name="username" required pattern="[a-z0-9._\\-]{3,32}" placeholder="jkumar" autocapitalize="none"></label>
+      <label class="f">Starting password<input type="text" name="password" required minlength="8" value="${pw}"></label>
+      <label class="f">Group<input type="text" name="staff_group" placeholder="A3/A1"></label>
+      <label class="f wide">Role<select name="role">${roleOpts("poc")}</select></label>
+      <label class="f">Detachment<select name="detachment_id">${detOpts(S.me.detachment_id)}</select></label>
+      <label class="check"><input type="checkbox" name="all"> Sees every detachment</label></div>
+      <p class="note">Usernames: lowercase letters, numbers, dot, dash or underscore. Give the person their password in person or by text, and ask them to change it.</p>`, async (f) => {
+      ok(await sb.rpc("admin_create_user", { p_username: f.username.trim().toLowerCase(), p_display_name: f.display_name, p_password: f.password, p_role: f.role, p_detachment: Number(f.detachment_id), p_all_detachments: !!f.all, p_group: f.staff_group || null }));
+      made = f;
+    }, { wide: true, okText: "Create" });
+    if (made) { toast(`Created ${made.username}.`); refresh(); }
+  };
+  el.querySelector("#bulk").onclick = async () => {
+    let created = [];
+    await editDialog("Create several accounts", `<p class="note">One person per line: <b>name, username, role, group</b>. Role is admin, cadre or poc. Passwords are made up for you and shown once at the end so you can print or download them.</p>
+      <textarea name="lines" style="min-height:200px" placeholder="C/Ngo, S, sngo, poc, A3/A1&#10;C/Bury, M, mbury, poc, A2/A5&#10;Capt Smith, jsmith, cadre, Cadre"></textarea>
+      <div class="form" style="margin-top:10px"><label class="f">Detachment<select name="detachment_id">${detOpts(S.me.detachment_id)}</select></label></div>`, async (f) => {
+      const rows = f.lines.split(/\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+        const parts = l.split(",").map((x) => x.trim());
+        // the name itself may contain a comma ("C/Ngo, S"): role is the 2nd-to-last field, username the one before it
+        const group = parts.pop(), role = parts.pop(), username = parts.pop();
+        return { display_name: parts.join(", "), username: (username || "").toLowerCase(), role: (role || "").toLowerCase(), group };
+      });
+      const badRow = rows.find((r) => !r.display_name || !/^[a-z0-9._-]{3,32}$/.test(r.username) || !ROLES.includes(r.role));
+      if (badRow) throw new Error(`Check this line: ${badRow.display_name || "?"}, ${badRow.username || "?"}, ${badRow.role || "?"}`);
+      for (const r of rows) {
+        if (created.some((c) => c.username === r.username)) continue;
+        const pw = genPw();
+        const res = await sb.rpc("admin_create_user", { p_username: r.username, p_display_name: r.display_name, p_password: pw, p_role: r.role, p_detachment: Number(f.detachment_id), p_all_detachments: false, p_group: r.group || null });
+        created.push({ ...r, password: res.error ? "" : pw, error: res.error ? res.error.message : "" });
+      }
+    }, { wide: true, okText: "Create accounts" });
+    if (created.length) {
+      await refresh();
+      const okRows = created.filter((c) => !c.error);
+      const box = document.createElement("div");
+      box.className = "panel"; box.style.marginTop = "18px";
+      box.innerHTML = `<h2>New logins</h2><p class="note">Shown once. Print or download now; passwords can't be looked up later, only reset.</p><table class="t"><thead><tr><th>Name</th><th>Username</th><th>Password</th><th>Role</th><th></th></tr></thead><tbody>${created.map((c) => `<tr><td>${esc(c.display_name)}</td><td><b>${esc(c.username)}</b></td><td><code>${esc(c.password)}</code></td><td>${esc(c.role)}</td><td class="err">${esc(c.error)}</td></tr>`).join("")}</tbody></table>
+        <div class="toolbar" style="margin-top:12px"><button class="btn" id="dl">Download CSV</button><button class="btn" onclick="window.print()">Print</button></div>`;
+      el.prepend(box);
+      box.querySelector("#dl").onclick = () => download("new-logins.csv", toCSV([["name", "username", "password", "role", "group"], ...okRows.map((c) => [c.display_name, c.username, c.password, c.role, c.group || ""])]), "text/csv");
+    }
+  };
+  el.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = async () => {
+    const p = T("profiles").find((x) => x.id === b.dataset.edit);
+    const okd = await editDialog(`Edit ${p.display_name}`, `<div class="form">
+      <label class="f">Name<input type="text" name="display_name" required value="${esc(p.display_name)}"></label>
+      <label class="f">Group<input type="text" name="staff_group" value="${esc(p.staff_group || "")}"></label>
+      <label class="f wide">Role<select name="role">${roleOpts(p.role)}</select></label>
+      <label class="f">Detachment<select name="detachment_id">${detOpts(p.detachment_id)}</select></label>
+      <label class="check"><input type="checkbox" name="all"${p.all_detachments ? " checked" : ""}> Sees every detachment</label>
+      <label class="check"><input type="checkbox" name="active"${p.active ? " checked" : ""}> Can sign in and see data</label></div>
+      ${p.id === S.me.id ? `<p class="note">This is your own account. Keep at least one admin.</p>` : ""}`, async (f) => {
+      ok(await sb.from("profiles").update({ display_name: f.display_name.trim(), staff_group: f.staff_group.trim() || null, role: f.role, detachment_id: Number(f.detachment_id), all_detachments: !!f.all, active: !!f.active }).eq("id", p.id));
+    }, { wide: true });
+    if (okd) { toast("Saved."); refresh(); }
+  }));
+  el.querySelectorAll("[data-pw]").forEach((b) => (b.onclick = async () => {
+    const p = T("profiles").find((x) => x.id === b.dataset.pw);
+    let pw = null;
+    await editDialog(`New password for ${p.display_name}`, `<label class="f">Password<input type="text" name="password" required minlength="8" value="${genPw()}"></label><p class="note">Tell them the new password and ask them to change it after signing in.</p>`, async (f) => {
+      ok(await sb.rpc("admin_set_password", { p_user: p.id, p_password: f.password })); pw = f.password;
+    }, { okText: "Set password" });
+    if (pw) toast(`Password reset for ${p.username}.`);
+  }));
+  el.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+    const p = T("profiles").find((x) => x.id === b.dataset.del);
+    if (!(await confirmDialog(`Delete ${p.display_name}'s account?`, "Their login is removed and their ranking lists are deleted. Evaluations and notes they wrote stay. To keep everything, edit the account and untick 'Can sign in' instead."))) return;
+    try { ok(await sb.rpc("admin_delete_user", { p_user: p.id })); toast("Deleted."); refresh(); } catch (e) { toast(e.message, "err"); }
+  }));
+}
+
+function settings(el, redraw) {
+  el.innerHTML = S.dets.map((d) => {
+    const s = settingsFor(d.id);
+    const lad = (l) => l.map((r) => `${r.n} | ${r.action}`).join("\n");
+    return `<form class="panel section" data-det="${d.id}"><h2>Det ${esc(d.code)}</h2><div class="form">
+      <label class="f">PFRA: flag below<input type="number" step="0.5" name="pfa_pass" value="${s.pfa_pass}"></label>
+      <label class="f">PFRA: highlight at or above<input type="number" step="0.5" name="pfa_top" value="${s.pfa_top}"></label>
+      <label class="f">Attendance goal (%)<input type="number" name="attendance_goal" value="${Math.round(s.attendance_goal * 100)}"></label>
+      <label class="f wide">Unexcused PT ladder: <span class="mut">count | action, one per line</span><textarea name="ladder_pt" style="min-height:140px">${esc(lad(s.ladder_pt))}</textarea></label>
+      <label class="f wide">Unexcused LLAB ladder<textarea name="ladder_llab">${esc(lad(s.ladder_llab))}</textarea></label>
+    </div><div class="toolbar"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-reset>Back to defaults</button></div></form>`;
+  }).join("");
+  const parseLad = (t) => t.split(/\n/).map((l) => l.split("|")).filter((x) => x.length >= 2 && /\d/.test(x[0])).map(([n, ...a]) => ({ n: parseInt(n, 10), action: a.join("|").trim() }));
+  el.querySelectorAll("form[data-det]").forEach((f) => {
+    const det = Number(f.dataset.det);
+    const save = async (data) => {
+      try { ok(await sb.from("det_settings").upsert({ detachment_id: det, data }, { onConflict: "detachment_id" })); stale("det_settings"); await need("det_settings"); toast("Settings saved."); redraw(); } catch (e) { toast(e.message, "err"); }
+    };
+    f.onsubmit = (e) => { e.preventDefault(); save({ pfa_pass: +f.pfa_pass.value, pfa_top: +f.pfa_top.value, attendance_goal: +f.attendance_goal.value / 100, ladder_pt: parseLad(f.ladder_pt.value), ladder_llab: parseLad(f.ladder_llab.value) }); };
+    f.querySelector("[data-reset]").onclick = () => save({ ...DEFAULT_SETTINGS });
+  });
+}
+
+function dets(el, redraw) {
+  el.innerHTML = `<div class="toolbar"><button class="btn primary" id="addDet">Add detachment</button></div><div class="panel"><table class="t"><thead><tr><th>Code</th><th>Name</th><th>Nickname</th><th></th></tr></thead><tbody>${S.dets.map((d) => `<tr><td><b>${esc(d.code)}</b></td><td>${esc(d.name)}</td><td>${esc(d.nickname || "")}</td><td class="num"><button class="btn small" data-ed="${d.id}">Edit</button></td></tr>`).join("")}</tbody></table></div>
+    <p class="note" style="margin-top:12px">To give a commander both detachments, edit their account and tick "Sees every detachment". Everyone else sees only their own.</p>`;
+  const dlg = (d) => editDialog(d ? "Edit detachment" : "Add detachment", `<div class="form"><label class="f">Number<input type="text" name="code" required value="${esc(d ? d.code : "")}" placeholder="365"></label><label class="f">Name<input type="text" name="name" required value="${esc(d ? d.name : "")}" placeholder="AFROTC Detachment 365"></label><label class="f">Nickname<input type="text" name="nickname" value="${esc(d ? d.nickname || "" : "")}"></label></div>`, async (f) => {
+    const row = { code: f.code.trim(), name: f.name.trim(), nickname: f.nickname.trim() || null };
+    if (d) ok(await sb.from("detachments").update(row).eq("id", d.id)); else ok(await sb.from("detachments").insert(row));
+    const x = await sb.from("detachments").select("*").order("code"); S.dets = x.data || S.dets;
+  }).then((x) => x && redraw());
+  el.querySelector("#addDet").onclick = () => dlg(null);
+  el.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => dlg(S.dets.find((d) => d.id === Number(b.dataset.ed)))));
+}
+
+function items(el, redraw) {
+  const its = [...T("eval_items")].sort(by((i) => i.sort));
+  el.innerHTML = `<div class="toolbar"><button class="btn primary" id="addIt">Add item</button><span class="mut small">These are the rows on the evaluation form. Untick to retire an item; past evaluations keep their ratings.</span></div><div class="panel"><table class="t"><thead><tr><th>Code</th><th>Text</th><th>Kind</th><th>On the form</th></tr></thead><tbody>${its.map((i) => `<tr><td><b>${esc(i.code)}</b></td><td>${esc(i.label)}</td><td>${i.kind === "sob" ? "SOB" : "Trait"}</td><td><input type="checkbox" data-act="${i.id}"${i.active ? " checked" : ""}></td></tr>`).join("")}</tbody></table></div>`;
+  el.querySelectorAll("[data-act]").forEach((c) => (c.onchange = async () => { try { ok(await sb.from("eval_items").update({ active: c.checked }).eq("id", Number(c.dataset.act))); stale("eval_items"); await need("eval_items"); } catch (e) { toast(e.message, "err"); } }));
+  el.querySelector("#addIt").onclick = () => editDialog("Add evaluation item", `<div class="form"><label class="f">Code<input type="text" name="code" required placeholder="8.1"></label><label class="f">Kind<select name="kind"><option value="sob">SOB</option><option value="trait">Trait</option></select></label><label class="f wide">Text<input type="text" name="label" required></label></div>`, async (f) => {
+    ok(await sb.from("eval_items").insert({ code: f.code.trim(), label: f.label.trim(), kind: f.kind, sort: (Math.max(0, ...its.map((i) => i.sort)) + 10) }));
+    stale("eval_items"); await need("eval_items");
+  }).then((x) => x && redraw());
+}
