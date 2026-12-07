@@ -387,6 +387,11 @@ alter table public.ranking_entries     enable row level security;
 
 -- Nobody signed out reads anything.
 revoke all on all tables in schema public from anon;
+-- Signed-in users need table privileges; row-level security still decides which rows.
+-- (New Supabase projects no longer grant these automatically.)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
 
 -- Detachments: names are readable by anyone signed in.
 create policy det_read on public.detachments for select to authenticated using (true);
