@@ -3,8 +3,8 @@
 // change is enforced by the database rules, not by keeping this key secret.
 // Never put the "service_role" / "secret" key here.
 export const CONFIG = {
-  SUPABASE_URL: "https://YOUR-PROJECT-REF.supabase.co",
-  SUPABASE_KEY: "REPLACE_WITH_ANON_KEY",
+  SUPABASE_URL: "https://zmluyraczfhrymqtarxh.supabase.co",
+  SUPABASE_KEY: "sb_publishable_iR93JlDD63VlTm1DYDCrVg_4Z84MrTK",
 
   SITE_NAME: "Tiger HQ",
   UNIT_LINE: "AFROTC Detachment 355",
