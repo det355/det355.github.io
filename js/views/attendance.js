@@ -1,10 +1,20 @@
-import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet, detName } from "../lib/data.js";
+import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet, detName, termsFor, termOf, sameTerm } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural, parseDay } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons } from "../lib/ui.js";
 import { ATT, ATT_ORDER, attendanceStats, attKey, eventApplies, ladderAction } from "../lib/calc.js";
 
 const st = { q: "", as: "", tier: "", school: "" };
-let tab = "events", asOf = today();
+let tab = "events", asOf = today(), termRef = null; // termRef: a date inside the semester being viewed (null = the current one)
+
+// Semester picker, shown once a detachment has more than one semester.
+const termDate = (t) => t.start || t.first || "0001-01-01";
+const termPicker = () => {
+  const ts = termsFor(defaultDet());
+  if (ts.length < 2) return "";
+  const cur = termOf(defaultDet(), termRef || today()).start;
+  return `<label class="f" style="flex-direction:row;align-items:center;gap:8px">Semester <select id="term">${[...ts].reverse().map((t) => `<option value="${termDate(t)}"${t.start === cur ? " selected" : ""}>${esc(t.name)}${t.start === termOf(defaultDet(), today()).start ? " (current)" : ""}</option>`).join("")}</select></label>`;
+};
+const wireTerm = (el, redraw) => { const t = el.querySelector("#term"); if (t) t.onchange = () => { termRef = t.value; redraw(); }; };
 
 export async function render(el, r) {
   await need("cadets", "events", "attendance", "det_settings");
@@ -24,15 +34,16 @@ export async function render(el, r) {
 }
 
 const events = () => T("events").filter((e) => inDet(e.detachment_id));
+const termEvents = () => sameTerm(events(), termRef || today());
 const applicable = (ev) => cadetsAll().filter((c) => c.detachment_id === ev.detachment_id && eventApplies(ev, c));
 
 // ---------------------------------------------------------------- events list
 function eventsView(el) {
-  const evs = [...events()].sort(by((e) => e.event_date + e.name)).reverse();
+  const evs = [...termEvents()].sort(by((e) => e.event_date + e.name)).reverse();
   const A = attKey(T("attendance"));
   const weeks = groupBy(evs, (e) => weekStart(e.event_date));
   const draw = () => {
-    el.innerHTML = `<div class="toolbar"><button class="btn primary" id="addWeek">Add a week of events</button><button class="btn" id="addEv">Add one event</button><span class="sp"></span><a class="btn" href="#/import">Import tracker</a></div>` +
+    el.innerHTML = `<div class="toolbar"><button class="btn primary" id="addWeek">Add a week of events</button><button class="btn" id="addEv">Add one event</button><span class="sp"></span>${termPicker()}<a class="btn" href="#/import">Import tracker</a></div>` +
       (evs.length ? Object.entries(weeks).map(([ws, list]) => `<div class="panel section"><h2>${esc(fmtWeek(ws))}</h2><div class="tablewrap"><table class="t"><thead><tr><th>Date</th><th>Event</th><th>Type</th>${multiDet() ? "<th>Det</th>" : ""}<th class="num">Marked</th><th class="num">Attended</th><th class="num">Unexcused</th><th></th></tr></thead><tbody>
         ${list.map((ev) => {
           const cs = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
@@ -46,6 +57,7 @@ function eventsView(el) {
         }).join("")}</tbody></table></div></div>`).join("")
         : `<div class="panel empty">No events yet. Add this week's PT and LLAB, or import the F2026 attendance tracker on the Import page.</div>`);
     el.querySelector("#addWeek").onclick = () => addWeekDialog().then((x) => x && rerender(el));
+    wireTerm(el, () => rerender(el));
     el.querySelector("#addEv").onclick = () => eventDialog(null).then((x) => x && rerender(el));
     el.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => eventDialog(T("events").find((e) => e.id === b.dataset.edit)).then((x) => x && rerender(el))));
   };
@@ -54,7 +66,8 @@ function eventsView(el) {
 const rerender = (el) => eventsView(el);
 
 function nextWeekNumber() {
-  const nums = events().map((e) => (e.name.match(/(\d+)(?:\.\d)?\s*$/) || [])[1]).filter(Boolean).map(Number);
+  // Counts within the current semester, so a new semester starts again at week 1.
+  const nums = sameTerm(events(), today()).map((e) => (e.name.match(/(\d+)(?:\.\d)?\s*$/) || [])[1]).filter(Boolean).map(Number);
   return nums.length ? Math.max(...nums) + 1 : 1;
 }
 
@@ -172,7 +185,7 @@ function patchLocal(eid, cid, patch) {
 const tst = { q: "", as: "", tier: "", school: "", status: "" };
 function trackerView(el) {
   const draw = () => {
-    const evs = [...events()].sort(by((e) => e.event_date + e.name));
+    const evs = [...termEvents()].sort(by((e) => e.event_date + e.name));
     const A = attKey(T("attendance"));
     const cad = applyFilter(cadetsAll(), tst).sort(by((c) => (c.school || "~") + "|" + c.last_name));
     const bySchool = groupBy(cad, (c) => c.school || "No school set");
@@ -185,13 +198,14 @@ function trackerView(el) {
       return `<td>${a ? `<span class="chip ${ATT[a.status].cls}" title="${esc(ev.name)}: ${ATT[a.status].label}${a.note ? " (" + esc(a.note) + ")" : ""}">${ATT[a.status].short}</span>` : ""}</td>`;
     };
     const pc = (v) => v == null ? `<td class="num mut">n/a</td>` : `<td class="num"><b class="${v < goal ? "neg" : ""}">${pct(v)}</b></td>`;
-    el.innerHTML = filterBar(cadetsAll(), tst, `<span class="sp"></span>${exportButtons("tracker")}`) +
+    el.innerHTML = filterBar(cadetsAll(), tst, `<span class="sp"></span>${termPicker()}${exportButtons("tracker")}`) +
       `<div class="panel tablewrap" style="max-height:75vh;overflow:auto">${evs.length && cad.length ? `<table class="matrix"><thead><tr><th></th>${evs.map((e) => `<th class="ev" title="${esc(e.name)} ${esc(fmtDay(e.event_date))}"><a href="#/attendance/event/${e.id}">${esc(e.name)}</a></th>`).join("")}<th>PT %</th><th>LLAB %</th><th>Unx</th></tr>
         <tr><th></th>${evs.map((e) => `<th style="font-size:10px">${esc(fmtDay(e.event_date).replace(" ", " "))}</th>`).join("")}<th></th><th></th><th></th></tr></thead><tbody>
         ${Object.entries(bySchool).map(([s, list]) => `<tr class="grp"><td colspan="${evs.length + 4}">${esc(s)}</td></tr>` + list.map((c) => { const x = stats[c.id]; const unx = x.PT.unx + x.LLAB.unx; return `<tr><td class="nm"><a href="#/cadet/${c.id}">${esc(c.last_name)}${c.first_name ? ", " + esc(c.first_name) : ""}</a>${c.status !== "active" ? ` <span class="tag">${esc(c.status)}</span>` : ""}</td>${evs.map((e) => cell(e, c)).join("")}${pc(x.PT.pct)}${pc(x.LLAB.pct)}<td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td></tr>`; }).join("")).join("")}
         </tbody></table>` : `<div class="empty">Nothing to show yet.</div>`}</div>
       <p class="legend">${ATT_ORDER.map((k) => `<span><span class="chip ${ATT[k].cls}">${ATT[k].short}</span> ${ATT[k].label}</span>`).join("")}<span><span class="chip a-nr">·</span> Not required for this AS level</span></p>`;
     wireFilter(el, tst, draw);
+    wireTerm(el, draw);
     el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows("Attendance tracker", [
       ["Last name", "First name", "AS level", "School", ...evs.map((e) => `${e.name} (${e.event_date})`), "PT %", "LLAB %", "Unexcused PT", "Unexcused LLAB"],
       ...cad.map((c) => { const x = stats[c.id]; return [c.last_name, c.first_name, c.as_level || "", c.school || "", ...evs.map((e) => { const a = A[e.id + "|" + c.id]; return a ? ATT[a.status].label : c.detachment_id === e.detachment_id && !eventApplies(e, c) ? "Not required" : ""; }), x.PT.pct == null ? "" : Math.round(x.PT.pct * 1000) / 10, x.LLAB.pct == null ? "" : Math.round(x.LLAB.pct * 1000) / 10, x.PT.unx, x.LLAB.unx]; }),
@@ -202,7 +216,8 @@ function trackerView(el) {
 
 // ---------------------------------------------------------------- ladder
 export function ladderData(asOfDate, detId) {
-  const evs = T("events").filter((e) => (detId ? e.detachment_id === detId : inDet(e.detachment_id)));
+  // Only the semester that asOfDate falls in: the ladder starts over each semester.
+  const evs = sameTerm(T("events").filter((e) => (detId ? e.detachment_id === detId : inDet(e.detachment_id))), asOfDate);
   const A = attKey(T("attendance"));
   const weekAgo = addDays(asOfDate, -7);
   const cad = cadetsAll().filter((c) => c.status === "active" && (!detId || c.detachment_id === detId));
@@ -224,7 +239,7 @@ function ladderView(el) {
         return `<tr><td style="width:46%"><b>${r.n}${r.n === max ? "+" : ""}</b> <span class="mut">${esc(r.action)}</span></td><td>${hit.length ? hit.map((x) => `<a href="#/cadet/${x.c.id}" class="${x[key + "New"] ? "tag warn" : ""}" style="margin-right:8px">C/${esc(x.c.last_name)}</a>`).join("") : '<span class="mut">None</span>'}</td></tr>`;
       }).join("")}</tbody></table></div>`;
     };
-    el.innerHTML = `<div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Counts as of <input type="date" id="asOf" value="${asOf}"></label><span class="mut small">Highlighted names moved up in the 7 days before this date. Rungs and actions are set on the Admin page.</span><span class="sp"></span>${exportButtons("ladder")}</div>
+    el.innerHTML = `<div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Counts as of <input type="date" id="asOf" value="${asOf}"></label><span class="mut small">${esc(termOf(defaultDet(), asOf).name)} only. Highlighted names moved up in the 7 days before this date. Rungs and actions are set on the Admin page.</span><span class="sp"></span>${exportButtons("ladder")}</div>
       <div class="grid2">${col("pt", s.ladder_pt, "Unexcused PT absences")}${col("llab", s.ladder_llab, "Unexcused LLAB absences")}</div>`;
     el.querySelector("#asOf").onchange = (e) => { asOf = e.target.value || today(); draw(); };
     el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows(`Unexcused ladder ${asOf}`, [["Last name", "First name", "AS level", "Unexcused PT", "PT action", "Unexcused LLAB", "LLAB action"],

@@ -140,3 +140,27 @@ export function settingsFor(detId) {
   return { ...DEFAULT_SETTINGS, ...(row ? row.data : {}) };
 }
 export const curSettings = () => settingsFor(defaultDet());
+
+// ---------- semesters ----------
+// det_settings.data.terms = [{ name, start: "YYYY-MM-DD" }]. A date belongs to the last semester that started on
+// or before it. Attendance percentages, the unexcused ladder and week numbers count within one semester only.
+export const guessTerm = (d) => { const m = +d.slice(5, 7), y = d.slice(0, 4); return (m >= 8 ? "Fall " : m >= 6 ? "Summer " : "Spring ") + y; };
+export function termsFor(detId) {
+  const ts = [...(settingsFor(detId).terms || [])].filter((t) => t && t.start).sort((a, b) => (a.start < b.start ? -1 : 1));
+  const first = T("events").filter((e) => e.detachment_id === detId).reduce((m, e) => (!m || e.event_date < m ? e.event_date : m), "");
+  // Events from before the first recorded semester count as one earlier semester, named from its first event.
+  if (!ts.length || (first && first < ts[0].start)) ts.unshift({ name: first ? guessTerm(first) : "This semester", start: "", first, implicit: true });
+  return ts;
+}
+export function termOf(detId, date) {
+  const ts = termsFor(detId);
+  let t = ts[0];
+  for (const x of ts) if (x.start <= date) t = x;
+  return t;
+}
+// Keep only the events in the same semester (of their own detachment) as the given date.
+export function sameTerm(evs, date) {
+  const cache = {};
+  const key = (det, d) => { const ts = (cache[det] ||= termsFor(det)); let k = ts[0].start; for (const x of ts) if (x.start <= d) k = x.start; return k; };
+  return evs.filter((e) => key(e.detachment_id, e.event_date) === key(e.detachment_id, date));
+}

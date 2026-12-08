@@ -1,5 +1,5 @@
-import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, inDet, settingsFor, detName, multiDet } from "../lib/data.js";
-import { esc, toast, fs, f1, signed, ord, fmtDay, by, pct, plural } from "../lib/util.js";
+import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, inDet, settingsFor, detName, multiDet, sameTerm, termOf } from "../lib/data.js";
+import { esc, toast, fs, f1, signed, ord, fmtDay, by, pct, plural, today } from "../lib/util.js";
 import { asTag, editDialog, confirmDialog } from "../lib/ui.js";
 import { attendanceStats, attKey, ATT, pfaSummary, RATING, FOLLOW, overallOf, eventApplies, THIRDS } from "../lib/calc.js";
 import { cadetDialog, deleteCadet } from "./roster.js";
@@ -12,7 +12,9 @@ export async function render(el, r) {
   if (!c) { el.innerHTML = `<div class="panel empty">Cadet not found. <a href="#/roster">Roster</a></div>`; return; }
   const sens = canSeeSensitive(c);
   const s = settingsFor(c.detachment_id);
-  const evs = T("events").filter((e) => e.detachment_id === c.detachment_id).sort(by((e) => e.event_date));
+  // Attendance counts for the current semester only.
+  const evs = sameTerm(T("events").filter((e) => e.detachment_id === c.detachment_id), today()).sort(by((e) => e.event_date));
+  const term = termOf(c.detachment_id, today());
   const A = attKey(T("attendance"));
   const at = attendanceStats(c, evs, A);
   const P = pfaSummary([c], T("pfa_tests").filter((t) => t.detachment_id === c.detachment_id), T("pfa_results"));
@@ -34,7 +36,7 @@ export async function render(el, r) {
       <div><span>Latest PFRA</span><b class="${p.latest == null || p.latest < s.pfa_pass ? "neg" : ""}">${p.latest == null ? "None" : fs(p.latest)}</b></div>${sens ? `<div><span>Latest evaluation</span><b>${color ? `<span class="chip ${RATING[color].cls}">${RATING[color].label}</span>` : "None"}</b></div>` : ""}</div></header>
     <div id="rk"></div>
     <div class="grid2">
-      <section class="panel"><h2>Attendance</h2><p class="note">${plural(at.PT.unx, "unexcused PT absence")}, ${plural(at.LLAB.unx, "unexcused LLAB absence")}. ${at.PT.exc + at.LLAB.exc} excused.</p>
+      <section class="panel"><h2>Attendance</h2><p class="note">${esc(term.name)}: ${plural(at.PT.unx, "unexcused PT absence")}, ${plural(at.LLAB.unx, "unexcused LLAB absence")}. ${at.PT.exc + at.LLAB.exc} excused.</p>
         ${misses.length ? `<table class="t"><tbody>${misses.map(({ e, a }) => `<tr><td class="nowrap">${esc(fmtDay(e.event_date))}</td><td>${esc(e.name)}</td><td><span class="chip ${ATT[a.status].cls}">${ATT[a.status].label}</span></td><td class="mut small">${esc(a.note || "")}</td></tr>`).join("")}</tbody></table>` : `<p class="mut">No absences recorded.</p>`}</section>
       <section class="panel"><h2>PFRA</h2>${P.tests.length ? `<table class="t"><thead><tr><th>Test</th><th>Date</th><th class="num">Push</th><th class="num">Sit</th><th>Run</th><th class="num">Score</th></tr></thead><tbody>${P.tests.map((t, i) => { const r0 = p.recs[i]; return `<tr><td>${esc(t.name)}</td><td>${esc(fmtDay(t.test_date))}</td><td class="num">${r0 ? fs(r0.pushups) : ""}</td><td class="num">${r0 ? fs(r0.situps) : ""}</td><td>${r0 ? esc(r0.run_time || "") : ""}</td><td class="num">${p.sc[i] != null ? `<b class="${p.sc[i] < s.pfa_pass ? "neg" : ""}">${fs(p.sc[i])}</b>` : r0 ? `<span class="mut">${esc(r0.status)}</span>` : '<span class="mut">no record</span>'}</td></tr>`; }).join("")}</tbody></table>${p.delta != null ? `<p class="note" style="margin-top:10px">Change since first complete score: <b class="${p.delta > 0 ? "pos" : p.delta < 0 ? "neg" : ""}">${signed(p.delta)}</b></p>` : ""}` : `<p class="mut">No tests on file.</p>`}</section>
     </div>

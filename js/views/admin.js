@@ -1,5 +1,5 @@
-import { sb, S, need, stale, T, ok, settingsFor, DEFAULT_SETTINGS, ROLE_LABEL, detName } from "../lib/data.js";
-import { esc, toast, by, download, toCSV } from "../lib/util.js";
+import { sb, S, need, stale, T, ok, settingsFor, DEFAULT_SETTINGS, ROLE_LABEL, detName, termsFor, termOf, guessTerm } from "../lib/data.js";
+import { esc, toast, by, download, toCSV, today, addDays, weekStart, fmtDayY } from "../lib/util.js";
 import { pageHead, editDialog, confirmDialog } from "../lib/ui.js";
 
 const ROLES = ["admin", "cadre", "poc", "pending"];
@@ -108,11 +108,44 @@ function accounts(el, redraw) {
   }));
 }
 
+const rawData = (det) => (T("det_settings").find((x) => x.detachment_id === det) || {}).data || {};
+const saveData = async (det, data) => { ok(await sb.from("det_settings").upsert({ detachment_id: det, data }, { onConflict: "detachment_id" })); stale("det_settings"); await need("det_settings"); };
+
+// Semesters: starting one resets attendance percentages, the unexcused ladder and week numbers from its first day.
+function semesters(d) {
+  const ts = termsFor(d.id), cur = termOf(d.id, today());
+  return `<div class="panel section"><h2>Semesters · Det ${esc(d.code)}</h2>
+    <p class="note">Attendance percentages, the unexcused ladder and "Add a week of events" count within one semester, so a new semester starts again at week 1 (PT 1.1, LLAB 1). Earlier semesters stay on the site: pick them from the Semester menu on the Attendance page.</p>
+    <table class="t"><thead><tr><th>Semester</th><th>Starts</th><th></th></tr></thead><tbody>${[...ts].reverse().map((t) => `<tr><td><b>${esc(t.name)}</b>${t.start === cur.start ? ' <span class="tag">current</span>' : ""}</td><td>${t.start ? esc(fmtDayY(t.start)) : `<span class="mut">${t.first ? `first event ${esc(fmtDayY(t.first))}` : "no events yet"}</span>`}</td><td class="num">${t.implicit ? "" : `<button class="btn small danger" data-delterm="${d.id}|${t.start}">Remove</button>`}</td></tr>`).join("")}</tbody></table>
+    <div class="toolbar" style="margin-top:12px"><button class="btn primary" data-newterm="${d.id}">Start a new semester</button></div></div>`;
+}
+async function newSemester(det, redraw) {
+  const ts = termsFor(det), last = ts[ts.length - 1];
+  const t0 = today(), m = +t0.slice(5, 7);
+  const name = m >= 11 ? `Spring ${+t0.slice(0, 4) + 1}` : m <= 1 ? `Spring ${t0.slice(0, 4)}` : guessTerm(t0);
+  let done = null;
+  await editDialog("Start a new semester", `<div class="form">
+      <label class="f">Name<input type="text" name="name" required value="${esc(name)}"></label>
+      <label class="f">First day<input type="date" name="start" required value="${weekStart(t0)}"></label></div>
+    <p class="note" style="margin-top:12px">From the first day on, attendance percentages and the unexcused ladder start from zero, and the next "Add a week of events" is week 1. Nothing is deleted: ${esc(last.name)} stays viewable from the Semester menu on the Attendance page.</p>`, async (f) => {
+    const start = f.start, nm = f.name.trim();
+    if (!nm || !start) throw new Error("Give the semester a name and a first day.");
+    const kept = ts.filter((t) => !t.implicit);
+    if (kept.some((t) => t.start >= start)) throw new Error(`The first day has to be after ${fmtDayY(kept[kept.length - 1].start)}, when ${kept[kept.length - 1].name} started.`);
+    if (last.implicit && last.first && last.first >= start) throw new Error(`The first day has to be after ${fmtDayY(last.first)}, the first event of ${last.name}.`);
+    // Record the semester so far too, so it keeps its own name.
+    const earlier = ts.filter((t) => t.implicit && t.first).map((t) => ({ name: t.name, start: weekStart(t.first) }));
+    await saveData(det, { ...rawData(det), terms: [...earlier, ...kept.map(({ name, start }) => ({ name, start })), { name: nm, start }] });
+    done = nm;
+  }, { okText: "Start semester" });
+  if (done) { toast(`${done} started.`); redraw(); }
+}
+
 function settings(el, redraw) {
   el.innerHTML = S.dets.map((d) => {
     const s = settingsFor(d.id);
     const lad = (l) => l.map((r) => `${r.n} | ${r.action}`).join("\n");
-    return `<form class="panel section" data-det="${d.id}"><h2>Det ${esc(d.code)}</h2><div class="form">
+    return semesters(d) + `<form class="panel section" data-det="${d.id}"><h2>Det ${esc(d.code)}</h2><div class="form">
       <label class="f">PFRA: flag below<input type="number" step="0.5" name="pfa_pass" value="${s.pfa_pass}"></label>
       <label class="f">PFRA: highlight at or above<input type="number" step="0.5" name="pfa_top" value="${s.pfa_top}"></label>
       <label class="f">Attendance goal (%)<input type="number" name="attendance_goal" value="${Math.round(s.attendance_goal * 100)}"></label>
@@ -123,12 +156,20 @@ function settings(el, redraw) {
   const parseLad = (t) => t.split(/\n/).map((l) => l.split("|")).filter((x) => x.length >= 2 && /\d/.test(x[0])).map(([n, ...a]) => ({ n: parseInt(n, 10), action: a.join("|").trim() }));
   el.querySelectorAll("form[data-det]").forEach((f) => {
     const det = Number(f.dataset.det);
+    // Keep keys this form doesn't edit (the semester list).
     const save = async (data) => {
-      try { ok(await sb.from("det_settings").upsert({ detachment_id: det, data }, { onConflict: "detachment_id" })); stale("det_settings"); await need("det_settings"); toast("Settings saved."); redraw(); } catch (e) { toast(e.message, "err"); }
+      try { await saveData(det, { ...rawData(det), ...data }); toast("Settings saved."); redraw(); } catch (e) { toast(e.message, "err"); }
     };
     f.onsubmit = (e) => { e.preventDefault(); save({ pfa_pass: +f.pfa_pass.value, pfa_top: +f.pfa_top.value, attendance_goal: +f.attendance_goal.value / 100, ladder_pt: parseLad(f.ladder_pt.value), ladder_llab: parseLad(f.ladder_llab.value) }); };
     f.querySelector("[data-reset]").onclick = () => save({ ...DEFAULT_SETTINGS });
   });
+  el.querySelectorAll("[data-newterm]").forEach((b) => (b.onclick = () => newSemester(Number(b.dataset.newterm), redraw)));
+  el.querySelectorAll("[data-delterm]").forEach((b) => (b.onclick = async () => {
+    const [det, start] = b.dataset.delterm.split("|"), id = Number(det);
+    const t = termsFor(id).find((x) => x.start === start);
+    if (!(await confirmDialog(`Remove ${t.name}?`, "Only the semester boundary is removed: its events and attendance stay, and count with the semester before it."))) return;
+    try { await saveData(id, { ...rawData(id), terms: (rawData(id).terms || []).filter((x) => x.start !== start) }); toast("Removed."); redraw(); } catch (e) { toast(e.message, "err"); }
+  }));
 }
 
 function dets(el, redraw) {
