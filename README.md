@@ -1,6 +1,6 @@
 # Tiger HQ
 
-The detachment site for AFROTC Det 355, The Flying Tigers: <https://jayantkum.github.io/tiger-hq/>
+The detachment site for AFROTC Det 355, The Flying Tigers: <https://det355.github.io/>
 
 It replaces the pile of spreadsheets, forms and slide decks a week runs on. The weekly OPORD and sign-ups, suspenses, PT and LLAB attendance, PFRA scores, LLAB evaluations, cadet rankings, discipline, flight rotations and the Wednesday staff meeting all live in one place and feed each other. Mark someone unexcused at PT and the ladder, their profile and the staff meeting slide all update.
 
@@ -52,7 +52,7 @@ This README is the user guide. It walks through the site by role:
 
 ### Signing in
 
-Go to <https://jayantkum.github.io/tiger-hq/> and sign in with the **username** and password your admin gave you. It's a username, not your school email.
+Go to <https://det355.github.io/> and sign in with the **username** and password your admin gave you. It's a username, not your school email.
 
 ![Sign-in page](docs/screenshots/sign-in.jpg)
 
