@@ -1027,3 +1027,6 @@ table.mt-t .mt-n{margin:0}
   .mt-page .ph,.mt>:not(.mt-print){display:none!important}
   .mt-print{display:flex!important}
 }
+/* status swatches keep their status color (the generic .sw rule above would gray them) */
+.sw.a-p{background:#7CC596}.sw.a-l{background:#9ED3B0;box-shadow:inset 0 -3px 0 #E2A400}.sw.a-e{background:#E9C34E}.sw.a-u{background:#C8102E}.sw.a-pe{background:#F59B5C}.sw.none{background:transparent;border:1.5px dashed var(--line)}
+.mt-col i.a-e{background:#EBC85A}.mt-col i.a-pe{background:#F59B5C}

@@ -22,7 +22,7 @@ const ROUTES = {
   rankings: { mod: "rankings", sub: "Rankings" },
   discipline: { mod: "discipline", sub: "Discipline" },
   // Occasional tools sit apart, on the right of the staff bar.
-  meeting: { mod: "meeting", sub: "Meeting slides", side: true },
+  meeting: { mod: "meeting", sub: "Staff meeting", side: true },
   import: { mod: "import", sub: "Import", side: true },
   admin: { mod: "admin", sub: "Admin", who: "admin", side: true },
   account: { mod: "account" },
