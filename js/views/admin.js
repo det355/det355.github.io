@@ -126,7 +126,7 @@ async function newSemester(det, redraw) {
   let done = null;
   await editDialog("Start a new semester", `<div class="form">
       <label class="f">Name<input type="text" name="name" required value="${esc(name)}"></label>
-      <label class="f">First day<input type="date" name="start" required value="${weekStart(t0)}"></label></div>
+      <label class="f">First day<input type="date" name="start" required value="${m >= 11 ? "" : weekStart(t0)}"${last.start || last.first ? ` min="${addDays(last.start || last.first, 1)}"` : ""}></label></div>
     <p class="note" style="margin-top:12px">From the first day on, attendance percentages and the unexcused ladder start from zero, and the next "Add a week of events" is week 1. Nothing is deleted: ${esc(last.name)} stays viewable from the Semester menu on the Attendance page.</p>`, async (f) => {
     const start = f.start, nm = f.name.trim();
     if (!nm || !start) throw new Error("Give the semester a name and a first day.");
