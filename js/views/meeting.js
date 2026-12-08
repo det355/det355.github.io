@@ -1,276 +1,197 @@
-// Cadet Staff Meeting briefing: one screen per question the commander asks, built from the site's data.
-import { sb, S, need, T, cadetsAll, ok, defaultDet, settingsFor, multiDet, detName, canSeeSensitive } from "../lib/data.js";
-import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, by, groupBy, pct, fs, signed, AS_LEVELS, debounce } from "../lib/util.js";
-import { attKey, latestColors, pfaSummary, eventApplies, ladderAction } from "../lib/calc.js";
+import { sb, S, need, stale, T, cadetsAll, ok, inDet, defaultDet, settingsFor, multiDet, detName, canSeeSensitive } from "../lib/data.js";
+import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, by, groupBy, pct, fs, AS_LEVELS, debounce } from "../lib/util.js";
+import { CONFIG } from "../config.js";
+import { attKey, ATT, latestColors, pfaSummary, eventApplies } from "../lib/calc.js";
 import { ladderData } from "./attendance.js";
+import { buildDeck } from "../lib/pptx.js";
 
-let ws = null, cur = -1, t0 = 0, tick = null;
+const PPTX_SRC = "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js";
+const PPTX_SRI = "sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ";
+let pptxLib = null;
+const loadPptx = () => (pptxLib ||= new Promise((res, rej) => {
+  if (window.PptxGenJS) return res(window.PptxGenJS);
+  const s = Object.assign(document.createElement("script"), { src: PPTX_SRC, integrity: PPTX_SRI, crossOrigin: "anonymous" });
+  s.onload = () => (window.PptxGenJS ? res(window.PptxGenJS) : rej(new Error("The PowerPoint library didn't start.")));
+  s.onerror = () => { pptxLib = null; s.remove(); rej(new Error("Couldn't load the PowerPoint library. Check your connection and try again.")); };
+  document.head.appendChild(s);
+}));
 
+let ws = null, latestToDate = false, presenting = -1;
 const FIELDS = [
-  ["bluf", "Bottom line", "Optional. One or two sentences for the commander. Leave blank and the briefing writes its own from the numbers."],
-  ["strengths", "Sustain", "What went well, one per line"],
-  ["weaknesses", "Improve", "What to fix, one per line"],
-  ["lessons", "Action items", "Owner: task, one per line"],
-  ["highlights", "Shout-outs", "Cadets or teams to recognize, one per line"],
-  ["upcoming", "Week ahead notes", "Anything not on the calendar"],
-  ["roadblocks", "Roadblocks", "A1: what's stuck and what you need\nA3: ..."],
+  ["title", "Title", "OPORD 8 DEBRIEF & OPORD 9 WING STAFF"],
+  ["strengths", "Strengths (one per line)", ""],
+  ["weaknesses", "Weaknesses (one per line)", ""],
+  ["lessons", "Lessons learned / action items", ""],
+  ["highlights", "Highlights and honorable mentions", ""],
+  ["aar", "AAR notes", ""],
+  ["upcoming", "Upcoming week (added to the scheduled events)", ""],
+  ["roadblocks", "Roadblocks by directorate", "A1\nA2\nA3\nA4/7\nA5/8\nA9\nWing Staff"],
 ];
-const DIRS = ["A1", "A2", "A3", "A4/7", "A5/8", "A9", "Wing Staff"];
-const SECTIONS = [["bluf", "Bottom line"], ["ready", "Readiness"], ["watch", "Watch list"], ["wins", "Wins"], ["review", "Week in review"], ["ahead", "Week ahead"], ["blocks", "Roadblocks"]];
-const on = Object.fromEntries(SECTIONS.map(([k]) => [k, true]));
-const ATTENDED = ["present", "alt_pt", "made_up"];
-const FAIL = 75; // Air Force PFA composite needed to pass
+const SLIDES = [["title", "Title"], ["ladder", "Attendance tracking"], ["week", "This week's attendance"], ["disc", "Discipline tracking"], ["evals", "Evaluations"], ["pfra", "PFRA"], ["debrief", "Debrief"], ["aar", "AAR"], ["upcoming", "Upcoming week"], ["roadblocks", "Roadblocks"], ["questions", "Questions"]];
+let on = Object.fromEntries(SLIDES.map(([k]) => [k, !["aar", "pfra", "week"].includes(k)]));
 
 export async function render(el) {
-  await need("cadets", "events", "attendance", "evaluations", "eval_items", "discipline", "pfa_tests", "pfa_results", "weekly_reports", "det_settings", "ranking_cycles", "ranking_submissions");
+  await need("cadets", "events", "attendance", "evaluations", "eval_items", "discipline", "pfa_tests", "pfa_results", "weekly_reports", "det_settings");
   if (!ws) ws = weekStart(addDays(today(), -3));
   const det = defaultDet();
   const rep = () => T("weekly_reports").find((r) => r.detachment_id === det && r.week_start === ws) || { data: {} };
   const saveRep = debounce(async (data) => {
     try {
-      const row = ok(await sb.from("weekly_reports").upsert({ detachment_id: det, week_start: ws, title: null, data, updated_by: S.me.id }, { onConflict: "detachment_id,week_start" }).select().single());
+      const row = ok(await sb.from("weekly_reports").upsert({ detachment_id: det, week_start: ws, title: data.title || null, data, updated_by: S.me.id }, { onConflict: "detachment_id,week_start" }).select().single());
       const i = S.t.weekly_reports.findIndex((r) => r.detachment_id === det && r.week_start === ws);
       if (i >= 0) S.t.weekly_reports[i] = row; else S.t.weekly_reports.push(row);
-      const s = el.querySelector("#saved"); if (s) s.textContent = "Saved for everyone";
+      el.querySelector("#saved").textContent = "Saved";
     } catch (e) { toast(e.message, "err"); }
   }, 900);
 
   const draw = () => {
     const d = { ...rep().data };
-    el.innerHTML = `<div class="ph"><div><div class="eyebrow"><span>${esc(detName(det))}</span><span>Cadet Staff Meeting</span></div><h1>Briefing</h1>
-        <p>Week of ${esc(fmtDayY(ws))}. Everything below is built from attendance, PFRA, evaluations, discipline and rankings. Add the talking points on the left; they save for everyone.${multiDet() ? ` Showing ${esc(detName(det))}.` : ""}</p></div>
-        <div class="toolbar" style="margin:0"><button class="btn" id="prev" aria-label="Previous week">←</button><input type="date" id="wk" value="${ws}" aria-label="Week of"><button class="btn" id="next" aria-label="Next week">→</button><button class="btn" id="print">Print / PDF</button><button class="btn primary" id="present">Present</button></div></div>
-      <div class="brief-wrap">
-        <aside class="panel no-print brief-edit"><h2>Talking points</h2><p class="mut small" id="saved">${rep().updated_at ? "Saved for everyone" : "Nothing saved for this week yet"}</p>
-          ${FIELDS.map(([k, l, ph]) => `<label class="f">${l}<textarea data-k="${k}" rows="${k === "bluf" ? 2 : 3}" placeholder="${esc(ph)}">${esc(d[k] || "")}</textarea></label>`).join("")}
-          <span class="lbl" style="margin-top:14px">Sections</span>${SECTIONS.map(([k, l]) => `<label class="check" style="display:flex;margin:5px 0"><input type="checkbox" data-on="${k}"${on[k] ? " checked" : ""}> ${l}</label>`).join("")}</aside>
-        <div class="brief" id="brief">${frames(d, det).join("")}</div></div>`;
+    el.innerHTML = `<div class="ph"><div><h1>Staff meeting</h1><p>Slides build themselves from the week's attendance, discipline log, evaluations and PFRA. Type the debrief points on the left; they save for everyone.${multiDet() ? ` Showing ${S.det === "all" ? "your home detachment" : esc(detName(det))}.` : ""}</p></div></div>
+      <div class="deck-tools"><label class="small">Week of <input type="date" id="wk" value="${ws}"></label><button class="btn small" id="prev">Previous week</button><button class="btn small" id="next">Next week</button>
+        <label class="check small"><input type="checkbox" id="ltd"${latestToDate ? " checked" : ""}> Evaluations: latest to date (not just this week)</label><span class="sp" style="flex:1"></span>
+        <button class="btn" id="print">Print / PDF</button><button class="btn" id="pptx">Download PowerPoint</button><button class="btn primary" id="present">Present</button></div>
+      <div class="split" style="grid-template-columns:minmax(0,360px) minmax(0,1fr)"><div class="panel no-print"><h2>Talking points</h2><p class="mut small" id="saved">${rep().updated_at ? "Saved" : ""}</p>
+        ${FIELDS.map(([k, l, ph]) => `<label class="f" style="margin-bottom:12px">${l}${k === "title" ? `<input type="text" data-k="${k}" value="${esc(d[k] || "")}" placeholder="${esc(ph)}">` : `<textarea data-k="${k}" placeholder="${esc(ph)}">${esc(d[k] ?? (k === "roadblocks" ? ph : ""))}</textarea>`}</label>`).join("")}
+        <h3 style="margin-top:16px">Slides</h3>${SLIDES.map(([k, l]) => `<label class="check" style="display:flex;margin:4px 0"><input type="checkbox" data-on="${k}"${on[k] ? " checked" : ""}> ${l}</label>`).join("")}</div>
+        <div class="deck" id="deck">${specs(d, det).map(toHtml).join("")}</div></div>`;
     el.querySelector("#wk").onchange = (e) => { ws = weekStart(e.target.value || today()); draw(); };
     el.querySelector("#prev").onclick = () => { ws = addDays(ws, -7); draw(); };
     el.querySelector("#next").onclick = () => { ws = addDays(ws, 7); draw(); };
+    el.querySelector("#ltd").onchange = (e) => { latestToDate = e.target.checked; redeck(); };
     el.querySelector("#print").onclick = () => window.print();
     el.querySelector("#present").onclick = () => present(0);
-    el.querySelectorAll("[data-on]").forEach((c) => (c.onchange = () => { on[c.dataset.on] = c.checked; rebuild(); }));
+    el.querySelector("#pptx").onclick = async (e) => {
+      const b = e.currentTarget, sp = specs(current(), det);
+      if (!sp.length) return toast("Turn on at least one slide first.", "err");
+      b.disabled = true; b.textContent = "Building…";
+      try {
+        const deck = buildDeck(await loadPptx(), sp, { unit: footUnit(), motto: CONFIG.MOTTO.toUpperCase(), title: `Staff meeting, week of ${fmtDayY(ws)}` });
+        await deck.writeFile({ fileName: `Staff meeting ${ws}.pptx` });
+        toast("PowerPoint downloaded");
+      } catch (err) { toast(err.message || String(err), "err"); }
+      finally { b.disabled = false; b.textContent = "Download PowerPoint"; }
+    };
+    el.querySelectorAll("[data-on]").forEach((c) => (c.onchange = () => { on[c.dataset.on] = c.checked; redeck(); }));
     el.querySelectorAll("[data-k]").forEach((i) => (i.oninput = () => {
       const data = { ...rep().data };
       el.querySelectorAll("[data-k]").forEach((x) => (data[x.dataset.k] = x.value));
       el.querySelector("#saved").textContent = "Saving…";
       saveRep(data);
-      rebuild(data);
+      redeck(data);
     }));
-    el.querySelector("#brief").onclick = (e) => { const f = e.target.closest(".bf"); if (f && !e.target.closest("a")) present(Number(f.dataset.i)); };
   };
-  const rebuild = (data) => { el.querySelector("#brief").innerHTML = frames(data || { ...rep().data }, det).join(""); };
-
+  // What's typed right now (saves are debounced, so the stored report can lag a keystroke behind).
+  const current = () => { const data = { ...rep().data }; el.querySelectorAll("[data-k]").forEach((x) => (data[x.dataset.k] = x.value)); return data; };
+  const redeck = (data) => { el.querySelector("#deck").innerHTML = specs(data || current(), det).map(toHtml).join(""); };
   const present = (i) => {
-    const all = [...el.querySelectorAll("#brief .bf")];
+    const all = [...el.querySelectorAll("#deck .slide")];
     if (!all.length) return;
-    cur = Math.max(0, Math.min(all.length - 1, i));
+    presenting = Math.max(0, Math.min(all.length - 1, i));
     let ov = document.getElementById("pres");
-    if (!ov) {
-      ov = document.createElement("div"); ov.id = "pres"; ov.className = "present"; ov.tabIndex = -1; document.body.appendChild(ov);
-      t0 = Date.now(); document.documentElement.requestFullscreen?.().catch(() => {});
-      clearInterval(tick); tick = setInterval(hud, 1000);
-    }
-    ov.innerHTML = `<div class="p-stage">${all[cur].outerHTML}</div>
-      <div class="p-hud"><span id="pz"></span><span id="pt"></span></div>
-      <nav class="p-nav">${all.map((f, k) => `<button data-go="${k}" class="${k === cur ? "on" : ""}"><i>${String(k + 1).padStart(2, "0")}</i>${esc(f.dataset.t)}</button>`).join("")}<button data-x="1" class="x" aria-label="Exit">Esc</button></nav>`;
-    hud(); ov.focus();
-    ov.onclick = (e) => {
-      const g = e.target.closest("[data-go]"); if (g) return present(Number(g.dataset.go));
-      if (e.target.closest("[data-x]")) return stop();
-      if (e.target.closest(".p-stage")) present(cur + (e.clientX < innerWidth / 3 ? -1 : 1));
-    };
+    if (!ov) { ov = document.createElement("div"); ov.id = "pres"; ov.className = "present"; document.body.appendChild(ov); ov.tabIndex = -1; document.documentElement.requestFullscreen?.().catch(() => {}); }
+    ov.innerHTML = all[presenting].outerHTML + `<div class="pctl">${presenting + 1} / ${all.length} · arrows to move · Esc to exit</div>`;
+    ov.focus();
+    ov.onclick = (e) => present(presenting + (e.clientX < innerWidth / 3 ? -1 : 1));
   };
-  const hud = () => {
-    const z = document.getElementById("pz"), t = document.getElementById("pt"); if (!z) return;
-    const d = new Date(), p = (n) => String(n).padStart(2, "0"), s = Math.floor((Date.now() - t0) / 1000);
-    z.textContent = `${p(d.getUTCHours())}${p(d.getUTCMinutes())}Z`;
-    t.textContent = `${Math.floor(s / 60)}:${p(s % 60)} elapsed`;
-  };
-  const stop = () => { document.getElementById("pres")?.remove(); cur = -1; clearInterval(tick); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
   const keys = (e) => {
-    if (cur < 0) return;
-    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); present(cur + 1); }
-    else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); present(cur - 1); }
-    else if (/^[1-9]$/.test(e.key)) present(Number(e.key) - 1);
-    else if (e.key === "Escape") stop();
+    if (presenting < 0) return;
+    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); present(presenting + 1); }
+    else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); present(presenting - 1); }
+    else if (e.key === "Escape") { document.getElementById("pres")?.remove(); presenting = -1; if (document.fullscreenElement) document.exitFullscreen(); }
   };
   document.removeEventListener("keydown", window.__meetKeys || (() => {}));
   window.__meetKeys = keys; document.addEventListener("keydown", keys);
-  document.onfullscreenchange = () => { if (!document.fullscreenElement && cur >= 0) stop(); };
+  document.onfullscreenchange = () => { if (!document.fullscreenElement && presenting >= 0) { document.getElementById("pres")?.remove(); presenting = -1; } };
   draw();
 }
 
-// ---------- numbers ----------
-function model(det) {
-  const we = addDays(ws, 6);
-  const s = settingsFor(det);
-  const cad = cadetsAll().filter((c) => c.detachment_id === det && c.status === "active");
+const lines = (t) => String(t || "").split(/\n+/).map((s) => s.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
+const footUnit = () => CONFIG.UNIT_LINE.toUpperCase().replace("AFROTC", "AIR FORCE ROTC");
+const cdt = (c) => "C/" + c.last_name;
+
+// Slide content as plain data. toHtml draws it on the page; buildDeck (lib/pptx.js) turns the same specs into PowerPoint.
+function specs(d, det) {
+  const we = addDays(ws, 6), out = [];
+  const cad = cadetsAll().filter((c) => c.detachment_id === det);
   const C = Object.fromEntries(cad.map((c) => [c.id, c]));
-  const evs = T("events").filter((e) => e.detachment_id === det && e.counts !== false);
-  const A = attKey(T("attendance"));
-  const tally = (list) => {
-    let att = 0, unx = 0; const who = [];
-    for (const e of list) for (const c of cad) {
-      if (!eventApplies(e, c)) continue;
-      const a = A[e.id + "|" + c.id]; if (!a) continue;
-      if (ATTENDED.includes(a.status)) att++; else if (a.status === "unexcused") { unx++; who.push(c); }
-    }
-    return { att, unx, who, rate: att + unx ? att / (att + unx) : null };
-  };
-  const wk = (e) => weekStart(e.event_date);
-  const weeks = [...new Set(evs.filter((e) => e.event_date <= we).map(wk))].sort();
-  const series = weeks.map((w) => { const l = evs.filter((e) => wk(e) === w); return { w, pt: tally(l.filter((e) => e.kind === "PT")).rate, llab: tally(l.filter((e) => e.kind === "LLAB")).rate, all: tally(l).rate }; }).filter((x) => x.all != null);
-  const thisWk = evs.filter((e) => e.event_date >= ws && e.event_date <= we).sort(by((e) => e.event_date));
-  const now = tally(thisWk), prev = tally(evs.filter((e) => e.event_date >= addDays(ws, -7) && e.event_date < ws));
-  const perEvent = thisWk.map((e) => { const t = tally([e]); const marked = cad.filter((c) => eventApplies(e, c) && A[e.id + "|" + c.id]).length; return { e, ...t, marked }; });
-  const ahead = evs.filter((e) => e.event_date > we && e.event_date <= addDays(we, 7)).sort(by((e) => e.event_date));
-  const semester = tally(evs.filter((e) => e.event_date <= we));
-  const clean = cad.filter((c) => !evs.some((e) => e.event_date <= we && (A[e.id + "|" + c.id] || {}).status === "unexcused") && evs.some((e) => e.event_date <= we && A[e.id + "|" + c.id]));
-
-  // PFRA
-  const tests = T("pfa_tests").filter((t) => t.detachment_id === det && (!t.test_date || t.test_date <= we));
-  const P = pfaSummary(cad, tests, T("pfa_results"));
-  const scored = cad.filter((c) => P.by[c.id].latest != null);
-  const passN = scored.filter((c) => P.by[c.id].latest >= s.pfa_pass).length;
-  const avg = scored.length ? scored.reduce((a, c) => a + P.by[c.id].latest, 0) / scored.length : null;
-
-  // Evaluations (latest to date) and discipline: only what this person may see
-  const sens = cad.filter((c) => canSeeSensitive(c));
-  const SC = new Set(sens.map((c) => c.id));
-  const items = T("eval_items");
-  const evals = T("evaluations").filter((e) => SC.has(e.cadet_id));
-  const col = latestColors(evals, items, { to: we });
-  const colWeek = latestColors(evals, items, { from: ws, to: we });
-  const disc = T("discipline").filter((x) => SC.has(x.cadet_id) && x.incident_date >= ws && x.incident_date <= we);
-
-  // Watch list: one row per cadet, every reason as a tag
-  const W = {};
-  const add = (c, score, text, cls, isNew) => { const w = (W[c.id] ||= { c, score: 0, tags: [], isNew: false }); w.score += score; w.tags.push({ text, cls }); if (isNew) w.isNew = true; };
-  const lad = ladderData(we, det);
-  for (const x of lad) {
-    const pa = ladderAction(s.ladder_pt, x.pt), la = ladderAction(s.ladder_llab, x.llab);
-    if (pa && !/^no action/i.test(pa.action)) add(x.c, x.pt, `${x.pt} unexcused PT · ${pa.action}`, x.pt >= 4 ? "r" : "y", x.ptNew);
-    if (la) add(x.c, 2 * x.llab, `${x.llab} unexcused LLAB · ${la.action}`, "r", x.llabNew);
+  const s = settingsFor(det);
+  const evs = T("events").filter((e) => e.detachment_id === det);
+  if (on.title) out.push({ k: "title", title: CONFIG.SITE_NAME, big: d.title || "Ops Debrief & Wing Staff", sub: `${fmtDayY(ws)} to ${fmtDayY(we)}` });
+  if (on.ladder) {
+    const rows = ladderData(we, det);
+    const col = (key, ladder) => {
+      const max = Math.max(...ladder.map((r) => r.n));
+      return [...ladder].sort((a, b) => b.n - a.n).map((r) => ({
+        label: `${r.n}${r.n === max ? "+" : ""} (${r.action}): `,
+        names: rows.filter((x) => (r.n === max ? x[key] >= r.n : x[key] === r.n)).map((x) => ({ t: cdt(x.c), hi: !!x[key + "New"] })),
+      }));
+    };
+    out.push({ k: "ladder", title: "Attendance Tracking", heads: ["Unexcused PT Absences", "Unexcused LLAB Absences"], cols: [col("pt", s.ladder_pt), col("llab", s.ladder_llab)], note: `Counts through ${fmtDay(we)}. Highlighted: new this week.` });
   }
-  for (const c of sens) {
-    const k = col[c.id]; if (!k) continue;
-    if (k.color === "red") add(c, 3, `Red evaluation${k.ev.event_label ? " · " + k.ev.event_label : ""}`, "r", k.ev.eval_date >= ws);
-    if (k.ev.follow_up === "significant") add(c, 3, "Significant follow-up", "r", k.ev.eval_date >= ws);
+  if (on.week) {
+    const A = attKey(T("attendance"));
+    const rows = evs.filter((e) => e.event_date >= ws && e.event_date <= we).sort(by((e) => e.event_date)).map((e) => {
+      const cs = cad.filter((c) => c.status === "active" && eventApplies(e, c));
+      const att = cs.filter((c) => ["present", "alt_pt", "made_up"].includes((A[e.id + "|" + c.id] || {}).status)).length;
+      const unx = cs.filter((c) => (A[e.id + "|" + c.id] || {}).status === "unexcused");
+      return [e.name, fmtDay(e.event_date), att + unx.length ? pct(att / (att + unx.length)) : "", unx.map(cdt).join(", ")];
+    });
+    out.push({ k: "table", title: "This Week's Attendance", head: ["Event", "Date", "Attended", "Unexcused"], rows, empty: "No events entered for this week." });
   }
-  // Milder flags go on the watch list only for someone already on it; otherwise they're counted.
-  const devFU = sens.filter((c) => col[c.id] && col[c.id].ev.follow_up === "developmental");
-  const lowPfa = scored.filter((c) => P.by[c.id].latest >= FAIL && P.by[c.id].latest < s.pfa_pass);
-  for (const c of scored) { const v = P.by[c.id].latest; if (v < FAIL) add(c, 3, `PFRA ${fs(v)} · failing`, "r"); }
-  for (const x of disc) add(C[x.cadet_id], 3, `Discipline · ${x.reason}`, "r", true);
-  for (const c of devFU) if (W[c.id]) add(c, 1, "Developmental follow-up", "y");
-  for (const c of lowPfa) if (W[c.id]) add(c, 1, `PFRA ${fs(P.by[c.id].latest)}`, "y");
-  const watch = Object.values(W).sort((a, b) => b.score - a.score || a.c.last_name.localeCompare(b.c.last_name));
-
-  // Rankings in progress
-  const cycles = T("ranking_cycles").filter((cy) => cy.status === "open" && (!cy.detachment_id || cy.detachment_id === det)).map((cy) => ({ cy, lists: T("ranking_submissions").filter((x) => x.cycle_id === cy.id && (x.status === "submitted" || !x.ranker_id)).length }));
-
-  return { we, s, cad, C, series, now, prev, perEvent, ahead, semester, clean, tests, P, scored, passN, avg, sens, col, colWeek, disc, watch, cycles, lad, devFU, lowPfa };
-}
-
-// ---------- frames ----------
-const lines = (t) => String(t || "").split(/\n+/).map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
-const list = (t, empty) => { const l = lines(t); return l.length ? `<ul class="bl">${l.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="dim">${empty}</p>`; };
-const nm = (c) => `C/${esc(c.last_name)}`;
-const pts = (a, b) => { if (a == null || b == null) return ""; const n = Math.abs(Math.round((a - b) * 100)); return n ? `${a > b ? "▲" : "▼"} ${n} ${n === 1 ? "pt" : "pts"} vs prior week` : "same as prior week"; };
-
-function frames(d, det) {
-  const M = model(det);
-  const meta = `${esc(detName(det))} · Week of ${esc(fmtDay(ws))}`;
-  const out = [];
-  const frame = (key, title, body, cls = "") => { if (!on[key]) return; const i = out.length; out.push(`<section class="bf ${cls}" data-i="${i}" data-t="${esc(title)}"><header class="bf-h"><span class="no">${String(i + 1).padStart(2, "0")}</span><h3>${esc(title)}</h3><span class="meta">${meta}</span></header><div class="bf-b">${body}</div><footer class="bf-f"></footer></section>`); };
-  const newN = M.watch.filter((w) => w.isNew).length;
-  const reds = Object.values(M.col).filter((k) => k.color === "red").length;
-
-  // 1. Bottom line
-  const auto = [
-    M.now.rate != null ? `Attendance was <b>${pct(M.now.rate)}</b> this week${M.prev.rate != null ? ` (${pts(M.now.rate, M.prev.rate)})` : ""}, with ${M.now.unx} unexcused ${M.now.unx === 1 ? "absence" : "absences"}.` : `No attendance taken for this week yet.`,
-    `<b>${M.watch.length}</b> ${M.watch.length === 1 ? "cadet needs" : "cadets need"} attention${newN ? `, ${newN} new this week` : ""}.`,
-    M.scored.length ? `<b>${M.passN} of ${M.scored.length}</b> scored cadets meet the PFRA standard of ${fs(M.s.pfa_pass)}.` : "",
-    M.sens.length && Object.keys(M.col).length ? `${reds} red ${reds === 1 ? "evaluation" : "evaluations"} on latest record.` : "",
-    M.ahead.length ? `Next up: ${esc(M.ahead.slice(0, 3).map((e) => e.name).join(", "))}.` : "",
-  ].filter(Boolean);
-  frame("bluf", "Bottom line", `<div class="bluf">
-      <div class="bluf-l"><div class="k">Week of</div><div class="wk">${esc(fmtDay(ws))}<span>to ${esc(fmtDay(M.we))}</span></div>
-        <div class="trio"><div><b class="${M.now.rate != null && M.now.rate < M.s.attendance_goal ? "bad" : ""}">${M.now.rate == null ? "n/a" : pct(M.now.rate)}</b><span>Attendance</span></div><div><b class="${M.watch.length ? "warn" : ""}">${M.watch.length}</b><span>Watch list</span></div><div><b>${M.scored.length ? pct(M.passN / M.scored.length) : "n/a"}</b><span>PFRA pass</span></div></div></div>
-      <div class="bluf-r">${lines(d.bluf).length ? `<p class="lead">${esc(lines(d.bluf).join(" "))}</p><div class="k" style="margin-top:1.4em">From the numbers</div>` : ""}<ul class="bl auto">${auto.map((x) => `<li>${x}</li>`).join("")}</ul></div></div>`, "cover");
-
-  // 2. Readiness
-  const lvl = AS_LEVELS.map((a) => { const cs = M.sens.filter((c) => c.as_level === a && M.col[c.id]); const g = groupBy(cs, (c) => M.col[c.id].color); return { a, g: (g.green || []).length, y: (g.yellow || []).length, r: (g.red || []).length }; }).filter((x) => x.g + x.y + x.r);
-  frame("ready", "Readiness", `<div class="rd">
-      <div class="card2"><div class="k">Attendance by week</div><div class="big">${M.now.rate == null ? "n/a" : pct(M.now.rate)}<small>${M.prev.rate != null && M.now.rate != null ? pts(M.now.rate, M.prev.rate) : "this week"}</small></div>${trend(M.series, M.s.attendance_goal)}<div class="lg"><i class="l-pt"></i>PT <i class="l-ll"></i>LLAB <i class="l-goal"></i>Goal ${pct(M.s.attendance_goal)}</div></div>
-      <div class="card2"><div class="k">PFRA, latest score per cadet</div><div class="big">${M.avg == null ? "n/a" : fs(M.avg)}<small>average · ${M.passN} of ${M.scored.length} at ${fs(M.s.pfa_pass)}+</small></div>${strip(M.scored.map((c) => M.P.by[c.id].latest), M.s.pfa_pass, M.s.pfa_top)}</div>
-      <div class="card2"><div class="k">Evaluations, latest color by class</div>${lvl.length ? evalBars(lvl) : `<p class="dim">No evaluations yet.</p>`}</div>
-      <div class="card2"><div class="k">Accountability</div><div class="mini">
-        <div><b>${M.semester.rate == null ? "n/a" : pct(M.semester.rate)}</b><span>Semester attendance</span></div>
-        <div><b>${M.clean.length}</b><span>No unexcused absences all term</span></div>
-        <div><b>${M.lad.filter((x) => ladderAction(M.s.ladder_pt, x.pt) && !/^no action/i.test(ladderAction(M.s.ladder_pt, x.pt).action)).length}</b><span>On the PT ladder</span></div>
-        <div><b>${M.lad.filter((x) => x.llab).length}</b><span>On the LLAB ladder</span></div>
-        ${M.cycles.map((x) => `<div><b>${x.lists}</b><span>Lists in ${esc(x.cy.name)}</span></div>`).join("")}</div></div></div>`);
-
-  // 3. Watch list
-  const shown = M.watch.slice(0, 8);
-  const also = [M.devFU.filter((c) => !M.watch.some((w) => w.c.id === c.id)).length ? `${M.devFU.filter((c) => !M.watch.some((w) => w.c.id === c.id)).length} more with a developmental follow-up` : "", M.lowPfa.filter((c) => !M.watch.some((w) => w.c.id === c.id)).length ? `${M.lowPfa.filter((c) => !M.watch.some((w) => w.c.id === c.id)).length} passing PFRA but under ${fs(M.s.pfa_pass)}` : ""].filter(Boolean);
-  frame("watch", "Watch list", M.watch.length ? `<table class="wl"><tbody>${shown.map((w) => `<tr><td class="who"><a href="#/cadet/${w.c.id}">${nm(w.c)}</a>${w.isNew ? ' <em class="nw">New</em>' : ""}<span>${esc([w.c.as_level, w.c.school].filter(Boolean).join(" · "))}</span></td><td>${w.tags.map((t) => `<span class="wt ${t.cls}">${esc(t.text)}</span>`).join("")}</td></tr>`).join("")}</tbody></table>${M.watch.length > shown.length ? `<p class="dim">+ ${M.watch.length - shown.length} more: ${esc(M.watch.slice(shown.length).map((w) => "C/" + w.c.last_name).join(", "))}</p>` : ""}${also.length ? `<p class="also">Also tracking: ${esc(also.join(" · "))}</p>` : ""}`
-    : `<div class="clear"><b>All clear</b><span>No one is on the ladder, below the PFRA standard, or flagged by an evaluation.</span></div>`);
-
-  // 4. Wins
-  const top = M.scored.filter((c) => M.P.by[c.id].latest >= M.s.pfa_top).sort(by((c) => -M.P.by[c.id].latest));
-  const imp = M.scored.filter((c) => M.P.by[c.id].delta > 0).sort(by((c) => -M.P.by[c.id].delta)).slice(0, 5);
-  const greens = M.sens.filter((c) => M.colWeek[c.id] && M.colWeek[c.id].color === "green");
-  frame("wins", "Wins", `<div class="wins">
-      <div class="card2"><div class="k">PFRA ${fs(M.s.pfa_top)} and above</div>${top.length ? `<div class="names">${top.slice(0, 14).map((c) => `<span>${nm(c)} <b>${fs(M.P.by[c.id].latest)}</b></span>`).join("")}${top.length > 14 ? `<span class="dim">+${top.length - 14} more</span>` : ""}</div>` : `<p class="dim">None yet.</p>`}</div>
-      <div class="card2"><div class="k">Most improved PFRA</div>${imp.length ? `<ol class="podium">${imp.map((c) => `<li>${nm(c)}<b>${signed(M.P.by[c.id].delta)}</b></li>`).join("")}</ol>` : `<p class="dim">Needs two tests.</p>`}</div>
-      <div class="card2"><div class="k">Green evaluations this week</div>${greens.length ? `<div class="names">${greens.map((c) => `<span>${nm(c)}</span>`).join("")}</div>` : `<p class="dim">None dated this week.</p>`}<div class="k" style="margin-top:1.2em">Zero unexcused all term</div><div class="big sm">${M.clean.length}<small>of ${M.cad.length} cadets</small></div></div>
-      <div class="card2"><div class="k">Shout-outs</div>${list(d.highlights, "Add shout-outs on the left.")}</div></div>`);
-
-  // 5. Week in review
-  frame("review", "Week in review", `<div class="rv">
-      <div>${M.perEvent.length ? M.perEvent.map((x) => `<div class="evr"><div class="en"><b>${esc(x.e.name)}</b><span>${esc(fmtDay(x.e.event_date))} · ${x.marked ? x.marked + " marked" : "not taken"}</span></div><div class="bar"><i style="width:${x.rate == null ? 0 : Math.round(x.rate * 100)}%" class="${x.rate != null && x.rate < M.s.attendance_goal ? "bad" : ""}"></i></div><div class="pc">${x.rate == null ? "n/a" : pct(x.rate)}</div>${x.who.length ? `<div class="ux">Unexcused: ${x.who.map(nm).join(", ")}</div>` : ""}</div>`).join("") : `<p class="dim">No events this week.</p>`}</div>
-      <div class="siy"><div><div class="k s">Sustain</div>${list(d.strengths, "Nothing entered.")}</div><div><div class="k i">Improve</div>${list(d.weaknesses, "Nothing entered.")}</div><div><div class="k a">Action items</div>${list(d.lessons, "Nothing entered.")}</div></div></div>`);
-
-  // 6. Week ahead
-  const days = Array.from({ length: 7 }, (_, k) => addDays(M.we, k + 1));
-  frame("ahead", "Week ahead", `<div class="cal">${days.map((dy) => { const es = M.ahead.filter((e) => e.event_date === dy); const dt = new Date(dy + "T12:00:00"); return `<div class="day${es.length ? " has" : ""}"><div class="dn">${dt.toLocaleDateString("en-US", { weekday: "short" })}</div><div class="dd">${dt.getDate()}</div>${es.map((e) => `<div class="ev ${e.kind === "PT" ? "pt" : e.kind === "LLAB" ? "ll" : ""}">${esc(e.name)}</div>`).join("")}</div>`; }).join("")}</div>
-      ${lines(d.upcoming).length ? `<div class="k" style="margin-top:1.2em">Also</div>${list(d.upcoming, "")}` : ""}`);
-
-  // 7. Roadblocks
-  const rb = {}; const other = [];
-  for (const l of lines(d.roadblocks)) { const m = l.match(/^([A-Za-z0-9/ ]+?)\s*[:\-–]\s*(.+)$/); const dir = m && DIRS.find((x) => x.toLowerCase() === m[1].trim().toLowerCase()); if (dir) (rb[dir] ||= []).push(m[2]); else other.push(l); }
-  frame("blocks", "Roadblocks", `<div class="rb">${DIRS.map((x) => `<div class="dir${rb[x] ? " hit" : ""}"><b>${esc(x)}</b>${rb[x] ? `<ul class="bl">${rb[x].map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<span>Clear</span>`}</div>`).join("")}${other.length ? `<div class="dir hit"><b>Other</b><ul class="bl">${other.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</div>`);
+  if (on.disc) {
+    const rows = T("discipline").filter((x) => C[x.cadet_id] && x.incident_date >= ws && x.incident_date <= we).sort(by((x) => x.incident_date)).map((x) => [x.opord || "", cdt(C[x.cadet_id]), x.reason || "", x.action || ""]);
+    out.push({ k: "table", title: "Discipline Tracking", head: ["OPORD #", "Cadet", "Reason", "Action"], rows, empty: "No new entries this week." });
+  }
+  if (on.evals) {
+    const col = latestColors(T("evaluations").filter((e) => C[e.cadet_id] && canSeeSensitive(C[e.cadet_id])), T("eval_items"), latestToDate ? { to: we } : { from: ws, to: we });
+    const boxes = AS_LEVELS.filter((a) => cad.some((c) => c.as_level === a && col[c.id])).map((a) => {
+      const g = groupBy(cad.filter((c) => c.as_level === a && col[c.id]), (c) => col[c.id].color);
+      return { h: a + "s", groups: [["green", "Green"], ["yellow", "Yellow"], ["red", "Red"]].filter(([k]) => g[k]).map(([k, label]) => ({ c: k, label, names: g[k].sort(by((c) => c.last_name)).map((c) => cdt(c) + (col[c.id].ev.follow_up !== "none" ? "*" : "")) })) };
+    });
+    out.push({ k: "evals", title: "Evaluations", boxes, note: boxes.length ? `* follow-up recommended. ${latestToDate ? "Latest evaluation to date." : "Evaluations dated this week."}` : "", empty: `No evaluations ${latestToDate ? "yet" : "this week"}.` });
+  }
+  if (on.pfra) {
+    const tests = T("pfa_tests").filter((t) => t.detachment_id === det && (!t.test_date || t.test_date <= we));
+    const act = cad.filter((c) => c.status === "active");
+    const P = pfaSummary(act, tests, T("pfa_results"));
+    const L = (c) => P.by[c.id].latest;
+    const sc = act.filter((c) => L(c) != null);
+    const below = act.filter((c) => L(c) == null || L(c) < s.pfa_pass).sort(by((c) => c.last_name));
+    const top = sc.filter((c) => L(c) >= s.pfa_top).sort(by((c) => -L(c)));
+    const avg = sc.length ? sc.reduce((a, c) => a + L(c), 0) / sc.length : null;
+    out.push({ k: "pfra", title: "PFRA", kpis: [[avg == null ? "n/a" : fs(avg), "Average latest score"], [sc.length, "With a complete score"], [below.length, `Below ${fs(s.pfa_pass)} or none`], [top.length, `${fs(s.pfa_top)} or above`]],
+      cols: [{ h: `Below ${fs(s.pfa_pass)} or no score`, text: below.map((c) => cdt(c) + (L(c) != null ? ` (${fs(L(c))})` : "")).join(", ") || "None" }, { h: `${fs(s.pfa_top)} or above`, text: top.map((c) => `${cdt(c)} (${fs(L(c))})`).join(", ") || "None" }] });
+  }
+  if (on.debrief) out.push({ k: "cols", title: "Ops Debrief", cols: [[{ h: "Strengths", items: lines(d.strengths) }, { h: "Lessons Learned / Action Items", items: lines(d.lessons) }], [{ h: "Weaknesses", items: lines(d.weaknesses) }, ...(lines(d.highlights).length ? [{ h: "Highlights", items: lines(d.highlights) }] : [])]] });
+  if (on.aar) out.push({ k: "bullets", title: "AAR", items: lines(d.aar), empty: "Nothing entered." });
+  if (on.upcoming) {
+    const nx = evs.filter((e) => e.event_date > we && e.event_date <= addDays(we, 7)).sort(by((e) => e.event_date));
+    out.push({ k: "bullets", title: "Upcoming Week", items: [...nx.map((e) => `${e.name} · ${fmtDay(e.event_date)}`), ...lines(d.upcoming)], empty: "Nothing scheduled yet." });
+  }
+  if (on.roadblocks) out.push({ k: "bullets", title: "Roadblocks", items: lines(d.roadblocks ?? FIELDS.find((f) => f[0] === "roadblocks")[2]), empty: "Nothing entered." });
+  if (on.questions) out.push({ k: "end", title: "Questions?" });
   return out;
 }
 
-// ---------- charts (SVG, colors from the frame's CSS) ----------
-function trend(series, goal) {
-  if (series.length < 2) return `<p class="dim">Needs two weeks of attendance.</p>`;
-  const W = 520, H = 150, L = 30, R = 10, Tp = 8, B = 22;
-  const vals = series.flatMap((x) => [x.pt, x.llab]).filter((v) => v != null);
-  const lo = Math.min(0.7, Math.floor(Math.min(...vals, goal) * 10) / 10);
-  const x = (i) => L + (i * (W - L - R)) / (series.length - 1), y = (v) => Tp + ((1 - v) * (H - Tp - B)) / (1 - lo);
-  const path = (k) => series.map((p, i) => (p[k] == null ? null : `${x(i)},${y(p[k])}`)).filter(Boolean).join(" ");
-  const ticks = [lo, (1 + lo) / 2, 1].map((v) => `<line class="g" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${Math.round(v * 100)}</text>`).join("");
-  const lab = series.map((p, i) => (i === 0 || i === series.length - 1 || i % 3 === 0 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(fmtDay(p.w))}</text>` : "")).join("");
-  const last = series[series.length - 1];
-  return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Attendance by week">${ticks}<line class="goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"/>
-    <polyline class="pt" points="${path("pt")}"/><polyline class="ll" points="${path("llab")}"/>${last.pt != null ? `<circle class="pt" cx="${x(series.length - 1)}" cy="${y(last.pt)}" r="3.5"/>` : ""}${last.llab != null ? `<circle class="ll" cx="${x(series.length - 1)}" cy="${y(last.llab)}" r="3.5"/>` : ""}${lab}</svg>`;
-}
-function strip(scores, pass, top) {
-  if (!scores.length) return `<p class="dim">No scores yet.</p>`;
-  const W = 520, H = 120, L = 10, R = 10, base = 92;
-  const lo = Math.min(60, Math.floor(Math.min(...scores) / 10) * 10), x = (v) => L + ((v - lo) * (W - L - R)) / (100 - lo);
-  const placed = [];
-  const dots = [...scores].sort((a, b) => a - b).map((v) => { let lvl = 0; while (placed.some((p) => p.lvl === lvl && Math.abs(p.x - x(v)) < 9)) lvl++; placed.push({ x: x(v), lvl }); return `<circle class="${v < pass ? "bad" : v >= top ? "top" : ""}" cx="${x(v)}" cy="${base - 4 - lvl * 9}" r="4"/>`; }).join("");
-  const tk = [lo, ...Array.from({ length: (100 - lo) / 10 }, (_, k) => lo + 10 * (k + 1))].map((v) => `<text x="${x(v)}" y="${H - 6}" text-anchor="middle">${v}</text>`).join("");
-  return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="PFRA scores"><line class="g" x1="${L}" x2="${W - R}" y1="${base + 2}" y2="${base + 2}"/><line class="cut" x1="${x(pass)}" x2="${x(pass)}" y1="6" y2="${base + 6}"/><text class="cutl" x="${x(pass) + 4}" y="14">${fs(pass)}</text>${dots}${tk}</svg>`;
-}
-function evalBars(rows) {
-  const max = Math.max(...rows.map((r) => r.g + r.y + r.r));
-  return `<div class="eb">${rows.map((r) => `<div class="ebr"><span>${esc(r.a)}</span><div class="ebb">${[["g", r.g], ["y", r.y], ["r", r.r]].map(([k, n]) => (n ? `<i class="${k}" style="width:${(n / max) * 100}%">${n}</i>` : "")).join("")}</div></div>`).join("")}<div class="lg"><i class="l-g"></i>Green <i class="l-y"></i>Yellow <i class="l-r"></i>Red</div></div>`;
+const ul = (items, empty) => (items.length ? `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="mutd">${esc(empty || "Nothing entered.")}</p>`);
+const small = (t, size = ".8em") => (t ? `<p class="mutd" style="margin:.4em 0 0;font-size:${size}">${esc(t)}</p>` : "");
+const frame = (title, body, cls = "") => `<section class="slide ${cls}"><div class="sh"><h2>${esc(title)}</h2></div><div class="sb">${body}</div><div class="sf"><b>${esc(footUnit())}</b><i>“${esc(CONFIG.MOTTO.toUpperCase())}”</i></div></section>`;
+
+function toHtml(p) {
+  if (p.k === "title") return frame(p.title, `<div class="big">${esc(p.big)}</div><div class="dt">${esc(p.sub)}</div>`, "title");
+  if (p.k === "end") return frame(p.title, `<div class="big">${esc(p.title)}</div>`, "title");
+  if (p.k === "ladder") {
+    const n = Math.max(...p.cols.map((c) => c.length));
+    const cell = (r) => (r ? esc(r.label) + r.names.map((x) => `<span class="${x.hi ? "newhit" : ""}">${esc(x.t)}</span>`).join(", ") : "");
+    return frame(p.title, `<table class="lad"><thead><tr><th class="pt">${esc(p.heads[0])}</th><th class="ll">${esc(p.heads[1])}</th></tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr>${p.cols.map((c) => `<td>${cell(c[i])}</td>`).join("")}</tr>`).join("")}</tbody></table>${small(p.note)}`);
+  }
+  if (p.k === "table") return frame(p.title, `<table class="dt"><thead><tr>${p.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${p.rows.length ? p.rows.map((r) => `<tr>${r.map((t) => `<td>${esc(t)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${p.head.length}" class="mutd">${esc(p.empty)}</td></tr>`}</tbody></table>`);
+  if (p.k === "evals") {
+    if (!p.boxes.length) return frame(p.title, `<p class="mutd">${esc(p.empty)}</p>`);
+    const cls = { green: "g", yellow: "y", red: "r" };
+    return frame(p.title, `<div class="cols" style="grid-template-columns:repeat(${Math.min(p.boxes.length, 4)},1fr)">${p.boxes.map((b) => `<div class="box gyr"><div class="h">${esc(b.h)}</div>${b.groups.map((g) => `<div class="${cls[g.c]}">${esc(g.label)}</div>${g.names.map((t) => `<div>${esc(t)}</div>`).join("")}`).join("")}</div>`).join("")}</div>${small(p.note, ".75em")}`);
+  }
+  if (p.k === "pfra") return frame(p.title, `<div class="kpi">${p.kpis.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div><div class="two">${p.cols.map((c) => `<div><b>${esc(c.h)}</b><p>${esc(c.text)}</p></div>`).join("")}</div>`);
+  if (p.k === "cols") return frame(p.title, `<div class="two">${p.cols.map((col) => `<div>${col.map((sec) => `<b>${esc(sec.h)}</b>${ul(sec.items)}`).join("")}</div>`).join("")}</div>`);
+  return frame(p.title, ul(p.items, p.empty));
 }

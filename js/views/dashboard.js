@@ -28,7 +28,7 @@ export async function render(el) {
   const unmarked = thisWeek.filter((e) => e.event_date <= today() && !T("attendance").some((a) => a.event_id === e.id));
 
   el.innerHTML = `<div class="ph"><div>${eyebrow("This week")}<h1>Week of ${esc(fmtDay(ws))}</h1><p>${esc(fmtWeek(ws))}. Signed in as ${esc(S.me.display_name)}.</p></div>
-    <div class="toolbar" style="margin:0"><a class="btn" href="#/meeting">Staff meeting briefing</a></div></div>
+    <div class="toolbar" style="margin:0"><a class="btn" href="#/meeting">Staff meeting slides</a></div></div>
     <div class="facts">
       <div class="fact"><div class="v">${cad.length}</div><div class="l">Active cadets (${cad.filter((c) => c.tier === "GMC").length} GMC, ${cad.filter((c) => c.tier === "POC").length} POC)</div></div>
       <div class="fact ${denom && att / denom < s.attendance_goal ? "bad" : ""}"><div class="v">${denom ? pct(att / denom) : "n/a"}</div><div class="l">Attendance this week</div></div>
