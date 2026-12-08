@@ -53,7 +53,7 @@ export async function render(el) {
       <span class="dow">${x.event_date ? DOW[parseDay(x.event_date).getDay()] : ""}</span>
       <input type="date" class="dt" value="${x.event_date || ""}" aria-label="Date">
       <input type="text" class="nm" value="${esc(x.name)}" placeholder="Event" maxlength="120" aria-label="Event">
-      <label class="opn" title="OPORD number">OPORD<input type="number" class="op" min="0" max="99" value="${x.opord ?? ""}" aria-label="OPORD number"></label>
+      <label class="opn" title="OPORD number">OPORD<input type="number" class="opi" min="0" max="99" value="${x.opord ?? ""}" aria-label="OPORD number"></label>
       <button type="button" class="del" title="Remove" aria-label="Remove">×</button></div>`;
   const nextOp = () => Math.max(0, ...items().map((x) => x.opord ?? 0)) + 1;
 
@@ -105,7 +105,7 @@ export async function render(el) {
         const x = local(id); r.querySelector(".dow").textContent = x && x.event_date ? DOW[parseDay(x.event_date).getDay()] : "";
         reorder = true;
       });
-      r.querySelector(".op").addEventListener("change", async (e) => { const v = e.target.value === "" ? null : Math.max(0, Math.min(99, parseInt(e.target.value, 10))); await save(id, { opord: Number.isNaN(v) ? null : v }); reorder = true; });
+      r.querySelector(".opi").addEventListener("change", async (e) => { const v = e.target.value === "" ? null : Math.max(0, Math.min(99, parseInt(e.target.value, 10))); await save(id, { opord: Number.isNaN(v) ? null : v }); reorder = true; });
       // Re-sort once focus leaves the line, so typing a date doesn't jump the line away mid-edit.
       r.addEventListener("focusout", (e) => { if (reorder && !r.contains(e.relatedTarget)) { reorder = false; setTimeout(() => draw(), 0); } });
       r.querySelector(".nm").addEventListener("keydown", async (e) => {
