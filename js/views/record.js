@@ -28,7 +28,7 @@ export async function render(el) {
   <div class="split">
     <section class="panel"><h2>Attendance · ${esc(term.name)}</h2>
       ${ts.length > 1 ? `<div class="toolbar"><select id="term" aria-label="Semester">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === term.start ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>` : ""}
-      <p class="note">Percent is attended (present, late, Alt PT or made up) out of attended plus unexcused. Excused absences don't count against you. The goal is ${pct(s.attendance_goal)}. ${plural(st.PT.exc + st.LLAB.exc, "excused absence")}${st.PT.pend + st.LLAB.pend ? `, ${st.PT.pend + st.LLAB.pend} pending` : ""}.</p>
+      <p class="note">Percent is attended (present or late) out of attended plus unexcused. Excused absences don't count against you. The goal is ${pct(s.attendance_goal)}. ${plural(st.PT.exc + st.LLAB.exc, "excused absence")}${st.PT.pend + st.LLAB.pend ? `, ${st.PT.pend + st.LLAB.pend} pending` : ""}.</p>
       ${past.length ? `<table class="t"><thead><tr><th>Date</th><th>Event</th><th>Status</th><th>Note</th></tr></thead><tbody>${past.map((e) => { const a = A[e.id + "|" + c.id], k = a && ATT[a.status]; return `<tr><td class="nowrap">${esc(fmtDay(e.event_date))}</td><td>${esc(e.name)}${e.counts ? "" : ' <span class="tag">Voluntary</span>'}</td><td>${k ? `<span class="chip ${k.cls}">${k.label}</span>` : '<span class="mut small">Not taken yet</span>'}</td><td class="mut small">${esc(a && a.note ? a.note : "")}</td></tr>`; }).join("")}</tbody></table>` : `<p class="mut">No events yet this semester.</p>`}
       <p class="note" style="margin:12px 0 0">Think something's wrong? Tell your flight commander or the A1.</p></section>
     <div>

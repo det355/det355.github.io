@@ -1,7 +1,7 @@
 import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet, detName, termsFor, termOf, sameTerm, statusTag } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural, parseDay } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, menu, mi } from "../lib/ui.js";
-import { ATT, ATT_ORDER, attendanceStats, attKey, eventApplies, ladderAction } from "../lib/calc.js";
+import { ATT, ATT_ORDER, ATTENDED, attendanceStats, attKey, eventApplies, ladderAction } from "../lib/calc.js";
 
 const st = { q: "", as: "", tier: "", school: "" };
 let tab = "events", asOf = today(), termRef = null; // termRef: a date inside the semester being viewed (null = the current one)
@@ -24,7 +24,7 @@ export async function render(el, r) {
     const tabs = [["events", "Events"], ["tracker", "Tracker"], ["ladder", "Unexcused ladder"]];
     el.innerHTML = pageHead("Attendance", "Take attendance for each PT and LLAB, see the semester tracker, and who's on the unexcused ladder.",
       `<span class="seg" role="group" aria-label="View">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span>`,
-      `<p>Percent is attended (present, late, Alt PT or made up) out of attended plus unexcused, like the F2026 tracker. Excused, pending and not required are left out.</p><p>Events that still need marking have a dark <b>Take attendance</b> button. Published OPORDs add their mandatory events here on their own.</p>`) + `<div id="body"></div>`;
+      `<p>There are five statuses: Present, Late, Excused, Pending and Unexcused. Percent is attended (present or late) out of attended plus unexcused, like the F2026 tracker. Excused and pending are left out. Cadets an event doesn't apply to (by AS level) aren't listed for it.</p><p>Events that still need marking have a dark <b>Take attendance</b> button. Published OPORDs add their mandatory events here on their own.</p>`) + `<div id="body"></div>`;
     el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; history.replaceState(null, "", "#/attendance?tab=" + tab); draw(); }));
     const body = el.querySelector("#body");
     if (tab === "tracker") trackerView(body);
@@ -49,9 +49,9 @@ function eventsView(el) {
         ${list.map((ev) => {
           const cs = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
           const marks = cs.map((c) => A[ev.id + "|" + c.id]).filter(Boolean);
-          const att = marks.filter((a) => ["present", "late", "alt_pt", "made_up"].includes(a.status)).length;
+          const att = marks.filter((a) => ATTENDED.has(a.status)).length;
           const unx = marks.filter((a) => a.status === "unexcused").length;
-          const denom = marks.filter((a) => ["present", "late", "alt_pt", "made_up", "unexcused"].includes(a.status)).length;
+          const denom = marks.filter((a) => ATTENDED.has(a.status) || a.status === "unexcused").length;
           return `<tr data-href="#/attendance/event/${ev.id}" tabindex="0"><td class="nowrap">${esc(fmtDay(ev.event_date))}</td><td><b>${esc(ev.name)}</b>${ev.counts ? "" : ' <span class="tag">not counted</span>'}${ev.required_levels && ev.required_levels.length ? ` <span class="mut small">${esc(ev.required_levels.join(", "))}</span>` : ""}</td><td>${esc(ev.kind)}</td>${multiDet() ? `<td>${esc(detName(ev.detachment_id))}</td>` : ""}
             <td class="num">${marks.length} of ${cs.length}</td><td class="num">${denom ? pct(att / denom) : ""}</td><td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>
             <td class="num nowrap"><a class="btn small${!marks.length && cs.length && ev.event_date <= today() ? " primary" : ""}" href="#/attendance/event/${ev.id}">${marks.length ? "Open" : "Take attendance"}</a> <button class="btn small" data-edit="${ev.id}">Edit</button></td></tr>`;

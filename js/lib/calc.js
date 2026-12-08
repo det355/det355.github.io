@@ -105,24 +105,27 @@ export const THIRDS = ["Top third", "Middle third", "Bottom third"];
 // =====================================================================
 // Attendance
 // =====================================================================
+// The five statuses staff can pick. The last three are old values the database still allows;
+// 20261209000000_attendance_five.sql turns any that exist into Present or Excused.
 export const ATT = {
   present: { label: "Present", short: "P", cls: "a-p" },
   late: { label: "Late", short: "Late", cls: "a-l" },
-  alt_pt: { label: "Alt PT", short: "Alt", cls: "a-alt" },
-  made_up: { label: "Excused (made up)", short: "MU", cls: "a-mu" },
   excused: { label: "Excused", short: "Exc", cls: "a-e" },
-  unexcused: { label: "Unexcused", short: "Unx", cls: "a-u" },
   pending: { label: "Pending", short: "Pnd", cls: "a-pe" },
-  not_required: { label: "Not required", short: "N/R", cls: "a-nr" },
+  unexcused: { label: "Unexcused", short: "Unx", cls: "a-u" },
+  alt_pt: { label: "Present", short: "P", cls: "a-p" },
+  made_up: { label: "Excused", short: "Exc", cls: "a-e" },
+  not_required: { label: "Excused", short: "Exc", cls: "a-e" },
 };
-export const ATT_ORDER = ["present", "late", "alt_pt", "excused", "made_up", "unexcused", "pending", "not_required"];
+export const ATT_ORDER = ["present", "late", "excused", "pending", "unexcused"];
 // Late still counts as there.
-export const ATTENDED = new Set(["present", "late", "alt_pt", "made_up"]);
+export const ATTENDED = new Set(["present", "late", "alt_pt"]);
+export const isAttended = (a) => !!a && ATTENDED.has(a.status);
 
 export function eventApplies(ev, cadet) {
   return !ev.required_levels || !ev.required_levels.length || ev.required_levels.includes(cadet.as_level);
 }
-// Percent = attended / (attended + unexcused). Excused, pending and not required are left out,
+// Percent = attended (present or late) / (attended + unexcused). Excused and pending are left out,
 // which matches the F2026 tracker's PT % and LLAB % columns.
 export function attendanceStats(cadet, events, attByKey, upTo) {
   const out = { PT: { att: 0, unx: 0, exc: 0, pend: 0, missing: 0 }, LLAB: { att: 0, unx: 0, exc: 0, pend: 0, missing: 0 }, Other: { att: 0, unx: 0, exc: 0, pend: 0, missing: 0 } };
@@ -134,7 +137,7 @@ export function attendanceStats(cadet, events, attByKey, upTo) {
     if (!a) { k.missing++; continue; }
     if (ATTENDED.has(a.status)) k.att++;
     else if (a.status === "unexcused") k.unx++;
-    else if (a.status === "excused") k.exc++;
+    else if (a.status === "excused" || a.status === "made_up" || a.status === "not_required") k.exc++;
     else if (a.status === "pending") k.pend++;
   }
   for (const k of Object.values(out)) { const d = k.att + k.unx; k.pct = d ? k.att / d : null; }

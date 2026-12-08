@@ -74,7 +74,7 @@ const PARSERS = {
     R[ei].forEach((v, j) => { if (j > 0 && str(v) && !/%$/.test(str(v))) cols.push({ j, name: str(v).replace(/\s+/g, " "), date: di >= 0 ? toISODate(R[di][j]) : null }); });
     const evCols = cols.filter((c) => c.date);
     const res = resolver(det);
-    const MAP = { present: "present", "alt pt": "alt_pt", excused: "excused", "excused (made up)": "made_up", "made up": "made_up", unexcused: "unexcused", pending: "pending" };
+    const MAP = { present: "present", late: "late", "alt pt": "present", excused: "excused", "excused (made up)": "excused", "made up": "excused", unexcused: "unexcused", pending: "pending" };
     let school = null; const marks = [], seen = [];
     for (let i = (di >= 0 ? di : ei) + 1; i < R.length; i++) {
       const name = str(R[i][0]); if (!name) continue;

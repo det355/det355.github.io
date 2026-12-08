@@ -1,7 +1,7 @@
 import { S, need, T, cadetsActive, inDet, isCadre, canSeeSensitive, settingsFor, defaultDet, termOf } from "../lib/data.js";
 import { eyebrow } from "../lib/ui.js";
 import { esc, today, addDays, weekStart, fmtDay, fmtWeek, pct, plural, by, parseDay } from "../lib/util.js";
-import { attKey, ATT } from "../lib/calc.js";
+import { attKey, ATT, ATTENDED } from "../lib/calc.js";
 import { ladderData } from "./attendance.js";
 import { overallOf } from "../lib/calc.js";
 
@@ -29,7 +29,7 @@ export async function render(el) {
   const A = attKey(T("attendance"));
   const cids = new Set(cad.map((c) => c.id));
   const marks = T("attendance").filter((a) => cids.has(a.cadet_id) && thisWeek.some((e) => e.id === a.event_id));
-  const att = marks.filter((a) => ["present", "late", "alt_pt", "made_up"].includes(a.status)).length;
+  const att = marks.filter((a) => ATTENDED.has(a.status)).length;
   const unx = marks.filter((a) => a.status === "unexcused");
   const denom = att + unx.length;
   const s = settingsFor(defaultDet());
