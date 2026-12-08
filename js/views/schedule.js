@@ -1,5 +1,5 @@
 // Master schedule: the semester's events, dates and OPORD numbers, typed straight into the page.
-import { sb, S, need, stale, T, ok, defaultDet, multiDet, detName, isAdmin, termsFor, termOf, sameTerm } from "../lib/data.js";
+import { sb, S, need, stale, T, ok, defaultDet, multiDet, detName, isAdmin, isStaff, termsFor, termOf, sameTerm } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, parseDay, plural } from "../lib/util.js";
 import { pageHead, confirmDialog, editDialog, exportRows, exportButtons, readWorkbook } from "../lib/ui.js";
 import { parseSchedule } from "../lib/schedparse.js";
@@ -33,6 +33,7 @@ export async function render(el) {
 
   const draw = (focusId) => {
     const gs = groups(), ts = termsFor(det), v = viewing(), now = weekStart(today());
+    if (!isStaff()) return readOnly(gs, ts, v, now);
     const n = items().length;
     const picker = ts.length > 1 ? `<label class="f" style="flex-direction:row;align-items:center;gap:8px">Semester <select id="term">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === v.start ? " selected" : ""}>${esc(t.name)}${t.start === curStart() ? " (current)" : t.start > today() ? " (upcoming)" : ""}</option>`).join("")}</select></label>` : "";
     el.innerHTML = pageHead("Master schedule", `${esc(v.name)}${multiDet() ? ` · ${esc(detName(det))}` : ""}: ${plural(n, "event")} across ${plural(gs.filter((g) => g.opord != null).length, "OPORD")}. Type straight into the schedule; changes save as you go. Enter adds the next line.`,
@@ -56,6 +57,18 @@ export async function render(el) {
       <input type="text" class="nm" value="${esc(x.name)}" placeholder="Event" maxlength="120" aria-label="Event">
       <label class="opn" title="OPORD number">OPORD<input type="number" class="opi" min="0" max="99" value="${x.opord ?? ""}" aria-label="OPORD number"></label>
       <button type="button" class="del" title="Remove" aria-label="Remove">×</button></div>`;
+  // Cadets see the schedule without the editing.
+  const readOnly = (gs, ts, v, now) => {
+    const picker = ts.length > 1 ? `<select id="term" aria-label="Semester">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === v.start ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : "";
+    el.innerHTML = pageHead("Master schedule", `${esc(v.name)}: every event this semester, by OPORD.`, picker) +
+      `<div class="sched">${gs.filter((g) => g.list.some((x) => x.event_date)).map((g) => {
+        const ws = weekStart(g.first);
+        const cls = ws === now ? " now" : ws < now ? " past" : "";
+        return `<section class="op${cls}"><div class="op-n"><small>${g.opord != null ? "OPORD" : "Other"}</small><b>${g.opord != null ? String(g.opord).padStart(2, "0") : "—"}</b><small>${esc(fmtDay(ws))} to ${esc(fmtDay(addDays(ws, 6)))}${cls === " now" ? `<br><span class="op-now">This week</span>` : ""}</small></div>
+          <div class="op-rows">${g.list.filter((x) => x.event_date).map((x) => `<div class="srow ro"><span class="dow">${DOW[parseDay(x.event_date).getDay()]}</span><span class="dt">${esc(fmtDay(x.event_date))}</span><span class="nm">${esc(x.name || "Untitled")}</span></div>`).join("")}</div></section>`;
+      }).join("") || `<div class="panel empty">Nothing on the ${esc(v.name)} schedule yet.</div>`}</div>`;
+    const t = el.querySelector("#term"); if (t) t.onchange = () => { termRef = t.value; draw(); };
+  };
   const nextOp = () => Math.max(0, ...items().map((x) => x.opord ?? 0)) + 1;
 
   const local = (id) => S.t.schedule_items.find((x) => x.id === id);

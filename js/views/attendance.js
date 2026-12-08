@@ -48,9 +48,9 @@ function eventsView(el) {
         ${list.map((ev) => {
           const cs = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
           const marks = cs.map((c) => A[ev.id + "|" + c.id]).filter(Boolean);
-          const att = marks.filter((a) => ["present", "alt_pt", "made_up"].includes(a.status)).length;
+          const att = marks.filter((a) => ["present", "late", "alt_pt", "made_up"].includes(a.status)).length;
           const unx = marks.filter((a) => a.status === "unexcused").length;
-          const denom = marks.filter((a) => ["present", "alt_pt", "made_up", "unexcused"].includes(a.status)).length;
+          const denom = marks.filter((a) => ["present", "late", "alt_pt", "made_up", "unexcused"].includes(a.status)).length;
           return `<tr data-href="#/attendance/event/${ev.id}" tabindex="0"><td class="nowrap">${esc(fmtDay(ev.event_date))}</td><td><b>${esc(ev.name)}</b>${ev.counts ? "" : ' <span class="tag">not counted</span>'}${ev.required_levels && ev.required_levels.length ? ` <span class="mut small">${esc(ev.required_levels.join(", "))}</span>` : ""}</td><td>${esc(ev.kind)}</td>${multiDet() ? `<td>${esc(detName(ev.detachment_id))}</td>` : ""}
             <td class="num">${marks.length} of ${cs.length}</td><td class="num">${denom ? pct(att / denom) : ""}</td><td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>
             <td class="num nowrap"><a class="btn small primary" href="#/attendance/event/${ev.id}">Take attendance</a> <button class="btn small" data-edit="${ev.id}">Edit</button></td></tr>`;

@@ -1,21 +1,28 @@
 // App shell: sign-in, top bar, routing.
 import { CONFIG } from "./config.js";
-import { sb, S, loadMe, signIn, signOut, isStaff, isCadre, isAdmin, multiDet, setDet, ROLE_LABEL } from "./lib/data.js";
+import { sb, S, loadMe, signIn, signOut, isStaff, isCadre, isAdmin, isMember, multiDet, setDet, ROLE_LABEL } from "./lib/data.js";
 import { esc, $, toast } from "./lib/util.js";
 
+// nav: the main bar everyone with an account sees. sub: staff tools, a second bar shown on staff pages.
 const ROUTES = {
-  "": { mod: "dashboard", nav: "Home" },
-  roster: { mod: "roster", nav: "Roster" },
+  "": { mod: "week", nav: "This week", who: "member" },
+  opord: { mod: "opord", nav: "OPORD", who: "member" },
+  tasks: { mod: "tasks", nav: "Tasks", who: "member" },
+  schedule: { mod: "schedule", nav: "Schedule", who: "member" },
+  flights: { mod: "flights", nav: "Flights", who: "member" },
+  resources: { mod: "resources", nav: "Resources", who: "member" },
+  me: { mod: "record", nav: "My record", who: "linked" },
+  staff: { mod: "dashboard", sub: "Overview" },
+  roster: { mod: "roster", sub: "Roster" },
   cadet: { mod: "cadet", parent: "roster" },
-  attendance: { mod: "attendance", nav: "Attendance" },
-  schedule: { mod: "schedule", nav: "Schedule" },
-  evals: { mod: "evals", nav: "Evaluations" },
-  pfra: { mod: "pfra", nav: "PFRA" },
-  rankings: { mod: "rankings", nav: "Rankings" },
-  discipline: { mod: "discipline", nav: "Discipline" },
-  meeting: { mod: "meeting", nav: "Staff meeting" },
-  import: { mod: "import", nav: "Import", who: "staff" },
-  admin: { mod: "admin", nav: "Admin", who: "admin" },
+  attendance: { mod: "attendance", sub: "Attendance" },
+  evals: { mod: "evals", sub: "Evaluations" },
+  pfra: { mod: "pfra", sub: "PFRA" },
+  rankings: { mod: "rankings", sub: "Rankings" },
+  discipline: { mod: "discipline", sub: "Discipline" },
+  meeting: { mod: "meeting", sub: "Staff meeting" },
+  import: { mod: "import", sub: "Import" },
+  admin: { mod: "admin", sub: "Admin", who: "admin" },
   account: { mod: "account" },
 };
 
@@ -35,19 +42,26 @@ export const go = (h) => { if (location.hash !== h) location.hash = h; else rend
 
 function allowed(r) {
   if (r.who === "admin") return isAdmin();
+  if (r.who === "member") return isMember();
+  if (r.who === "linked") return isMember() && !!S.me.cadet_id;
   return isStaff();
 }
 
 function shell() {
   const signed = !!S.me;
   $("#bar").hidden = !signed;
+  if (!signed) $("#subnav").hidden = true;
   $("#foot").hidden = !signed;
   if (!signed) return;
   const cur = route().name;
   const active = (ROUTES[cur] && ROUTES[cur].parent) || cur;
-  $("#nav").innerHTML = isStaff()
-    ? Object.entries(ROUTES).filter(([, r]) => r.nav && allowed(r)).map(([k, r]) => `<a href="#/${k}" aria-current="${k === active ? "page" : "false"}">${esc(r.nav)}</a>`).join("")
+  const onStaff = !!(ROUTES[active] && ROUTES[active].sub);
+  const link = (k, label, on) => `<a href="#/${k}" aria-current="${on ? "page" : "false"}">${esc(label)}</a>`;
+  $("#nav").innerHTML = isMember()
+    ? Object.entries(ROUTES).filter(([, r]) => r.nav && allowed(r)).map(([k, r]) => link(k, r.nav, k === active)).join("") + (isStaff() ? `<a href="#/staff" class="staff-link" aria-current="${onStaff ? "page" : "false"}">Staff tools</a>` : "")
     : "";
+  $("#subnav").hidden = !(isStaff() && onStaff);
+  $("#subnav .nav").innerHTML = isStaff() ? Object.entries(ROUTES).filter(([, r]) => r.sub && allowed(r)).map(([k, r]) => link(k, r.sub, k === active)).join("") : "";
   const detSel = multiDet()
     ? `<select id="detSel" aria-label="Detachment"><option value="all"${S.det === "all" ? " selected" : ""}>All detachments</option>${S.dets.map((d) => `<option value="${d.id}"${String(d.id) === S.det ? " selected" : ""}>Det ${esc(d.code)}</option>`).join("")}</select>`
     : "";
@@ -96,12 +110,12 @@ function loginView() {
     <section class="gate-art" aria-hidden="true">
       <div class="top"><span><b>${esc(CONFIG.UNIT_LINE)}</b></span><span id="zulu">${zulu()}</span></div>
       <div><p class="word">${name.slice(0, -1).join(" ")}${name.length > 1 ? "<br>" : ""}<em>${name[name.length - 1]}</em></p><div class="motto">${esc(CONFIG.MOTTO)}</div></div>
-      <div class="bottom">Attendance · PFRA · LLAB evaluations · Rankings · Staff meeting</div>
+      <div class="bottom">This week · OPORDs · Suspenses · Sign-ups · Attendance · PFRA</div>
       <svg class="stripes" viewBox="0 0 640 880" preserveAspectRatio="xMaxYMid slice">${STRIPES}</svg>
       <div class="hz"></div>
     </section>
     <section class="gate-form"><div class="login">
-      <div class="eyebrow"><span>Restricted</span><span>Staff sign-in</span></div>
+      <div class="eyebrow"><span>Restricted</span><span>Cadets, staff and cadre</span></div>
       <h1>Sign in</h1>
       <p class="sub">Use the username and password your admin gave you.</p>
       <form id="loginForm" autocomplete="on">
@@ -150,7 +164,7 @@ export async function render() {
   const r = route();
   const def = ROUTES[r.name];
   if (r.name === "account") { const m = await import("./views/account.js"); return m.render(view, r); }
-  if (!isStaff()) return noAccessView();
+  if (!isMember()) return noAccessView();
   if (!def || !allowed(def)) { location.hash = "#/"; return; }
   view.innerHTML = `<div class="loading">Loading</div>`;
   try {

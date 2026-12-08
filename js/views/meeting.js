@@ -137,7 +137,7 @@ function specs(d, det) {
     const A = attKey(T("attendance"));
     const rows = evs.filter((e) => e.event_date >= ws && e.event_date <= we).sort(by((e) => e.event_date)).map((e) => {
       const cs = cad.filter((c) => c.status === "active" && eventApplies(e, c));
-      const att = cs.filter((c) => ["present", "alt_pt", "made_up"].includes((A[e.id + "|" + c.id] || {}).status)).length;
+      const att = cs.filter((c) => ["present", "late", "alt_pt", "made_up"].includes((A[e.id + "|" + c.id] || {}).status)).length;
       const unx = cs.filter((c) => (A[e.id + "|" + c.id] || {}).status === "unexcused");
       return [e.name, fmtDay(e.event_date), att + unx.length ? pct(att / (att + unx.length)) : "", unx.map(cdt).join(", ")];
     });

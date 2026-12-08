@@ -107,6 +107,7 @@ export const THIRDS = ["Top third", "Middle third", "Bottom third"];
 // =====================================================================
 export const ATT = {
   present: { label: "Present", short: "P", cls: "a-p" },
+  late: { label: "Late", short: "Late", cls: "a-l" },
   alt_pt: { label: "Alt PT", short: "Alt", cls: "a-alt" },
   made_up: { label: "Excused (made up)", short: "MU", cls: "a-mu" },
   excused: { label: "Excused", short: "Exc", cls: "a-e" },
@@ -114,8 +115,9 @@ export const ATT = {
   pending: { label: "Pending", short: "Pnd", cls: "a-pe" },
   not_required: { label: "Not required", short: "N/R", cls: "a-nr" },
 };
-export const ATT_ORDER = ["present", "alt_pt", "excused", "made_up", "unexcused", "pending", "not_required"];
-const ATTENDED = new Set(["present", "alt_pt", "made_up"]);
+export const ATT_ORDER = ["present", "late", "alt_pt", "excused", "made_up", "unexcused", "pending", "not_required"];
+// Late still counts as there.
+export const ATTENDED = new Set(["present", "late", "alt_pt", "made_up"]);
 
 export function eventApplies(ev, cadet) {
   return !ev.required_levels || !ev.required_levels.length || ev.required_levels.includes(cadet.as_level);

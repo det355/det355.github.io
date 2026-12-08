@@ -5,8 +5,8 @@ import { attKey, ATT } from "../lib/calc.js";
 import { ladderData } from "./attendance.js";
 import { overallOf } from "../lib/calc.js";
 
-// The OPORD most of a week's schedule lines belong to.
-export const opordOf = (list) => { const f = {}; list.forEach((x) => x.opord != null && (f[x.opord] = (f[x.opord] || 0) + 1)); const e = Object.entries(f).sort((a, b) => b[1] - a[1]); return e.length ? +e[0][0] : null; };
+import { opordOf } from "../lib/portal.js";
+export { opordOf };
 
 let shown = null; // Monday of the week on screen (null = this week)
 
@@ -29,7 +29,7 @@ export async function render(el) {
   const A = attKey(T("attendance"));
   const cids = new Set(cad.map((c) => c.id));
   const marks = T("attendance").filter((a) => cids.has(a.cadet_id) && thisWeek.some((e) => e.id === a.event_id));
-  const att = marks.filter((a) => ["present", "alt_pt", "made_up"].includes(a.status)).length;
+  const att = marks.filter((a) => ["present", "late", "alt_pt", "made_up"].includes(a.status)).length;
   const unx = marks.filter((a) => a.status === "unexcused");
   const denom = att + unx.length;
   const s = settingsFor(defaultDet());

@@ -50,7 +50,37 @@ export const isStaff = () => ["poc", "cadre", "admin"].includes(role());
 export const isCadre = () => ["cadre", "admin"].includes(role());
 export const isAdmin = () => role() === "admin";
 export const canSeeSensitive = (c) => isCadre() || (c && c.tier === "GMC");
+export const isMember = () => role() !== "pending";
 export const ROLE_LABEL = { admin: "Admin", cadre: "Cadre", poc: "POC", gmc: "GMC", pending: "No access yet" };
+
+// ---------- the roster row behind an account, and the groups it belongs to ----------
+export const myCadet = () => (S.me && S.me.cadet_id ? T("cadets").find((c) => c.id === S.me.cadet_id) || null : null);
+// Same groups as app.my_tokens() in the database: posts and links are aimed at these.
+export function tokensOf(p, c) {
+  if (!p) return [];
+  const t = ["all", "user:" + p.id];
+  if (p.role === "cadre" || p.role === "admin") t.push("cadre");
+  if (c) t.push(String(c.tier).toLowerCase()); else if (p.role === "gmc" || p.role === "poc") t.push(p.role);
+  if (c && c.as_level) t.push("as:" + c.as_level);
+  if (c && c.squadron) t.push("sq:" + c.squadron);
+  if (c && c.flight) t.push("flt:" + c.flight);
+  if (c && c.directorate) t.push("dir:" + c.directorate);
+  return t;
+}
+export const myTokens = () => tokensOf(S.me, myCadet());
+export const aimedAt = (aud, toks) => (aud && aud.length ? aud : ["all"]).some((a) => toks.includes(a));
+export function audLabel(tok) {
+  const [k, ...r] = String(tok).split(":"), v = r.join(":");
+  if (k === "all") return "Everyone";
+  if (k === "gmc" || k === "poc") return k.toUpperCase();
+  if (k === "cadre") return "Cadre";
+  if (k === "as") return v;
+  if (k === "sq") return /sq/i.test(v) ? v : `${v} Squadron`;
+  if (k === "flt") return /fl(igh)?t/i.test(v) ? v : `${v} Flight`;
+  if (k === "dir") return v;
+  if (k === "user") { const p = T("profiles").find((x) => x.id === v); return p ? p.display_name : S.me && S.me.id === v ? S.me.display_name : "One person"; }
+  return tok;
+}
 
 // ---------- detachment filter ----------
 export const multiDet = () => !!(S.me && S.me.all_detachments && S.dets.length > 1);
@@ -75,7 +105,8 @@ async function selectAll(table, order, build) {
 }
 
 const TABLES = {
-  cadets: () => selectAll("cadets", ["last_name", "first_name", "id"]),
+  // Cadets without staff access get only their own row (without the staff notes on it).
+  cadets: () => (isStaff() ? selectAll("cadets", ["last_name", "first_name", "id"]) : sb.rpc("my_cadet_row").then((r) => (r.error ? [] : r.data))),
   events: () => selectAll("events", ["event_date", "name", "id"]),
   attendance: () => selectAll("attendance", ["event_id", "cadet_id"]),
   pfa_tests: () => selectAll("pfa_tests", ["test_date", "name", "id"]),
@@ -94,7 +125,21 @@ const TABLES = {
     if (e.code === "PGRST205" || e.code === "42P01" || /schedule_items/.test(e.message || "")) { S.missing.schedule_items = true; return []; }
     throw e;
   }),
+  // Added by the portal SQL update (opords, tasks, resources, sign-ups, flight roles).
+  opords: soft("opords", ["week_start", "id"]),
+  opord_events: soft("opord_events", ["opord_id", "sort", "created_at"]),
+  signups: soft("signups", ["opord_event_id", "created_at"]),
+  tasks: soft("tasks", ["created_at", "id"]),
+  task_done: soft("task_done", ["task_id", "profile_id"]),
+  resources: soft("resources", ["category", "sort", "title"]),
+  flight_roles: soft("flight_roles", ["week_start", "flight", "position", "slot"]),
 };
+function soft(name, order) {
+  return () => selectAll(name, order).then((r) => { S.missing.portal = false; return r; }, (e) => {
+    if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes(`'public.${name}'`)) { S.missing.portal = true; return []; }
+    throw e;
+  });
+}
 
 const inflight = {};
 export async function need(...names) {
@@ -146,6 +191,15 @@ export function settingsFor(detId) {
   return { ...DEFAULT_SETTINGS, ...(row ? row.data : {}) };
 }
 export const curSettings = () => settingsFor(defaultDet());
+
+// Squadrons, flights and directorates the admin sets up (det_settings.data.units), and the weekly flight positions.
+export const DEFAULT_POSITIONS = [["Flt/PTL", 2], ["Flt/CC", 1], ["Flt/CD", 1], ["AO", 1], ["Guidon Bearer", 1], ["ACCO", 1], ["DACCO", 1], ["Lead STANDO", 1], ["STANDO", 3], ["CHANT-O", 1]].map(([name, slots]) => ({ name, slots }));
+export function unitsFor(detId) {
+  const u = settingsFor(detId).units || {};
+  const cs = T("cadets").filter((c) => c.detachment_id === detId);
+  const from = (k) => [...new Set(cs.map((c) => c[k]).filter(Boolean))].sort();
+  return { squadrons: u.squadrons || from("squadron"), flights: u.flights || from("flight"), directorates: u.directorates || from("directorate"), positions: u.positions || DEFAULT_POSITIONS };
+}
 
 // Cadet status as people read it. "inactive" means away for the semester (study abroad, co-op, ...).
 export const STATUS_LABEL = { active: "Active", inactive: "Away this semester", dropped: "Dropped" };
