@@ -54,7 +54,7 @@ function eventsView(el) {
           const denom = marks.filter((a) => ["present", "late", "alt_pt", "made_up", "unexcused"].includes(a.status)).length;
           return `<tr data-href="#/attendance/event/${ev.id}" tabindex="0"><td class="nowrap">${esc(fmtDay(ev.event_date))}</td><td><b>${esc(ev.name)}</b>${ev.counts ? "" : ' <span class="tag">not counted</span>'}${ev.required_levels && ev.required_levels.length ? ` <span class="mut small">${esc(ev.required_levels.join(", "))}</span>` : ""}</td><td>${esc(ev.kind)}</td>${multiDet() ? `<td>${esc(detName(ev.detachment_id))}</td>` : ""}
             <td class="num">${marks.length} of ${cs.length}</td><td class="num">${denom ? pct(att / denom) : ""}</td><td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>
-            <td class="num nowrap"><a class="btn small${marks.length < cs.length && ev.event_date <= today() ? " primary" : ""}" href="#/attendance/event/${ev.id}">${marks.length ? "Open" : "Take attendance"}</a> <button class="btn small" data-edit="${ev.id}">Edit</button></td></tr>`;
+            <td class="num nowrap"><a class="btn small${!marks.length && cs.length && ev.event_date <= today() ? " primary" : ""}" href="#/attendance/event/${ev.id}">${marks.length ? "Open" : "Take attendance"}</a> <button class="btn small" data-edit="${ev.id}">Edit</button></td></tr>`;
         }).join("")}</tbody></table></div></div>`).join("")
         : `<div class="panel empty">No events yet. Add this week's PT and LLAB, or import the F2026 attendance tracker on the Import page.</div>`);
     el.querySelector("#addWeek").onclick = () => addWeekDialog().then((x) => x && rerender(el));
