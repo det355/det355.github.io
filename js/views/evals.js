@@ -1,5 +1,6 @@
 import { sb, S, need, stale, T, cadetsAll, ok, isCadre, canSeeSensitive, cadetById } from "../lib/data.js";
 import { esc, toast, today, fmtDay, by, groupBy, plural, AS_LEVELS, addDays } from "../lib/util.js";
+import { lastNames } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons } from "../lib/ui.js";
 import { RATING, FOLLOW, overallOf, suggestOverall, latestColors } from "../lib/calc.js";
 
@@ -49,7 +50,7 @@ function board(cad, evs, items) {
   return `<div class="grid3">${lv.map((a) => {
     const g = groupBy(cad.filter((c) => c.as_level === a && col[c.id]), (c) => col[c.id].color);
     return `<div class="panel"><h2>${a}s</h2>${["green", "yellow", "red"].map((k) => g[k] ? `<h3 style="margin-top:10px"><span class="chip ${RATING[k].cls}">${RATING[k].label}</span> ${g[k].length}</h3>${g[k].sort(by((c) => c.last_name)).map((c) => `<a href="#/cadet/${c.id}" style="display:block;padding:2px 0">C/${esc(c.last_name)}${col[c.id].ev.follow_up !== "none" ? ' <span class="tag warn">follow-up</span>' : ""}</a>`).join("")}` : "").join("")}</div>`;
-  }).join("")}</div>${none.length ? `<p class="note">No evaluation in this range: ${esc(none.map((c) => c.last_name).join(", "))}.</p>` : ""}`;
+  }).join("")}</div>${none.length ? `<p class="note">No evaluation in this range: ${esc(lastNames(none).join("; "))}.</p>` : ""}`;
 }
 
 function heat(evs, items) {

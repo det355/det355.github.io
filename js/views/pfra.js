@@ -34,7 +34,7 @@ export async function render(el, r) {
     el.querySelector("#ct").oninput = (e) => { cut.top = +e.target.value; draw(); };
     wireFilter(el, st, draw);
     const pb = el.querySelector("#pb");
-    const ordered = [...cad].sort((a, b) => (P.by[b].latest ?? -1) - (P.by[a].latest ?? -1) || a.last_name.localeCompare(b.last_name));
+    const ordered = [...cad].sort((a, b) => (P.by[b.id].latest ?? -1) - (P.by[a.id].latest ?? -1) || a.last_name.localeCompare(b.last_name));
     if (tab === "tests") pb.innerHTML = testsList(tests);
     else if (tab === "table") pb.innerHTML = scoreTable(ordered, P);
     else pb.innerHTML = `<div class="panel">${ordered.length && P.tests.length ? dumbbell(ordered, P) : `<div class="empty">No scores yet. Add a test, or import your PFA CSV on the Import page.</div>`}</div>`;

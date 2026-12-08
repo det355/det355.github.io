@@ -1,5 +1,6 @@
 import { sb, S, need, stale, T, ok, isCadre, isStaff, inDet, multiDet, detName, defaultDet, cadetById, settingsFor } from "../lib/data.js";
 import { esc, toast, fs, f1, f2, ord, plural, listAnd, by, fmtWhen, AS_LEVELS, debounce, mean } from "../lib/util.js";
+import { lastNames } from "../lib/util.js";
 import { pageHead, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, gcol } from "../lib/ui.js";
 import { aggregate, THIRDS, pfaSummary } from "../lib/calc.js";
 
@@ -218,7 +219,7 @@ function boardTab(el, R, C, pfa, st, cy) {
     h += `<tr data-href="#/cadet/${id}" tabindex="0"><td class="rk">${m.rank}</td><td>${nameCell(c)}${R.notes[id] ? ` <span class="tag" title="${R.notes[id].length} notes">${R.notes[id].length} note${R.notes[id].length > 1 ? "s" : ""}</span>` : ""}</td><td>${asTag(c)}</td><td style="width:270px">${strip(R, id)}</td><td class="nowrap">${rangeTxt(m)}</td><td class="num">${f1(m.avg)}</td><td class="num">${R.rankers.length > 1 ? f1(m.sd) : ""}</td><td class="num">${m.n}</td><td class="num">${pf}</td></tr>`;
   });
   h += `</tbody></table></div>`;
-  if (R.unranked.length) h += `<p class="note" style="margin-top:12px">Not on any submitted list: ${listAnd(R.unranked.map((id) => esc(C[id].last_name)))}.</p>`;
+  if (R.unranked.length) h += `<p class="note" style="margin-top:12px">Not on any submitted list: ${listAnd(lastNames(R.unranked.map((id) => C[id])).map(esc))}.</p>`;
   el.innerHTML = h;
   const exp = document.querySelectorAll("[data-export=board]");
   exp.forEach((b) => (b.onclick = () => exportRows(cy.name, [

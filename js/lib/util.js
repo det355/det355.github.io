@@ -155,6 +155,8 @@ export function matchCadet(raw, cadets, opts = {}) {
   }
   return { cadet: null, candidates: [] };
 }
+// Last names, adding a first initial where two cadets share one: "Wang, E., Wang, L."
+export const lastNames = (list) => { const n = {}; list.forEach((c) => (n[c.last_name] = (n[c.last_name] || 0) + 1)); return list.map((c) => (n[c.last_name] > 1 && c.first_name ? `${c.last_name}, ${c.first_name[0]}.` : c.last_name)); };
 export const cadetName = (c) => (c ? c.last_name + (c.first_name ? ", " + c.first_name : "") : "Unknown");
 export const cadetShort = (c) => (c ? "C/" + c.last_name : "Unknown");
 
