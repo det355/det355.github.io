@@ -854,6 +854,7 @@ table.pf-pfa td,table.pf-pfa th{padding:7px 6px;font-size:13.5px}
 .mt-blk ul{margin:0;padding-left:1.15em;line-height:1.45}
 .mt-blk li{margin:.22em 0}
 .mt-blk+.mt-blk{margin-top:1.3em}
+.mt-t+.mt-blk,.mt-none+.mt-blk{margin-top:1.4em}
 .mt-sep{margin-top:1.5em;padding-top:1.3em;border-top:1px dashed var(--line)}
 .mt-two{display:grid;grid-template-columns:1fr 1fr;gap:1.4em 2.2em}
 .mt-wl{list-style:none;padding:0!important}
