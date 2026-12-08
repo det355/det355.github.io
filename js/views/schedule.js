@@ -4,6 +4,7 @@ import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, parseDay, plura
 import { pageHead, confirmDialog, editDialog, exportRows, exportButtons, readWorkbook } from "../lib/ui.js";
 import { parseSchedule } from "../lib/schedparse.js";
 import { CONFIG } from "../config.js";
+import { newSemester } from "./admin.js";
 
 let termRef = null; // a date inside the semester on screen (null = the current one)
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -33,9 +34,9 @@ export async function render(el) {
   const draw = (focusId) => {
     const gs = groups(), ts = termsFor(det), v = viewing(), now = weekStart(today());
     const n = items().length;
-    const picker = ts.length > 1 ? `<label class="f" style="flex-direction:row;align-items:center;gap:8px">Semester <select id="term">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === v.start ? " selected" : ""}>${esc(t.name)}${t.start === curStart() ? " (current)" : ""}</option>`).join("")}</select></label>` : "";
+    const picker = ts.length > 1 ? `<label class="f" style="flex-direction:row;align-items:center;gap:8px">Semester <select id="term">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === v.start ? " selected" : ""}>${esc(t.name)}${t.start === curStart() ? " (current)" : t.start > today() ? " (upcoming)" : ""}</option>`).join("")}</select></label>` : "";
     el.innerHTML = pageHead("Master schedule", `${esc(v.name)}${multiDet() ? ` · ${esc(detName(det))}` : ""}: ${plural(n, "event")} across ${plural(gs.filter((g) => g.opord != null).length, "OPORD")}. Type straight into the schedule; changes save as you go. Enter adds the next line.`,
-      `${picker}<button class="btn" id="upload">Upload a schedule</button>${exportButtons("sched")}<button class="btn primary" id="newOp">Add OPORD</button>`) +
+      `${picker}${isAdmin() && !ts.some((t) => t.start > today()) ? `<button class="btn" id="plan">Plan next semester</button>` : ""}<button class="btn" id="upload">Upload a schedule</button>${exportButtons("sched")}<button class="btn primary" id="newOp">Add OPORD</button>`) +
       `<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
       <div class="sched">${gs.length ? gs.map((g) => {
         const ws = g.first !== "9999" ? weekStart(g.first) : null;
@@ -91,6 +92,8 @@ export async function render(el) {
   const wire = () => {
     const t = el.querySelector("#term"); if (t) t.onchange = () => { termRef = t.value; draw(); };
     el.querySelector("#newOp").onclick = newOpord;
+    // Add next semester now (with its first day) so its schedule can be built before it starts.
+    el.querySelector("#plan")?.addEventListener("click", async () => { const start = await newSemester(det, () => {}); if (start) { termRef = start; draw(); } });
     el.querySelector("#newOp2")?.addEventListener("click", newOpord);
     el.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => addTo(b.dataset.add === "" ? null : +b.dataset.add)));
     el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows(`Master schedule ${viewing().name}`, [["OPORD", "Event", "Date", "Day"],

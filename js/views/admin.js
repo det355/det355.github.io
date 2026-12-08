@@ -116,20 +116,22 @@ function semesters(d) {
   const ts = termsFor(d.id), cur = termOf(d.id, today());
   return `<div class="panel section"><h2>Semesters · Det ${esc(d.code)}</h2>
     <p class="note">Attendance percentages, the unexcused ladder and "Add a week of events" count within one semester, so a new semester starts again at week 1 (PT 1.1, LLAB 1). Earlier semesters stay on the site: pick them from the Semester menu on the Attendance page.</p>
-    <table class="t"><thead><tr><th>Semester</th><th>Starts</th><th></th></tr></thead><tbody>${[...ts].reverse().map((t) => `<tr><td><b>${esc(t.name)}</b>${t.start === cur.start ? ' <span class="tag">current</span>' : ""}</td><td>${t.start ? esc(fmtDayY(t.start)) : `<span class="mut">${t.first ? `first event ${esc(fmtDayY(t.first))}` : "no events yet"}</span>`}</td><td class="num">${t.implicit ? "" : `<button class="btn small danger" data-delterm="${d.id}|${t.start}">Remove</button>`}</td></tr>`).join("")}</tbody></table>
-    <div class="toolbar" style="margin-top:12px"><button class="btn primary" data-newterm="${d.id}">Start a new semester</button></div></div>`;
+    <table class="t"><thead><tr><th>Semester</th><th>Starts</th><th></th></tr></thead><tbody>${[...ts].reverse().map((t) => `<tr><td><b>${esc(t.name)}</b>${t.start === cur.start ? ' <span class="tag">current</span>' : t.start > today() ? ' <span class="tag away">upcoming</span>' : ""}</td><td>${t.start ? esc(fmtDayY(t.start)) : `<span class="mut">${t.first ? `first event ${esc(fmtDayY(t.first))}` : "no events yet"}</span>`}</td><td class="num">${t.implicit ? "" : `<button class="btn small danger" data-delterm="${d.id}|${t.start}">Remove</button>`}</td></tr>`).join("")}</tbody></table>
+    <div class="toolbar" style="margin-top:12px"><button class="btn primary" data-newterm="${d.id}">Add a semester</button></div></div>`;
 }
-async function newSemester(det, redraw) {
+// Also used by the Schedule page to plan next semester ahead of time. Resolves to the new semester's first day, or null.
+export async function newSemester(det, redraw) {
+  await need("cadets");
   const ts = termsFor(det), last = ts[ts.length - 1];
   const away = T("cadets").filter((c) => c.detachment_id === det && c.status === "inactive").sort(by((c) => c.last_name));
   const t0 = today(), m = +t0.slice(5, 7);
   const name = m >= 11 ? `Spring ${+t0.slice(0, 4) + 1}` : m <= 1 ? `Spring ${t0.slice(0, 4)}` : guessTerm(t0);
   let done = null;
-  await editDialog("Start a new semester", `<div class="form">
+  await editDialog("Add a semester", `<div class="form">
       <label class="f">Name<input type="text" name="name" required value="${esc(name)}"></label>
       <label class="f">First day<input type="date" name="start" required value="${m >= 11 ? "" : weekStart(t0)}"${last.start || last.first ? ` min="${addDays(last.start || last.first, 1)}"` : ""}></label></div>
-    <p class="note" style="margin-top:12px">From the first day on, attendance percentages and the unexcused ladder start from zero, and the next "Add a week of events" is week 1. Nothing is deleted: ${esc(last.name)} stays viewable from the Semester menu on the Attendance page.</p>
-    ${away.length ? `<label class="check" style="margin-top:10px"><input type="checkbox" name="back" checked> Mark the ${away.length} cadet${away.length === 1 ? "" : "s"} away this semester (${esc(away.map((c) => "C/" + c.last_name).join(", "))}) as active again</label>` : ""}`, async (f) => {
+    <p class="note" style="margin-top:12px">You can add it ahead of time. From its first day on, attendance percentages and the unexcused ladder start from zero, and the next "Add a week of events" is week 1. Nothing is deleted: ${esc(last.name)} stays viewable from the Semester menu on the Attendance page.</p>
+    ${away.length ? `<label class="check" style="margin-top:10px"><input type="checkbox" name="back"> Also mark the ${away.length} cadet${away.length === 1 ? "" : "s"} away this semester (${esc(away.map((c) => "C/" + c.last_name).join(", "))}) as active again now</label>` : ""}`, async (f) => {
     const start = f.start, nm = f.name.trim();
     if (!nm || !start) throw new Error("Give the semester a name and a first day.");
     const kept = ts.filter((t) => !t.implicit);
@@ -142,9 +144,12 @@ async function newSemester(det, redraw) {
       ok(await sb.from("cadets").update({ status: "active", ...("away_reason" in away[0] ? { away_reason: null } : {}) }).in("id", away.map((c) => c.id)));
       stale("cadets"); await need("cadets");
     }
-    done = nm;
-  }, { okText: "Start semester" });
-  if (done) { toast(`${done} started.`); redraw(); }
+    done = { nm, start };
+  }, { okText: "Add semester" });
+  if (!done) return null;
+  toast(done.start > today() ? `${done.nm} added. It starts ${fmtDayY(done.start)}.` : `${done.nm} started.`);
+  redraw();
+  return done.start;
 }
 
 function settings(el, redraw) {
