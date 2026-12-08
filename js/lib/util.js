@@ -112,37 +112,48 @@ export function lev(a, b) {
 }
 const tol = (a, b) => { const L = Math.max(a.length, b.length); return L >= 7 ? 2 : L >= 5 ? 1 : 0; };
 
+// First names agree if either is missing, one is an initial or a prefix of the other
+// ("E" / "Ethan", "Miguel" / "Miguel-Goodness"), or they differ by a typo ("Alexandria" / "Alexandra").
+function firstOk(a, b) {
+  if (!a || !b || a === b) return true;
+  if (a.split(/[ -]/)[0] === b.split(/[ -]/)[0]) return true;
+  if (a.length === 1 || b.length === 1) return a[0] === b[0];
+  if (a.startsWith(b) || b.startsWith(a)) return true;
+  return a.length >= 4 && b.length >= 4 && lev(a, b) <= 2;
+}
 // Match a free-typed name to a cadet. Returns {cadet, how} or {cadet:null, candidates}.
+// A different first name never matches, so "Wang, Ethan" won't land on "Wang, Leo".
 export function matchCadet(raw, cadets, opts = {}) {
   let { last, first } = splitName(raw);
-  if (opts.first) first = opts.first;
-  let L = normLast(last), F = normLast(first);
-  const tryList = (list) => {
-    let c = list;
-    if (F) { const f1 = c.filter((x) => normLast(x.first_name) === F); if (f1.length) c = f1; else { const f2 = c.filter((x) => normLast(x.first_name).startsWith(F[0])); if (f2.length) c = f2; } }
+  if (opts.first) first = cleanName(opts.first);
+  const L = normLast(last), F0 = normLast(first);
+  const pick = (cand, F) => {
+    let c = F ? cand.filter((x) => firstOk(F, normLast(x.first_name))) : cand;
+    if (F && c.length > 1) { const ex = c.filter((x) => normLast(x.first_name) === F); if (ex.length) c = ex; }
     if (opts.as_level && c.length > 1) { const f3 = c.filter((x) => x.as_level === opts.as_level); if (f3.length) c = f3; }
     return c;
   };
-  let cand = cadets.filter((x) => normLast(x.last_name) === L);
+  const word0 = (s) => s.split(/[ -]/)[0];
+  const stages = [["exact", (x) => normLast(x.last_name) === L, F0]];
   // "Krawczyk Evan" / "Ethan Wang" with no comma: try both orders
-  if (!cand.length && !first && L.includes(" ")) {
+  if (!F0 && L.includes(" ")) {
     const parts = L.split(" ");
-    for (const [l, f] of [[parts[0], parts.slice(1).join(" ")], [parts[parts.length - 1], parts.slice(0, -1).join(" ")]]) {
-      const c2 = cadets.filter((x) => normLast(x.last_name) === l);
-      if (c2.length) { cand = c2; F = f; break; }
-    }
+    for (const [l, f] of [[parts[0], parts.slice(1).join(" ")], [parts[parts.length - 1], parts.slice(0, -1).join(" ")]]) stages.push(["exact", (x) => normLast(x.last_name) === l, f]);
   }
-  let how = "exact";
-  if (!cand.length) {
-    cand = cadets.filter((x) => { const xl = normLast(x.last_name); const d = lev(xl, L); return d > 0 && d <= tol(xl, L); });
-    how = "close spelling";
+  // "Ramirez Rea" / "Ramirez", "Cruz-Romero" / "Cruz"
+  stages.push(["two-part last name", (x) => { const xl = normLast(x.last_name); return xl !== L && (xl.includes(" ") || xl.includes("-") || L.includes(" ") || L.includes("-")) && word0(xl) === word0(L); }, F0]);
+  stages.push(["close spelling", (x) => { const xl = normLast(x.last_name); const d = lev(xl, L); return d > 0 && d <= tol(xl, L); }, F0]);
+  for (const [how, test, F] of stages) {
+    const cand = cadets.filter(test);
+    if (!cand.length) continue;
+    const c = pick(cand, F);
+    if (!c.length) continue;
+    if (c.length === 1) return { cadet: c[0], how };
+    const active = c.filter((x) => x.status === "active");
+    if (active.length === 1) return { cadet: active[0], how };
+    return { cadet: null, candidates: c };
   }
-  if (!cand.length) return { cadet: null, candidates: [] };
-  const c = tryList(cand);
-  if (c.length === 1) return { cadet: c[0], how };
-  const active = c.filter((x) => x.status === "active");
-  if (active.length === 1) return { cadet: active[0], how };
-  return { cadet: null, candidates: c };
+  return { cadet: null, candidates: [] };
 }
 export const cadetName = (c) => (c ? c.last_name + (c.first_name ? ", " + c.first_name : "") : "Unknown");
 export const cadetShort = (c) => (c ? "C/" + c.last_name : "Unknown");

@@ -81,11 +81,10 @@ const PARSERS = {
       const any = vals.some(Boolean);
       if (!any && !name.includes(",")) { school = name; continue; }
       if (/^(present|unexcused|excused|pending)/i.test(name)) continue;
-      const sp = splitName(name);
-      let c = res.find(name);
+      let { last, first } = splitName(name);
+      if (!name.includes(",") && name.includes(" ")) { const p = cleanName(name).split(/\s+/); last = p[0]; first = p.slice(1).join(" "); }
+      let c = res.find(`${last}, ${first}`, { first });
       if (!c) {
-        let last = sp.last, first = sp.first;
-        if (!name.includes(",") && name.includes(" ")) { const p = name.split(/\s+/); last = p[0]; first = p.slice(1).join(" "); }
         c = res.add({ last_name: cleanName(last), first_name: first, school, tier: "GMC" });
       } else if (!c.school && school) c._school = school;
       seen.push(c);
@@ -108,7 +107,7 @@ const PARSERS = {
           ins.forEach((e) => (evId[e.name.toLowerCase() + "|" + e.event_date] = e.id));
         }
         log(`Events ready.`);
-        const rows = marks.map((m) => ({ event_id: evId[m.col.name.toLowerCase() + "|" + m.col.date], cadet_id: ids(m.c), status: m.status, updated_by: S.me.id }));
+        const rows = Object.values(Object.fromEntries(marks.map((m) => { const r = { event_id: evId[m.col.name.toLowerCase() + "|" + m.col.date], cadet_id: ids(m.c), status: m.status, updated_by: S.me.id }; return [r.event_id + "|" + r.cadet_id, r]; })));
         for (let i = 0; i < rows.length; i += 500) ok(await sb.from("attendance").upsert(rows.slice(i, i + 500), { onConflict: "event_id,cadet_id" }));
         log(`${plural(rows.length, "mark")} saved.`);
       },
