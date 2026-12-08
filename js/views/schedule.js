@@ -1,7 +1,7 @@
 // Master schedule: the semester's events, dates and OPORD numbers, typed straight into the page.
 import { sb, S, need, stale, T, ok, defaultDet, multiDet, detName, isAdmin, isStaff, termsFor, termOf, sameTerm } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, parseDay, plural } from "../lib/util.js";
-import { pageHead, confirmDialog, editDialog, exportRows, exportButtons, readWorkbook } from "../lib/ui.js";
+import { pageHead, confirmDialog, editDialog, exportRows, readWorkbook, menu, mi } from "../lib/ui.js";
 import { parseSchedule } from "../lib/schedparse.js";
 import { CONFIG } from "../config.js";
 import { newSemester } from "./admin.js";
@@ -36,8 +36,9 @@ export async function render(el) {
     if (!isStaff()) return readOnly(gs, ts, v, now);
     const n = items().length;
     const picker = ts.length > 1 ? `<label class="f" style="flex-direction:row;align-items:center;gap:8px">Semester <select id="term">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === v.start ? " selected" : ""}>${esc(t.name)}${t.start === curStart() ? " (current)" : t.start > today() ? " (upcoming)" : ""}</option>`).join("")}</select></label>` : "";
-    el.innerHTML = pageHead("Master schedule", `${esc(v.name)}${multiDet() ? ` · ${esc(detName(det))}` : ""}: ${plural(n, "event")} across ${plural(gs.filter((g) => g.opord != null).length, "OPORD")}. Type straight into the schedule; changes save as you go. Enter adds the next line.`,
-      `${picker}${isAdmin() && !ts.some((t) => t.start > today()) ? `<button class="btn" id="plan">Plan next semester</button>` : ""}<button class="btn" id="upload">Upload a schedule</button>${exportButtons("sched")}<button class="btn primary" id="newOp">Add OPORD</button>`) +
+    el.innerHTML = pageHead("Master schedule", `${esc(v.name)}${multiDet() ? ` · ${esc(detName(det))}` : ""}: ${plural(n, "event")} across ${plural(gs.filter((g) => g.opord != null).length, "OPORD")}. Type straight into it; changes save as you go.`,
+      `${picker}${menu("More", (isAdmin() && !ts.some((t) => t.start > today()) ? mi('id="plan"', "Plan next semester") : "") + mi('id="upload"', "Upload a schedule file") + "<hr>" + mi('data-export="sched" data-fmt="xlsx"', "Download as Excel") + mi('data-export="sched" data-fmt="csv"', "Download as CSV"))}<button class="btn primary" id="newOp">Add OPORD</button>`,
+      `<p>Each block is one OPORD week. Enter adds the next line; an empty line disappears when you leave it. Cadets see this as a read-only list. When you write a week's OPORD, its events come from here.</p>`) +
       `<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
       <div class="sched">${gs.length ? gs.map((g) => {
         const ws = g.first !== "9999" ? weekStart(g.first) : null;

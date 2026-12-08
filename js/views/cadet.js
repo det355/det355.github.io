@@ -3,7 +3,7 @@
 // suspenses, and one feed of comments, observations, ranking notes and discipline.
 import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, settingsFor, detName, multiDet, termsFor, termOf, statusTag, tokensOf, aimedAt } from "../lib/data.js";
 import { esc, toast, fs, f1, signed, fmtDay, fmtDayY, by, pct, plural, today } from "../lib/util.js";
-import { editDialog, confirmDialog } from "../lib/ui.js";
+import { editDialog, confirmDialog, menu, mi } from "../lib/ui.js";
 import { attendanceStats, attKey, ATT, pfaSummary, RATING, FOLLOW, overallOf, eventApplies, THIRDS, ladderAction } from "../lib/calc.js";
 import { cadetDialog, deleteCadet } from "./roster.js";
 import { placementsFor, rangeTxt } from "./rankings.js";
@@ -77,11 +77,12 @@ export async function render(el, r) {
   const evBar = ev.length ? `<i class="pk-bar">${["green", "yellow", "red"].map((k) => (nCol[k] ? `<i style="flex:${nCol[k]};background:${COLOR[k]}" title="${nCol[k]} ${RATING[k].label.toLowerCase()}"></i>` : "")).join("")}</i>` : "";
   const lastF = follow[follow.length - 1];
 
-  el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">Roster</a>
+  const more = (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
+    + (isCadre() || c.tier === "GMC" ? "<hr>" + mi('id="edit"', "Edit details (class, flight, status)") : "") + (isCadre() ? mi('id="del"', "Delete cadet", { danger: true }) : "");
+  el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">&larr; Roster</a>
       <label class="pf-term">Semester <select id="term">${terms.map((t, i) => `<option value="${i}"${i === ti ? " selected" : ""}>${esc(t.name)}${i === curIdx ? " (now)" : ""}</option>`).join("")}<option value="all"${all ? " selected" : ""}>All semesters</option></select></label>
-      <span class="sp"></span>
-      ${sens ? `<a class="btn primary" href="#/evals/new?cadet=${c.id}">New evaluation</a><button class="btn" id="addNote">Add observation</button><button class="btn" id="addDisc">Discipline entry</button>` : ""}
-      <button class="btn" id="print">Print</button>${isCadre() || c.tier === "GMC" ? `<button class="btn" id="edit">Edit</button>` : ""}${isCadre() ? `<button class="btn danger" id="del">Delete</button>` : ""}</div>
+      <span class="sp"></span>${menu("More", more)}
+      ${sens ? `<button class="btn" id="addNote">Add observation</button><a class="btn primary" href="#/evals/new?cadet=${c.id}">New evaluation</a>` : ""}</div>
     <header class="pf-h">
       <div class="pf-step no-print">${prev ? `<a href="#/cadet/${prev.id}${qs}" title="Previous cadet by name">&larr; C/${esc(prev.last_name)}</a>` : "<span></span>"}${next ? `<a href="#/cadet/${next.id}${qs}" title="Next cadet by name">C/${esc(next.last_name)} &rarr;</a>` : ""}</div>
       <p class="pf-eb"><span>Cadet profile</span><span>${esc(termName)}</span>${c.tier ? `<span>${esc(c.tier)}</span>` : ""}</p>

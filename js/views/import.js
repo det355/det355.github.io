@@ -16,7 +16,8 @@ let kind = "tracker", plan = null;
 export async function render(el) {
   await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "cadet_notes");
   const draw = () => {
-    el.innerHTML = pageHead("Import", "Bring in the spreadsheets you already keep. Nothing is saved until you review the preview and press Import. Importing the same file twice updates marks and scores instead of doubling them.") +
+    el.innerHTML = pageHead("Import", "Bring in the spreadsheets you already keep. Nothing saves until you check the preview and press Import.", "",
+    "<p>Importing the same file twice updates marks and scores instead of doubling them.</p>") +
       `<div class="grid2" style="grid-template-columns:minmax(0,320px) minmax(0,1fr)"><div class="panel">${KINDS.map(([k, l, d]) => `<label class="check" style="display:flex;align-items:flex-start;margin:0 0 14px"><input type="radio" name="kind" value="${k}"${k === kind ? " checked" : ""} style="margin-top:4px"><span><b>${l}</b><br><span class="mut small">${d}</span></span></label>`).join("")}
         <p class="note">Suggested order the first time: attendance tracker, then PFRA (it sets AS levels, which decide GMC or POC), then rankings and evaluations.</p></div>
         <div class="panel"><div class="toolbar"><input type="file" id="file" ${kind === "rankings" ? "multiple" : ""} accept=".csv,.xlsx,.xls,.tsv"></div>

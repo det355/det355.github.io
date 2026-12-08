@@ -1,6 +1,6 @@
 import { sb, S, need, stale, T, cadetsAll, ok, isCadre, defaultDet, multiDet, detName, STATUS_LABEL, AWAY_REASONS, statusTag } from "../lib/data.js";
 import { esc, toast, AS_LEVELS, tierFor, uniq, by } from "../lib/util.js";
-import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, tierTag, editDialog, confirmDialog, exportRows, exportButtons } from "../lib/ui.js";
+import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, tierTag, editDialog, confirmDialog, exportRows, exportButtons, mi } from "../lib/ui.js";
 
 const st = { q: "", as: "", tier: "", school: "", status: "" };
 
@@ -10,8 +10,8 @@ export async function render(el) {
     const all = cadetsAll();
     const list = applyFilter(all, st).sort(by((c) => (c.school || "~") + "|" + c.last_name + "|" + c.first_name));
     const active = all.filter((c) => c.status === "active"), away = all.filter((c) => c.status === "inactive");
-    el.innerHTML = pageHead("Roster", `${active.length} active cadets: ${active.filter((c) => c.tier === "GMC").length} GMC and ${active.filter((c) => c.tier === "POC").length} POC.${away.length ? ` ${away.length} away this semester (shown with Status: Away this semester).` : ""} Click a name for everything on that cadet.`,
-      `<a class="btn" href="#/import">Import</a>${exportButtons("roster")}<button class="btn primary" id="add">Add cadet</button>`) +
+    el.innerHTML = pageHead("Roster", `${active.length} active cadets: ${active.filter((c) => c.tier === "GMC").length} GMC and ${active.filter((c) => c.tier === "POC").length} POC.${away.length ? ` ${away.length} away this semester.` : ""} Click a name for their profile.`,
+      `${exportButtons("roster", mi("", "Import from a spreadsheet", { href: "#/import" }))}<button class="btn primary" id="add">Add cadet</button>`) +
       filterBar(all, st) +
       `<div class="panel tablewrap">${list.length ? `<table class="t"><thead><tr><th>Name</th><th>AS</th><th>School</th><th>Flight</th><th>Squadron</th>${multiDet() ? "<th>Det</th>" : ""}<th>Status</th><th></th></tr></thead><tbody>
       ${list.map((c) => `<tr data-href="#/cadet/${c.id}" tabindex="0"><td>${nameCell(c)} ${tierTag(c)}</td><td>${asTag(c)}</td><td>${esc(c.school || "")}</td><td>${esc(c.flight || "")}</td><td>${esc(c.squadron || "")}</td>${multiDet() ? `<td>${esc(detName(c.detachment_id))}</td>` : ""}

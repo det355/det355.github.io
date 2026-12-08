@@ -2,7 +2,7 @@
 // attendance events. The document view prints (or saves as PDF) in the detachment's OPORD layout.
 import { sb, S, need, stale, T, ok, isStaff, defaultDet } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, parseDay, by, plural } from "../lib/util.js";
-import { pageHead, confirmDialog } from "../lib/ui.js";
+import { pageHead, confirmDialog, menu, mi } from "../lib/ui.js";
 import { DOW, opordsOf, opordFor, opordOf, eventsOf, kindOf, signupCounts, signupBox, wireSignups, linkify, safeUrl, portalSetup } from "../lib/portal.js";
 
 const LONG_MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -28,8 +28,9 @@ function list(el) {
   const os = opordsOf(det).sort(by((o) => o.week_start)).reverse();
   const now = weekStart(today());
   const next = [now, addDays(now, 7), addDays(now, 14)].find((w) => !opordFor(det, w));
-  el.innerHTML = pageHead("OPORDs", isStaff() ? "Write the week's OPORD here. Publishing puts it on everyone's This week page, opens sign-ups and adds the events to attendance. Print turns it into the OPORD document." : "The detachment's operations orders, newest first.",
-    isStaff() && next ? `<a class="btn primary" href="#/opord/new?week=${next}">Write the OPORD for ${esc(fmtDay(next))}</a>` : "") +
+  el.innerHTML = pageHead("OPORDs", isStaff() ? "Write the week's OPORD, publish it, print it." : "The detachment's operations orders, newest first.",
+    isStaff() && next ? `<a class="btn primary" href="#/opord/new?week=${next}">Write the OPORD for ${esc(fmtDay(next))}</a>` : "",
+    isStaff() ? "<p>A draft is only visible to staff. Publishing puts it on everyone's This week page, opens sign-ups, and adds its mandatory events to attendance (voluntary ones don't count). Print turns it into the OPORD document.</p>" : "") +
     (os.length ? `<div class="panel tablewrap"><table class="t"><thead><tr><th>OPORD</th><th>Week</th><th>Title</th><th class="num">Events</th><th></th></tr></thead><tbody>
       ${os.map((o) => { const n = T("opord_events").filter((e) => e.opord_id === o.id).length; return `<tr data-href="#/opord/${o.id}" tabindex="0"><td class="rk" style="text-align:left">${o.number}</td><td class="nowrap">${esc(fmtDay(o.week_start))} to ${esc(fmtDay(addDays(o.week_start, 6)))}${o.week_start === now ? ' <span class="tag good">this week</span>' : ""}</td><td>${esc(o.title || "")}</td><td class="num">${n}</td><td class="num">${o.published ? `<span class="tag good">Published</span>` : `<span class="tag warn">Draft</span>`}</td></tr>`; }).join("")}
       </tbody></table></div>`
@@ -82,10 +83,11 @@ async function docView(el, o) {
   const sus = evs.filter((e) => e.signup);
   if (isStaff() && sus.length) { stale("signups"); await need("signups"); }
   const names = (e) => T("signups").filter((s) => s.opord_event_id === e.id).sort(by((s) => s.created_at));
-  el.innerHTML = `<div class="toolbar no-print" style="padding-top:22px"><a class="btn" href="#/opord">All OPORDs</a><a class="btn" href="#/">This week</a><span class="sp"></span>
+  el.innerHTML = `<div class="toolbar no-print" style="padding-top:22px"><a class="btn" href="#/opord">&larr; All OPORDs</a><span class="sp"></span>
       ${isStaff() ? `${o.published ? `<span class="tag good">Published${o.published_at ? " " + esc(fmtDay(o.published_at.slice(0, 10))) : ""}</span>` : `<span class="tag warn">Draft: only staff see it</span>`}
-        <a class="btn" href="#/opord/${o.id}/edit">Edit</a>${o.published ? `<button class="btn" id="unpub">Unpublish</button>` : `<button class="btn primary" id="pub">Publish</button>`}<button class="btn danger" id="del">Delete</button>` : ""}
-      <button class="btn${isStaff() ? "" : " primary"}" id="print">Print or save as PDF</button></div>
+        ${menu("More", (o.published ? mi('id="unpub"', "Unpublish (back to a draft)") : "") + mi('id="del"', "Delete this OPORD", { danger: true }))}
+        <a class="btn" href="#/opord/${o.id}/edit">Edit</a>${o.published ? "" : `<button class="btn primary" id="pub">Publish</button>`}` : ""}
+      <button class="btn${!isStaff() || o.published ? " primary" : ""}" id="print">Print or save as PDF</button></div>
     ${sus.length ? `<div class="panel no-print su-panel"><h2>Sign-ups</h2>${sus.map((e) => `<div class="su-ev"><div><b>${esc(e.name)}</b> <span class="mut small">${e.event_date ? esc(dayLine(e.event_date)) : ""}${e.time_text ? " · " + esc(e.time_text) : ""}</span></div>${o.published ? signupBox(e, counts) : `<span class="mut small">Opens when the OPORD is published.</span>`}
       ${isStaff() && names(e).length ? `<p class="small su-names">${names(e).map((s) => esc(s.name)).join(", ")}</p>` : ""}</div>`).join("")}</div>` : ""}
     ${docHTML(o, evs)}`;

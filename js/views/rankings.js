@@ -28,8 +28,9 @@ const popLabel = (cy) => (cy.as_levels && cy.as_levels.length ? cy.as_levels.joi
 // ------------------------------------------------------------------ list
 function listView(el) {
   const cys = [...cyclesHere()].sort(by((c) => (c.status === "open" ? "0" : "1") + c.created_at)).reverse().sort(by((c) => (c.status === "open" ? 0 : 1)));
-  el.innerHTML = pageHead("Rankings", "Each POC and cadre member builds their own order on the site. Submitted lists are combined into one ranking with the same method as the original rankings board. POC rankings are cadre only.",
-    isCadre() ? `<button class="btn primary" id="newCy">New ranking cycle</button>` : "") +
+  el.innerHTML = pageHead("Rankings", "Build your own order for each cycle; submitted lists are combined into one ranking.",
+    isCadre() ? `<button class="btn primary" id="newCy">New ranking cycle</button>` : "",
+    "<p>Each POC and cadre member ranks on the site. Submitted lists are combined with the same method as the original rankings board, with a likely-rank range for each cadet. POC rankings are cadre only.</p>") +
     (cys.length ? `<div class="cards">${cys.map((cy) => {
       const subs = T("ranking_submissions").filter((s) => s.cycle_id === cy.id);
       const done = subs.filter((s) => s.status === "submitted").length;

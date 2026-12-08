@@ -1,12 +1,12 @@
-import { sb, S, need, stale, T, cadetsAll, ok, isCadre, canSeeSensitive, cadetById } from "../lib/data.js";
+import { sb, S, need, stale, T, cadetsAll, ok, isCadre, canSeeSensitive, cadetById, termOf, defaultDet } from "../lib/data.js";
 import { esc, toast, today, fmtDay, by, groupBy, plural, AS_LEVELS, addDays } from "../lib/util.js";
 import { lastNames } from "../lib/util.js";
-import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons } from "../lib/ui.js";
+import { pageHead, filterBar, applyFilter, wireFilter, asTag, confirmDialog, exportRows, exportButtons, mi } from "../lib/ui.js";
 import { RATING, FOLLOW, overallOf, suggestOverall, latestColors } from "../lib/calc.js";
 
 let tab = "board";
 const st = { q: "", as: "", tier: "", school: "" };
-let win = { from: "", to: "" };
+let win = { from: "", to: "", mode: "all" };
 
 export async function render(el, r) {
   await need("cadets", "evaluations", "eval_items");
@@ -18,15 +18,22 @@ export async function render(el, r) {
     const ids = new Set(cad.map((c) => c.id));
     const evs = T("evaluations").filter((e) => ids.has(e.cadet_id) && (!win.from || e.eval_date >= win.from) && (!win.to || e.eval_date <= win.to));
     const tabs = [["board", "Green / Yellow / Red"], ["heat", "By SOB"], ["list", "Every evaluation"], ["who", "Evaluators"]];
-    el.innerHTML = pageHead("LLAB evaluations", "Replaces the GMC LLAB Performance Evaluation form. Each cadet's color is their most recent evaluation in the dates shown.",
-      `<a class="btn primary" href="#/evals/new">New evaluation</a>`) +
-      filterBar(cadetsAll().filter(canSeeSensitive), st, `<label class="small">From <input type="date" id="wf" value="${win.from}"></label><label class="small">to <input type="date" id="wt" value="${win.to}"></label><button class="btn small" id="w3">Last 3 weeks</button><button class="btn small" id="wall">All</button><span class="sp"></span>${exportButtons("evals")}`) +
-      `<div class="toolbar"><span class="seg" role="group">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span></div><div id="eb"></div>`;
+    const WIN = [["all", "All dates"], ["3w", "Last 3 weeks"], ["term", "This semester"], ["custom", "Pick dates"]];
+    el.innerHTML = pageHead("LLAB evaluations", "Each cadet's color is their latest evaluation in the dates you pick. Click a name for their profile.",
+      `<a class="btn primary" href="#/evals/new">New evaluation</a>`,
+      `<p>This replaces the GMC LLAB Performance Evaluation form. Green meets standard, yellow is developing, red does not meet standard. When an evaluator leaves the overall color blank, it's worked out from the ratings (marked "auto").</p><p>Google Form responses can be brought in from Import.</p>`) +
+      `<div class="toolbar"><span class="seg" role="group" aria-label="View">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span></div>` +
+      filterBar(cadetsAll().filter(canSeeSensitive), st, `<select id="win" aria-label="Dates">${WIN.map(([k, l]) => `<option value="${k}"${win.mode === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+        ${win.mode === "custom" ? `<input type="date" id="wf" value="${win.from}" aria-label="From"><span class="mut small">to</span><input type="date" id="wt" value="${win.to}" aria-label="To">` : ""}
+        <span class="sp"></span>${exportButtons("evals", mi("", "Import Google Form responses", { href: "#/import" }))}`) + `<div id="eb"></div>`;
     wireFilter(el, st, draw);
-    el.querySelector("#wf").onchange = (e) => { win.from = e.target.value; draw(); };
-    el.querySelector("#wt").onchange = (e) => { win.to = e.target.value; draw(); };
-    el.querySelector("#w3").onclick = () => { win = { from: addDays(today(), -21), to: "" }; draw(); };
-    el.querySelector("#wall").onclick = () => { win = { from: "", to: "" }; draw(); };
+    el.querySelector("#win").onchange = (e) => {
+      const m = e.target.value;
+      win = m === "3w" ? { from: addDays(today(), -21), to: "", mode: m } : m === "term" ? { from: termOf(defaultDet(), today()).start || "", to: "", mode: m } : m === "custom" ? { ...win, mode: m } : { from: "", to: "", mode: m };
+      draw();
+    };
+    el.querySelector("#wf")?.addEventListener("change", (e) => { win.from = e.target.value; draw(); });
+    el.querySelector("#wt")?.addEventListener("change", (e) => { win.to = e.target.value; draw(); });
     el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
     const eb = el.querySelector("#eb");
     if (!evs.length) { eb.innerHTML = `<div class="panel empty">No evaluations in this range. Start one with New evaluation, or import the Google Form responses on the Import page.</div>`; }

@@ -1,6 +1,6 @@
 import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet, detName, termsFor, termOf, sameTerm, statusTag } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural, parseDay } from "../lib/util.js";
-import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons } from "../lib/ui.js";
+import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, menu, mi } from "../lib/ui.js";
 import { ATT, ATT_ORDER, attendanceStats, attKey, eventApplies, ladderAction } from "../lib/calc.js";
 
 const st = { q: "", as: "", tier: "", school: "" };
@@ -22,8 +22,9 @@ export async function render(el, r) {
   tab = r.query.get("tab") || tab;
   const draw = () => {
     const tabs = [["events", "Events"], ["tracker", "Tracker"], ["ladder", "Unexcused ladder"]];
-    el.innerHTML = pageHead("Attendance", "Mark PT and LLAB each week. Percentages count present, Alt PT and made-up absences against unexcused ones; excused and pending are left out, like the F2026 tracker.",
-      `<span class="seg" role="group" aria-label="View">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span>`) + `<div id="body"></div>`;
+    el.innerHTML = pageHead("Attendance", "Take attendance for each PT and LLAB, see the semester tracker, and who's on the unexcused ladder.",
+      `<span class="seg" role="group" aria-label="View">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span>`,
+      `<p>Percent is attended (present, late, Alt PT or made up) out of attended plus unexcused, like the F2026 tracker. Excused, pending and not required are left out.</p><p>Events that still need marking have a dark <b>Take attendance</b> button. Published OPORDs add their mandatory events here on their own.</p>`) + `<div id="body"></div>`;
     el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; history.replaceState(null, "", "#/attendance?tab=" + tab); draw(); }));
     const body = el.querySelector("#body");
     if (tab === "tracker") trackerView(body);
@@ -43,7 +44,7 @@ function eventsView(el) {
   const A = attKey(T("attendance"));
   const weeks = groupBy(evs, (e) => weekStart(e.event_date));
   const draw = () => {
-    el.innerHTML = `<div class="toolbar"><button class="btn primary" id="addWeek">Add a week of events</button><button class="btn" id="addEv">Add one event</button><span class="sp"></span>${termPicker()}<a class="btn" href="#/import">Import tracker</a></div>` +
+    el.innerHTML = `<div class="toolbar">${termPicker()}<span class="sp"></span>${menu("More", mi('id="addEv"', "Add one event") + mi("", "Import the attendance tracker", { href: "#/import" }))}<button class="btn primary" id="addWeek">Add a week of events</button></div>` +
       (evs.length ? Object.entries(weeks).map(([ws, list]) => `<div class="panel section"><h2>${esc(fmtWeek(ws))}</h2><div class="tablewrap"><table class="t"><thead><tr><th>Date</th><th>Event</th><th>Type</th>${multiDet() ? "<th>Det</th>" : ""}<th class="num">Marked</th><th class="num">Attended</th><th class="num">Unexcused</th><th></th></tr></thead><tbody>
         ${list.map((ev) => {
           const cs = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
@@ -53,7 +54,7 @@ function eventsView(el) {
           const denom = marks.filter((a) => ["present", "late", "alt_pt", "made_up", "unexcused"].includes(a.status)).length;
           return `<tr data-href="#/attendance/event/${ev.id}" tabindex="0"><td class="nowrap">${esc(fmtDay(ev.event_date))}</td><td><b>${esc(ev.name)}</b>${ev.counts ? "" : ' <span class="tag">not counted</span>'}${ev.required_levels && ev.required_levels.length ? ` <span class="mut small">${esc(ev.required_levels.join(", "))}</span>` : ""}</td><td>${esc(ev.kind)}</td>${multiDet() ? `<td>${esc(detName(ev.detachment_id))}</td>` : ""}
             <td class="num">${marks.length} of ${cs.length}</td><td class="num">${denom ? pct(att / denom) : ""}</td><td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>
-            <td class="num nowrap"><a class="btn small primary" href="#/attendance/event/${ev.id}">Take attendance</a> <button class="btn small" data-edit="${ev.id}">Edit</button></td></tr>`;
+            <td class="num nowrap"><a class="btn small${marks.length < cs.length && ev.event_date <= today() ? " primary" : ""}" href="#/attendance/event/${ev.id}">${marks.length ? "Open" : "Take attendance"}</a> <button class="btn small" data-edit="${ev.id}">Edit</button></td></tr>`;
         }).join("")}</tbody></table></div></div>`).join("")
         : `<div class="panel empty">No events yet. Add this week's PT and LLAB, or import the F2026 attendance tracker on the Import page.</div>`);
     el.querySelector("#addWeek").onclick = () => addWeekDialog().then((x) => x && rerender(el));

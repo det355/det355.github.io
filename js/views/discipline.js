@@ -7,7 +7,7 @@ export async function render(el) {
   const draw = () => {
     const C = cadetById();
     const rows = T("discipline").filter((d) => C[d.cadet_id] && cadetsAll().some((c) => c.id === d.cadet_id)).sort(by((d) => d.incident_date + d.created_at)).reverse();
-    el.innerHTML = pageHead("Discipline", "The Discipline Tracking slide is built from this log. POC see entries for GMC; cadre see everyone.", `${exportButtons("disc")}<button class="btn primary" id="add">Add entry</button>`) +
+    el.innerHTML = pageHead("Discipline", "Every incident and the action taken. The staff meeting's Discipline Tracking slide comes from this log.", `${exportButtons("disc")}<button class="btn primary" id="add">Add entry</button>`, "<p>POC see entries for GMC cadets; cadre see everyone. Each entry also shows on the cadet's profile.</p>") +
       `<div class="panel tablewrap">${rows.length ? `<table class="t"><thead><tr><th>Date</th><th>OPORD</th><th>Cadet</th><th>Reason</th><th>Action</th><th></th></tr></thead><tbody>
       ${rows.map((d) => `<tr><td class="nowrap">${esc(fmtDay(d.incident_date))}</td><td>${esc(d.opord || "")}</td><td><a href="#/cadet/${d.cadet_id}"><b>C/${esc(C[d.cadet_id].last_name)}</b></a></td><td>${esc(d.reason)}</td><td>${esc(d.action)}</td><td class="num">${d.entered_by === S.me.id || isCadre() ? `<button class="btn small" data-edit="${d.id}">Edit</button>` : ""}</td></tr>`).join("")}
       </tbody></table>` : `<div class="empty">Nothing logged.</div>`}</div>`;

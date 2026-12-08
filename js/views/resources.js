@@ -25,7 +25,7 @@ export async function render(el) {
       : `<div class="panel empty">${all.length ? "Nothing matches." : isStaff() ? "No links yet. Click <b>Add a link</b> to post the cadet guide, knowledge sheets, sign-up sheets and forms." : "No links posted yet."}</div>`;
     el.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => dialog(det, all.find((r) => r.id === b.dataset.ed))));
   };
-  el.innerHTML = pageHead("Resources", isStaff() ? "Links for the detachment. Aim each one at the groups that need it; cadets only see theirs." : "Links and documents for you, from the staff.",
+  el.innerHTML = pageHead("Resources", isStaff() ? "Links for the detachment. Cadets see only the ones aimed at them." : "Links and documents for you, from the staff.",
     `<input type="search" id="rq" placeholder="Search links" value="${esc(q)}" aria-label="Search links">${isStaff() ? `<button class="btn primary" id="add">Add a link</button>` : ""}`) + `<div id="rb"></div>`;
   el.querySelector("#rq").oninput = (e) => { q = e.target.value; draw(); };
   el.querySelector("#add")?.addEventListener("click", () => dialog(det, null));

@@ -14,7 +14,7 @@ export async function render(el) {
   const det = defaultDet();
   const tabs = isStaff() ? [["mine", "For me"], ["posts", "All posts"], ["tracker", "Suspense tracker"], ["todo", "Staff to-do"]] : [["mine", "For me"], ["posts", "My posts"]];
   if (!tabs.some(([k]) => k === tab)) tab = "mine";
-  el.innerHTML = pageHead("Tasks", isStaff() ? "Suspenses, announcements and the staff to-do list. Aim each one at the groups it's for; cadets see only theirs." : "Suspenses and announcements for you. Check a suspense off when it's done. You can post your own to the wing, a class, your squadron or flight.",
+  el.innerHTML = pageHead("Tasks", isStaff() ? "Suspenses, announcements and the staff to-do list. Cadets see only what's aimed at them." : "Suspenses and announcements for you. Check a suspense off when it's done, or post your own.",
     `<span class="seg" role="group">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span><button class="btn primary" id="new">New post</button>`) + `<div id="tb"></div>`;
   el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(el); }));
   el.querySelector("#new")?.addEventListener("click", async () => { if (await postDialog(det, null, tab === "todo" ? "todo" : "suspense")) render(el); });

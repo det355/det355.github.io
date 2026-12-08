@@ -21,9 +21,10 @@ const ROUTES = {
   pfra: { mod: "pfra", sub: "PFRA" },
   rankings: { mod: "rankings", sub: "Rankings" },
   discipline: { mod: "discipline", sub: "Discipline" },
-  meeting: { mod: "meeting", sub: "Staff meeting" },
-  import: { mod: "import", sub: "Import" },
-  admin: { mod: "admin", sub: "Admin", who: "admin" },
+  // Occasional tools sit apart, on the right of the staff bar.
+  meeting: { mod: "meeting", sub: "Meeting slides", side: true },
+  import: { mod: "import", sub: "Import", side: true },
+  admin: { mod: "admin", sub: "Admin", who: "admin", side: true },
   account: { mod: "account" },
 };
 
@@ -62,7 +63,9 @@ function shell() {
     ? Object.entries(ROUTES).filter(([, r]) => r.nav && allowed(r)).map(([k, r]) => link(k, r.nav, k === active)).join("") + (isStaff() ? `<a href="#/staff" class="staff-link" aria-current="${onStaff ? "page" : "false"}">Staff tools</a>` : "")
     : "";
   $("#subnav").hidden = !(isStaff() && onStaff);
-  $("#subnav .nav").innerHTML = isStaff() ? Object.entries(ROUTES).filter(([, r]) => r.sub && allowed(r)).map(([k, r]) => link(k, r.sub, k === active)).join("") : "";
+  const subs = isStaff() ? Object.entries(ROUTES).filter(([, r]) => r.sub && allowed(r)) : [];
+  $("#subnav .nav").innerHTML = subs.filter(([, r]) => !r.side).map(([k, r]) => link(k, r.sub, k === active)).join("")
+    + subs.filter(([, r]) => r.side).map(([k, r], i) => link(k, r.sub, k === active).replace("<a ", `<a class="side${i ? "" : " first"}" `)).join("");
   const detSel = multiDet()
     ? `<select id="detSel" aria-label="Detachment"><option value="all"${S.det === "all" ? " selected" : ""}>All detachments</option>${S.dets.map((d) => `<option value="${d.id}"${String(d.id) === S.det ? " selected" : ""}>Det ${esc(d.code)}</option>`).join("")}</select>`
     : "";
@@ -87,6 +90,13 @@ document.addEventListener("click", (e) => {
   // table rows and chart marks that link somewhere
   const row = e.target.closest("[data-href]");
   if (row && !e.target.closest("a,button,input,select,textarea,label")) location.hash = row.dataset.href;
+});
+// Dropdown menus: one open at a time; they close on a click outside, on choosing an entry, or on Escape.
+document.addEventListener("click", (e) => {
+  document.querySelectorAll("details.dd[open]").forEach((d) => { if (!d.contains(e.target) || e.target.closest(".dd-i")) d.open = false; });
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") document.querySelectorAll("details.dd[open]").forEach((d) => { d.open = false; d.querySelector("summary").focus(); });
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "detSel") { setDet(e.target.value); render(); }

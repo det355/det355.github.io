@@ -1,10 +1,10 @@
 import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet } from "../lib/data.js";
 import { esc, toast, fs, signed, num, by, fmtDay, today, plural } from "../lib/util.js";
-import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons } from "../lib/ui.js";
+import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, menu, mi } from "../lib/ui.js";
 import { pfaSummary, pfaTotal } from "../lib/calc.js";
 
 const st = { q: "", as: "", tier: "", school: "" };
-let tab = "chart", cut = null;
+let tab = "chart", cut = null, cutOpen = false;
 
 export async function render(el, r) {
   await need("cadets", "pfa_tests", "pfa_results", "det_settings");
@@ -20,18 +20,20 @@ export async function render(el, r) {
     const top = withScore.filter((c) => P.by[c.id].latest >= cut.top);
     const avg = withScore.length ? withScore.reduce((a, c) => a + P.by[c.id].latest, 0) / withScore.length : null;
     const tabs = [["chart", "Chart"], ["table", "All scores"], ["tests", "Tests"]];
-    el.innerHTML = pageHead("PFRA", `Latest complete score per cadet, change since their first, and every test. Cutoffs here change only this view; the starting values are set on the Admin page.`,
+    el.innerHTML = pageHead("PFRA", `Each cadet's latest complete score and the change since their first.`,
       `<span class="seg" role="group">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span><button class="btn primary" id="newTest">New test</button>`) +
       `<div class="facts"><div class="fact"><div class="v">${avg == null ? "n/a" : fs(avg)}</div><div class="l">Average latest score</div></div>
         <div class="fact bad"><div class="v">${below.length}</div><div class="l">Below ${fs(cut.pass)} or no score</div></div>
         <div class="fact good"><div class="v">${top.length}</div><div class="l">At or above ${fs(cut.top)}</div></div>
         <div class="fact"><div class="v">${P.tests.length}</div><div class="l">${P.tests.length === 1 ? "Test" : "Tests"} on file</div></div></div>
-      ${filterBar(cadetsAll(), st, `<label class="small">Flag below <input type="range" id="cp" min="50" max="100" step="0.5" value="${cut.pass}" style="width:110px"> <b>${fs(cut.pass)}</b></label><label class="small">Highlight at <input type="range" id="ct" min="50" max="100" step="0.5" value="${cut.top}" style="width:110px"> <b>${fs(cut.top)}</b></label><span class="sp"></span>${exportButtons("pfa")}`)}
+      ${filterBar(cadetsAll(), st, `<span class="sp"></span>${menu(`Cutoffs: ${fs(cut.pass)} / ${fs(cut.top)}`, `<label class="dd-r">Flag below <input type="range" id="cp" min="50" max="100" step="0.5" value="${cut.pass}"> <b>${fs(cut.pass)}</b></label><label class="dd-r">Highlight at <input type="range" id="ct" min="50" max="100" step="0.5" value="${cut.top}"> <b>${fs(cut.top)}</b></label><p class="mut small" style="margin:4px 11px 6px;white-space:normal;max-width:240px">Changes only this view. The starting values are on Admin &rsaquo; Settings.</p>`)}${exportButtons("pfa", mi("", "Import PFRA scores", { href: "#/import" }))}`)}
       <div id="pb"></div>`;
     el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
     el.querySelector("#newTest").onclick = () => testDialog(null).then((t) => t && (location.hash = `#/pfra/test/${t}`));
-    el.querySelector("#cp").oninput = (e) => { cut.pass = +e.target.value; draw(); };
-    el.querySelector("#ct").oninput = (e) => { cut.top = +e.target.value; draw(); };
+    // Sliders live in the Cutoffs menu: the number updates as you drag, the page when you let go (menu stays open).
+    if (cutOpen) { el.querySelector("#cp").closest("details").open = true; cutOpen = false; }
+    const slide = (id, k) => { const s = el.querySelector(id); s.oninput = () => { s.nextElementSibling.textContent = fs(+s.value); }; s.onchange = () => { cut[k] = +s.value; cutOpen = true; setTimeout(draw, 0); }; };
+    slide("#cp", "pass"); slide("#ct", "top");
     wireFilter(el, st, draw);
     const pb = el.querySelector("#pb");
     const ordered = [...cad].sort((a, b) => (P.by[b.id].latest ?? -1) - (P.by[a.id].latest ?? -1) || a.last_name.localeCompare(b.last_name));
