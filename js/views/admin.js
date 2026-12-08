@@ -92,7 +92,8 @@ function accounts(el, redraw) {
       box.className = "panel"; box.style.marginTop = "18px";
       box.innerHTML = `<h2>New logins</h2><p class="note">Shown once. Print or download now; passwords can't be looked up later, only reset.</p><table class="t"><thead><tr><th>Name</th><th>Username</th><th>Password</th><th>Role</th><th>Roster row</th><th></th></tr></thead><tbody>${created.map((c) => `<tr><td>${esc(c.display_name)}</td><td><b>${esc(c.username)}</b></td><td><code>${esc(c.password)}</code></td><td>${esc(c.role)}</td><td>${esc(c.linked || "")}</td><td class="err">${esc(c.error)}</td></tr>`).join("")}</tbody></table>
         <div class="toolbar" style="margin-top:12px"><button class="btn" id="dl">Download CSV</button><button class="btn" onclick="window.print()">Print</button></div>`;
-      el.prepend(box);
+      // The refresh redrew the page, so put the box in the new copy of this tab.
+      (document.getElementById("ab") || el).prepend(box);
       box.querySelector("#dl").onclick = () => download("new-logins.csv", toCSV([["name", "username", "password", "role", "group"], ...okRows.map((c) => [c.display_name, c.username, c.password, c.role, c.group || ""])]), "text/csv");
     }
   };

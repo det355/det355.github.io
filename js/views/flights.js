@@ -56,7 +56,10 @@ export async function render(el) {
       S.t.flight_roles = T("flight_roles").filter((r) => !(r.detachment_id === det && r.week_start === key.week_start && r.flight === flight && r.position === key.position && r.slot === key.slot));
       if (sel.value) S.t.flight_roles.push(ok(await sb.from("flight_roles").upsert({ ...key, cadet_id: sel.value }, { onConflict: "detachment_id,week_start,flight,position,slot" }).select().single()));
       else ok(await sb.from("flight_roles").delete().match(key));
-      sel.disabled = false;
+      // Redraw for the counts, keeping the grid where it was scrolled to.
+      const wrap = el.querySelector(".tablewrap"), x = wrap ? wrap.scrollLeft : 0, y = window.scrollY;
+      await render(el);
+      const w2 = el.querySelector(".tablewrap"); if (w2) w2.scrollLeft = x; window.scrollTo(0, y);
     } catch (e) { toast(e.message, "err"); sel.disabled = false; }
   }));
 }

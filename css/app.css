@@ -620,3 +620,14 @@ table.units select{padding:4px 6px;font-size:13px;max-width:190px}
   .d-ev h3,.d-ev h3 span{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .su-panel{display:none!important}
 }
+/* narrow screens: the section links get their own row under the brand, and fade at the edge to show they scroll */
+@media (max-width:980px){
+  .bar-in{flex-wrap:wrap;height:auto;row-gap:0;padding-top:8px}
+  .bar-in .brand{flex:1}
+  .bar-in>.nav{order:3;flex:0 0 100%;height:42px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .bar-in>.nav a{padding:0 11px}
+  .nav a.staff-link{margin-left:0}
+  .subnav .nav{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .menu{top:52px}
+  .day-d{position:static}
+}

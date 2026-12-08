@@ -178,7 +178,14 @@ export async function render() {
   }
 }
 
-window.addEventListener("hashchange", render);
+// A new page starts at the top; the same page with a different query keeps its place.
+let lastPath = location.hash.split("?")[0];
+window.addEventListener("hashchange", () => {
+  const p = location.hash.split("?")[0];
+  if (p !== lastPath) window.scrollTo(0, 0);
+  lastPath = p;
+  render();
+});
 sb.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") { S.me = null; render(); }
 });

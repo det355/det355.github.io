@@ -169,7 +169,7 @@ function editor(el, o, weekArg) {
   const ta = (i, k, label, ph) => `<label class="f">${label}<textarea data-d="${k}" placeholder="${esc(ph)}">${esc(st.evs[i].details[k] || "")}</textarea></label>`;
   const evHTML = (e, i) => `<div class="ee${e.mandatory ? "" : " vol"}" data-i="${i}">
       <div class="ee-h"><span class="ee-no">${i + 1}</span><input type="text" data-k="name" class="ee-n" value="${esc(e.name)}" placeholder="Event name: PT 9.1, LLAB 9, Extra Drill" maxlength="80" aria-label="Event name">
-        <select data-k="kind" aria-label="Type">${["PT", "LLAB", "Other"].map((k) => `<option${e.kind === k ? " selected" : ""}>${k}</option>`).join("")}</select>
+        <select data-k="kind" aria-label="Type">${["PT", "LLAB", "Other"].map((k) => `<option value="${k}"${e.kind === k ? " selected" : ""}>${k}</option>`).join("")}</select>
         <select data-k="mandatory" aria-label="Mandatory or voluntary"><option value="1"${e.mandatory ? " selected" : ""}>Mandatory PMT</option><option value="0"${e.mandatory ? "" : " selected"}>Voluntary PMT</option></select>
         <span class="ee-a"><button type="button" data-mv="-1" title="Move up" aria-label="Move up"${i ? "" : " disabled"}>&uarr;</button><button type="button" data-mv="1" title="Move down" aria-label="Move down"${i < st.evs.length - 1 ? "" : " disabled"}>&darr;</button><button type="button" data-rm title="Remove" aria-label="Remove">&times;</button></span></div>
       <div class="form ee-f">
