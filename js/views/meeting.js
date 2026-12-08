@@ -19,6 +19,7 @@ const DIRS = ["A1", "A2", "A3", "A4/7", "A5/8", "A9", "Wing Staff"];
 const SECTIONS = [["bluf", "Bottom line"], ["ready", "Readiness"], ["watch", "Watch list"], ["wins", "Wins"], ["review", "Week in review"], ["ahead", "Week ahead"], ["blocks", "Roadblocks"]];
 const on = Object.fromEntries(SECTIONS.map(([k]) => [k, true]));
 const ATTENDED = ["present", "alt_pt", "made_up"];
+const FAIL = 75; // Air Force PFA composite needed to pass
 
 export async function render(el) {
   await need("cadets", "events", "attendance", "evaluations", "eval_items", "discipline", "pfa_tests", "pfa_results", "weekly_reports", "det_settings", "ranking_cycles", "ranking_submissions");
@@ -157,23 +158,27 @@ function model(det) {
     const k = col[c.id]; if (!k) continue;
     if (k.color === "red") add(c, 3, `Red evaluation${k.ev.event_label ? " · " + k.ev.event_label : ""}`, "r", k.ev.eval_date >= ws);
     if (k.ev.follow_up === "significant") add(c, 3, "Significant follow-up", "r", k.ev.eval_date >= ws);
-    else if (k.ev.follow_up === "developmental") add(c, 1, "Developmental follow-up", "y", k.ev.eval_date >= ws);
   }
-  for (const c of scored) { const v = P.by[c.id].latest; if (v < s.pfa_pass) add(c, v < s.pfa_pass - 10 ? 3 : 2, `PFRA ${fs(v)}`, v < s.pfa_pass - 10 ? "r" : "y"); }
+  // Milder flags go on the watch list only for someone already on it; otherwise they're counted.
+  const devFU = sens.filter((c) => col[c.id] && col[c.id].ev.follow_up === "developmental");
+  const lowPfa = scored.filter((c) => P.by[c.id].latest >= FAIL && P.by[c.id].latest < s.pfa_pass);
+  for (const c of scored) { const v = P.by[c.id].latest; if (v < FAIL) add(c, 3, `PFRA ${fs(v)} · failing`, "r"); }
   for (const x of disc) add(C[x.cadet_id], 3, `Discipline · ${x.reason}`, "r", true);
+  for (const c of devFU) if (W[c.id]) add(c, 1, "Developmental follow-up", "y");
+  for (const c of lowPfa) if (W[c.id]) add(c, 1, `PFRA ${fs(P.by[c.id].latest)}`, "y");
   const watch = Object.values(W).sort((a, b) => b.score - a.score || a.c.last_name.localeCompare(b.c.last_name));
 
   // Rankings in progress
   const cycles = T("ranking_cycles").filter((cy) => cy.status === "open" && (!cy.detachment_id || cy.detachment_id === det)).map((cy) => ({ cy, lists: T("ranking_submissions").filter((x) => x.cycle_id === cy.id && (x.status === "submitted" || !x.ranker_id)).length }));
 
-  return { we, s, cad, C, series, now, prev, perEvent, ahead, semester, clean, tests, P, scored, passN, avg, sens, col, colWeek, disc, watch, cycles, lad };
+  return { we, s, cad, C, series, now, prev, perEvent, ahead, semester, clean, tests, P, scored, passN, avg, sens, col, colWeek, disc, watch, cycles, lad, devFU, lowPfa };
 }
 
 // ---------- frames ----------
 const lines = (t) => String(t || "").split(/\n+/).map((x) => x.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
 const list = (t, empty) => { const l = lines(t); return l.length ? `<ul class="bl">${l.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="dim">${empty}</p>`; };
 const nm = (c) => `C/${esc(c.last_name)}`;
-const pts = (a, b) => (a == null || b == null ? "" : `${a >= b ? "▲" : "▼"} ${Math.abs(Math.round((a - b) * 100))} pts vs prior week`);
+const pts = (a, b) => { if (a == null || b == null) return ""; const n = Math.abs(Math.round((a - b) * 100)); return n ? `${a > b ? "▲" : "▼"} ${n} ${n === 1 ? "pt" : "pts"} vs prior week` : "same as prior week"; };
 
 function frames(d, det) {
   const M = model(det);
@@ -210,8 +215,9 @@ function frames(d, det) {
         ${M.cycles.map((x) => `<div><b>${x.lists}</b><span>Lists in ${esc(x.cy.name)}</span></div>`).join("")}</div></div></div>`);
 
   // 3. Watch list
-  const shown = M.watch.slice(0, 11);
-  frame("watch", "Watch list", M.watch.length ? `<table class="wl"><tbody>${shown.map((w) => `<tr><td class="who"><a href="#/cadet/${w.c.id}">${nm(w.c)}</a>${w.isNew ? ' <em class="nw">New</em>' : ""}<span>${esc([w.c.as_level, w.c.school].filter(Boolean).join(" · "))}</span></td><td>${w.tags.map((t) => `<span class="wt ${t.cls}">${esc(t.text)}</span>`).join("")}</td></tr>`).join("")}</tbody></table>${M.watch.length > shown.length ? `<p class="dim">+ ${M.watch.length - shown.length} more: ${esc(M.watch.slice(shown.length).map((w) => "C/" + w.c.last_name).join(", "))}</p>` : ""}`
+  const shown = M.watch.slice(0, 8);
+  const also = [M.devFU.filter((c) => !M.watch.some((w) => w.c.id === c.id)).length ? `${M.devFU.filter((c) => !M.watch.some((w) => w.c.id === c.id)).length} more with a developmental follow-up` : "", M.lowPfa.filter((c) => !M.watch.some((w) => w.c.id === c.id)).length ? `${M.lowPfa.filter((c) => !M.watch.some((w) => w.c.id === c.id)).length} passing PFRA but under ${fs(M.s.pfa_pass)}` : ""].filter(Boolean);
+  frame("watch", "Watch list", M.watch.length ? `<table class="wl"><tbody>${shown.map((w) => `<tr><td class="who"><a href="#/cadet/${w.c.id}">${nm(w.c)}</a>${w.isNew ? ' <em class="nw">New</em>' : ""}<span>${esc([w.c.as_level, w.c.school].filter(Boolean).join(" · "))}</span></td><td>${w.tags.map((t) => `<span class="wt ${t.cls}">${esc(t.text)}</span>`).join("")}</td></tr>`).join("")}</tbody></table>${M.watch.length > shown.length ? `<p class="dim">+ ${M.watch.length - shown.length} more: ${esc(M.watch.slice(shown.length).map((w) => "C/" + w.c.last_name).join(", "))}</p>` : ""}${also.length ? `<p class="also">Also tracking: ${esc(also.join(" · "))}</p>` : ""}`
     : `<div class="clear"><b>All clear</b><span>No one is on the ladder, below the PFRA standard, or flagged by an evaluation.</span></div>`);
 
   // 4. Wins

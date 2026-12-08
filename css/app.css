@@ -294,7 +294,8 @@ svg.chart g[data-href]:hover .hov{fill:var(--hl)}
 .bf-h .no{font:500 1.05em var(--mono);color:var(--o)}
 .bf-h h3{font:800 2.7em/1 var(--disp);font-stretch:66%;text-transform:uppercase;letter-spacing:.01em;margin:0}
 .bf-h .meta{margin-left:auto;font:500 .72em var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg3)}
-.bf-b{flex:1;min-height:0;padding:.3em 2.2em 1.3em;overflow:hidden}
+.bf-b{flex:1;min-height:0;padding:.3em 2.2em 1.3em;overflow:hidden;display:grid;align-content:start}
+.bf-b>*{min-height:0}
 .bf-f{height:.45em;flex:none;background:repeating-linear-gradient(-45deg,var(--o) 0 .55em,transparent .55em 1.1em);opacity:.85}
 .bf .k{font:500 .68em/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg2);margin-bottom:.6em}
 .bf .dim{color:var(--fg3);margin:.3em 0}
@@ -323,7 +324,8 @@ svg.chart g[data-href]:hover .hov{fill:var(--hl)}
 .bluf .auto li{margin:.55em 0}
 .bluf .auto b{color:#fff}
 /* readiness */
-.rd{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1em;height:100%}
+.rd{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:1em;height:100%}
+.bf-b:has(>.rd),.bf-b:has(>.wins),.bf-b:has(>.rv){align-content:stretch}
 .bf svg.ch{width:100%;height:auto;display:block;overflow:visible}
 .bf svg.ch text{font:500 9px var(--mono);fill:var(--fg3)}
 .bf svg.ch .g{stroke:var(--ln)}
@@ -331,14 +333,14 @@ svg.chart g[data-href]:hover .hov{fill:var(--hl)}
 .bf svg.ch polyline{fill:none;stroke-width:2.2;stroke-linejoin:round}
 .bf svg.ch polyline.pt{stroke:var(--o)} .bf svg.ch polyline.ll{stroke:var(--b)}
 .bf svg.ch circle.pt{fill:var(--o)} .bf svg.ch circle.ll{fill:var(--b)}
-.bf svg.ch circle{fill:var(--fg2)} .bf svg.ch circle.bad{fill:var(--r)} .bf svg.ch circle.top{fill:var(--o)}
+.bf svg.ch circle{fill:var(--fg2)} .bf svg.ch circle.bad{fill:var(--r)} .bf svg.ch circle.top{fill:var(--g)}
 .bf svg.ch .cut{stroke:var(--r);stroke-dasharray:3 3} .bf svg.ch text.cutl{fill:var(--r)}
 .bf .eb{display:flex;flex-direction:column;gap:.55em}
 .bf .ebr{display:grid;grid-template-columns:4.2em 1fr;align-items:center;gap:.6em;font:500 .8em var(--mono)}
 .bf .ebb{display:flex;height:1.5em}
 .bf .ebb i{display:flex;align-items:center;justify-content:center;font:600 .85em var(--mono);color:#0A1322;font-style:normal}
 .bf .ebb i.g{background:var(--g)} .bf .ebb i.y{background:var(--y)} .bf .ebb i.r{background:var(--r)}
-.bf .mini{display:grid;grid-template-columns:1fr 1fr;gap:.8em 1.2em}
+.bf .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:.8em 1.2em}
 .bf .mini b{display:block;font:800 2.2em/1 var(--disp);font-stretch:66%}
 .bf .mini span{font:500 .6em/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg2)}
 /* watch list */
@@ -350,11 +352,12 @@ svg.chart g[data-href]:hover .hov{fill:var(--hl)}
 .bf em.nw{font:600 .58em var(--mono);font-style:normal;background:var(--o);color:#0A1322;padding:.1em .4em;margin-left:.4em;vertical-align:middle;text-transform:uppercase;letter-spacing:.06em}
 .bf .wt{display:inline-block;font:500 .74em/1.2 var(--sans);padding:.3em .6em;margin:.12em .35em .12em 0;border-left:.22em solid;background:var(--card)}
 .bf .wt.r{border-color:var(--r)} .bf .wt.y{border-color:var(--y)}
+.bf .also{font:500 .7em var(--mono);letter-spacing:.06em;color:var(--fg2);margin:.8em 0 0;text-transform:uppercase}
 .bf .clear{display:flex;flex-direction:column;justify-content:center;height:100%}
 .bf .clear b{font:900 5em/1 var(--disp);font-stretch:62%;text-transform:uppercase;color:var(--g)}
 .bf .clear span{color:var(--fg2);font-size:1.1em}
 /* wins */
-.wins{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:1fr 1fr;gap:1em;height:100%}
+.wins{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:1em;height:100%}
 .bf .names{display:flex;flex-wrap:wrap;gap:.35em .9em}
 .bf .names span{font:600 .95em var(--sans);white-space:nowrap}
 .bf .names b{color:var(--o);font-family:var(--mono);font-weight:600;font-size:.85em}
