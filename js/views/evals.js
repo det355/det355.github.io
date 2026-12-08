@@ -67,7 +67,7 @@ function heat(evs, items) {
 function list(evs, items) {
   const C = cadetById();
   return `<div class="panel tablewrap"><table class="t"><thead><tr><th>Date</th><th>Cadet</th><th>Event</th><th>Evaluator</th><th>Overall</th><th>Follow-up</th><th>Focus on</th></tr></thead><tbody>
-  ${[...evs].sort(by((e) => e.eval_date + e.created_at)).reverse().map((e) => { const c = C[e.cadet_id], o = overallOf(e, items); return `<tr data-href="#/evals/${e.id}"><td class="nowrap">${esc(fmtDay(e.eval_date))}</td><td><b>C/${esc(c.last_name)}</b> ${asTag(c)}</td><td>${esc(e.event_label || "")}</td><td>${esc(e.evaluator_label)}</td><td>${o ? `<span class="chip ${RATING[o].cls}">${RATING[o].label}</span>${e.overall ? "" : ' <span class="mut small">auto</span>'}` : ""}</td><td>${e.follow_up === "none" ? "" : `<span class="tag ${e.follow_up === "significant" ? "bad" : "warn"}">${e.follow_up}</span>`}</td><td class="small">${esc((e.focus_area || "").slice(0, 120))}</td></tr>`; }).join("")}</tbody></table></div>`;
+  ${[...evs].sort(by((e) => e.eval_date + e.created_at)).reverse().map((e) => { const c = C[e.cadet_id], o = overallOf(e, items); return `<tr data-href="#/evals/${e.id}"><td class="nowrap">${esc(fmtDay(e.eval_date))}</td><td><a href="#/cadet/${c.id}" title="Open C/${esc(c.last_name)}'s profile"><b>C/${esc(c.last_name)}</b></a> ${asTag(c)}</td><td>${esc(e.event_label || "")}</td><td>${esc(e.evaluator_label)}</td><td>${o ? `<span class="chip ${RATING[o].cls}">${RATING[o].label}</span>${e.overall ? "" : ' <span class="mut small">auto</span>'}` : ""}</td><td>${e.follow_up === "none" ? "" : `<span class="tag ${e.follow_up === "significant" ? "bad" : "warn"}">${e.follow_up}</span>`}</td><td class="small">${esc((e.focus_area || "").slice(0, 120))}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
 
 function whoTab(evs) {
@@ -83,7 +83,7 @@ function formView(el, ev, preCadet) {
   const mine = !ev || ev.evaluator_id === S.me.id || isCadre();
   const v = (k) => esc(ev ? ev[k] || "" : "");
   const rate = (code) => `<span class="stat-row" role="radiogroup" aria-label="${esc(code)}">${Object.entries(RATING).map(([k, r]) => `<label class="check" style="gap:4px;margin-right:6px"><input type="radio" name="s_${esc(code)}" value="${k}"${ev && ev.scores[code] === k ? " checked" : ""}${!ev && k === "not_observed" ? " checked" : ""}><span class="chip ${r.cls}">${r.label}</span></label>`).join("")}</span>`;
-  el.innerHTML = `<div class="ph"><div><p style="margin:0"><a href="#/evals">Evaluations</a></p><h1>${ev ? "Evaluation" : "New evaluation"}</h1><p>${ev ? `By ${esc(ev.evaluator_label)}, ${esc(fmtDay(ev.eval_date))}.` : `Evaluator: ${esc(S.me.display_name)}.`} Green meets standard, Yellow is developing, Red does not meet standard.</p></div></div>
+  el.innerHTML = `<div class="ph"><div><p class="crumbs" style="margin:0"><a href="#/evals">Evaluations</a><span id="profLink"></span></p><h1>${ev ? "Evaluation" : "New evaluation"}</h1><p>${ev ? `By ${esc(ev.evaluator_label)}, ${esc(fmtDay(ev.eval_date))}.` : `Evaluator: ${esc(S.me.display_name)}.`} Green meets standard, Yellow is developing, Red does not meet standard.</p></div></div>
     <form id="evf" class="panel"><div class="form">
       <label class="f">Cadet<select name="cadet_id" required><option value="">Choose a cadet</option>${cad.map((c) => `<option value="${c.id}"${(ev ? ev.cadet_id : preCadet) === c.id ? " selected" : ""}>${esc(c.last_name)}, ${esc(c.first_name)} (${esc(c.as_level || "")})</option>`).join("")}</select></label>
       <label class="f">Date<input type="date" name="eval_date" required value="${ev ? ev.eval_date : today()}"></label>
@@ -111,6 +111,9 @@ function formView(el, ev, preCadet) {
   };
   const sugg = () => { const s = suggestOverall(collect(), items); el.querySelector("#sugg").textContent = s ? `From the ratings: ${RATING[s].label}` : ""; };
   f.addEventListener("change", sugg); sugg();
+  // A link to the cadet's profile: every evaluation, PFRA, attendance and comment in one place.
+  const prof = () => { const c = T("cadets").find((x) => x.id === f.cadet_id.value); el.querySelector("#profLink").innerHTML = c ? ` · <a href="#/cadet/${c.id}"><b>C/${esc(c.last_name)}'s profile &rarr;</b></a>` : ""; };
+  f.cadet_id.addEventListener("change", prof); prof();
   if (!mine) { f.querySelectorAll("input,select,textarea").forEach((i) => (i.disabled = true)); return; }
   f.onsubmit = async (e) => {
     e.preventDefault();

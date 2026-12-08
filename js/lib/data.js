@@ -133,6 +133,11 @@ const TABLES = {
   task_done: soft("task_done", ["task_id", "profile_id"]),
   resources: soft("resources", ["category", "sort", "title"]),
   flight_roles: soft("flight_roles", ["week_start", "flight", "position", "slot"]),
+  // Added by the flights SQL update (each flight's commander and positions).
+  flights: () => selectAll("flights", ["detachment_id", "name"]).then((r) => { S.missing.flights = false; return r; }, (e) => {
+    if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes("'public.flights'")) { S.missing.flights = true; return []; }
+    throw e;
+  }),
 };
 function soft(name, order) {
   return () => selectAll(name, order).then((r) => { S.missing.portal = false; return r; }, (e) => {
@@ -198,8 +203,15 @@ export function unitsFor(detId) {
   const u = settingsFor(detId).units || {};
   const cs = T("cadets").filter((c) => c.detachment_id === detId);
   const from = (k) => [...new Set(cs.map((c) => c[k]).filter(Boolean))].sort();
-  return { squadrons: u.squadrons || from("squadron"), flights: u.flights || from("flight"), directorates: u.directorates || from("directorate"), positions: u.positions || DEFAULT_POSITIONS };
+  const fl = T("flights").filter((f) => f.detachment_id === detId).map((f) => f.name);
+  return { squadrons: u.squadrons || from("squadron"), flights: u.flights || [...new Set([...from("flight"), ...fl])].sort(), directorates: u.directorates || from("directorate"), positions: u.positions || DEFAULT_POSITIONS };
 }
+// A flight's own row (commander, positions), its positions (falling back to the detachment's list),
+// and whether the signed-in account may change its rotation: its commander, or cadre/admin.
+// Before the flights SQL update runs, any staff account may, as before.
+export const flightRow = (detId, name) => T("flights").find((f) => f.detachment_id === detId && f.name === name) || null;
+export const flightPositions = (detId, name) => { const r = flightRow(detId, name); return r && Array.isArray(r.positions) && r.positions.length ? r.positions : unitsFor(detId).positions; };
+export const canRunFlight = (detId, name) => isCadre() || (S.missing.flights ? isStaff() : isStaff() && !!flightRow(detId, name) && flightRow(detId, name).commander_id === S.me.id);
 
 // Cadet status as people read it. "inactive" means away for the semester (study abroad, co-op, ...).
 export const STATUS_LABEL = { active: "Active", inactive: "Away this semester", dropped: "Dropped" };

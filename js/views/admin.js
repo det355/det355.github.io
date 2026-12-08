@@ -1,4 +1,4 @@
-import { sb, S, need, stale, T, ok, settingsFor, DEFAULT_SETTINGS, ROLE_LABEL, detName, termsFor, termOf, guessTerm, unitsFor } from "../lib/data.js";
+import { sb, S, need, stale, T, ok, settingsFor, DEFAULT_SETTINGS, ROLE_LABEL, detName, termsFor, termOf, guessTerm, unitsFor, flightRow } from "../lib/data.js";
 import { esc, toast, by, download, toCSV, today, addDays, weekStart, fmtDayY, matchCadet, plural } from "../lib/util.js";
 import { pageHead, editDialog, confirmDialog } from "../lib/ui.js";
 
@@ -7,7 +7,7 @@ const ROLE_HELP = { admin: "Everything, plus accounts and settings", cadre: "See
 let tab = "accounts";
 
 export async function render(el) {
-  await need("profiles", "det_settings", "eval_items", "cadets", "opords");
+  await need("profiles", "det_settings", "eval_items", "cadets", "opords", "flights");
   const d = await sb.from("detachments").select("*").order("code"); S.dets = d.data || S.dets;
   const draw = () => {
     const tabs = [["accounts", "Accounts"], ["units", "Units"], ["settings", "Settings"], ["dets", "Detachments"], ["items", "Evaluation items"]];
@@ -153,8 +153,14 @@ function units(el, redraw) {
         <label class="f">Squadrons (GMC)<textarea name="squadrons" placeholder="Alpha&#10;Bravo">${esc(u.squadrons.join("\n"))}</textarea></label>
         <label class="f">Flights<textarea name="flights" placeholder="Hell's Angels&#10;Panda Bears">${esc(u.flights.join("\n"))}</textarea></label>
         <label class="f">Directorates (POC)<textarea name="directorates" placeholder="CC&#10;A1&#10;A2&#10;A3&#10;A4&#10;A5/8&#10;A6&#10;A9">${esc(u.directorates.join("\n"))}</textarea></label>
-        <label class="f">Flight positions <span class="mut">name | how many</span><textarea name="positions" style="min-height:160px">${esc(u.positions.map((x) => `${x.name} | ${x.slots}`).join("\n"))}</textarea></label>
+        <label class="f">Standard flight positions <span class="mut">name | how many. Each flight commander can change their own flight's list.</span><textarea name="positions" style="min-height:160px">${esc(u.positions.map((x) => `${x.name} | ${x.slots}`).join("\n"))}</textarea></label>
       </div><div class="toolbar" style="margin:0"><button class="btn primary">Save units</button></div></form>
+    ${S.missing.flights ? `<div class="panel section"><h2>Flight commanders</h2><p class="note" style="margin:0">Run the flights SQL update (supabase/migrations/20261208020000_flights_posts.sql) in the Supabase SQL Editor to give each flight a commander. Until then any staff account can edit any flight's rotation.</p></div>` : `
+    <div class="panel section"><h2>Flight commanders</h2>
+      <p class="note">Only a flight's commander can change its weekly rotation and its list of positions (cadre and admins can step in on any flight). Pick from staff accounts: POC, cadre or admin.</p>
+      ${u.flights.length ? `<table class="t units"><thead><tr><th>Flight</th><th>Commander</th><th>Positions</th><th class="num">Cadets</th></tr></thead><tbody>${u.flights.map((fl) => { const r = flightRow(det, fl); const own = r && Array.isArray(r.positions) && r.positions.length; return `<tr><td><b>${esc(fl)}</b></td>
+        <td><select data-cmd="${esc(fl)}" aria-label="Commander of ${esc(fl)}"><option value="">None yet</option>${T("profiles").filter((p) => p.active && ["poc", "cadre", "admin"].includes(p.role) && (p.all_detachments || p.detachment_id === det)).sort(by((p) => p.display_name)).map((p) => `<option value="${p.id}"${r && r.commander_id === p.id ? " selected" : ""}>${esc(p.display_name)} (${esc(ROLE_LABEL[p.role])})</option>`).join("")}</select></td>
+        <td class="small">${own ? `Its own list: ${plural(r.positions.reduce((n, p) => n + (p.slots || 1), 0), "slot")}` : `<span class="mut">Standard list</span>`}</td><td class="num">${cs.filter((c) => c.flight === fl && c.status === "active").length}</td></tr>`; }).join("")}</tbody></table>` : `<p class="mut" style="margin:0">Add flights above first.</p>`}</div>`}
     <div class="panel"><h2>Who's in what</h2>
       <div class="toolbar"><span class="mut small">${plural(cs.length, "cadet")}. Changes save as you pick.</span><span class="sp"></span>${unlinked.length ? `<button class="btn" id="auto">Link ${plural(unlinked.length, "cadet account")} by name</button>` : ""}</div>
       <div class="tablewrap"><table class="t units"><thead><tr><th>Cadet</th><th>Class</th><th>Squadron</th><th>Flight</th><th>Directorate</th><th>Account</th></tr></thead><tbody>
@@ -168,6 +174,13 @@ function units(el, redraw) {
     const positions = lines(f.positions.value).map((l) => { const [n, k] = l.split("|"); return { name: n.trim().slice(0, 60), slots: Math.min(6, Math.max(1, parseInt(k, 10) || 1)) }; }).filter((x) => x.name);
     try { await saveData(det, { ...rawData(det), units: { squadrons: lines(f.squadrons.value), flights: lines(f.flights.value), directorates: lines(f.directorates.value), positions } }); toast("Units saved."); redraw(); } catch (x) { toast(x.message, "err"); }
   };
+  el.querySelectorAll("select[data-cmd]").forEach((s) => (s.onchange = async () => {
+    try {
+      const saved = ok(await sb.from("flights").upsert({ detachment_id: det, name: s.dataset.cmd, commander_id: s.value || null }, { onConflict: "detachment_id,name" }).select().single());
+      S.t.flights = [...T("flights").filter((x) => x.id !== saved.id), saved];
+      toast(s.value ? `${s.selectedOptions[0].textContent.replace(/ \(.*\)$/, "")} commands ${s.dataset.cmd}.` : `${s.dataset.cmd} has no commander.`);
+    } catch (x) { toast(x.message, "err"); }
+  }));
   el.querySelectorAll("select[data-k]").forEach((s) => (s.onchange = async () => {
     try { ok(await sb.from("cadets").update({ [s.dataset.k]: s.value || null }).eq("id", s.dataset.c)); const c = T("cadets").find((x) => x.id === s.dataset.c); if (c) c[s.dataset.k] = s.value || null; toast("Saved."); }
     catch (x) { toast(x.message, "err"); }

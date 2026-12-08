@@ -1,5 +1,5 @@
 // Shared pieces for the pages every cadet sees: OPORDs, sign-ups, tasks and who a post is aimed at.
-import { sb, S, T, ok, stale, need, isAdmin, unitsFor, tokensOf, aimedAt, audLabel, myTokens } from "./data.js";
+import { sb, S, T, ok, stale, need, isAdmin, isStaff, unitsFor, tokensOf, aimedAt, audLabel, myTokens } from "./data.js";
 import { esc, toast, today, fmtDay, parseDay, by, AS_LEVELS, plural } from "./util.js";
 import { pageHead } from "./ui.js";
 import { CONFIG } from "../config.js";
@@ -103,8 +103,9 @@ export function audiencePicker(det, cur = ["all"]) {
   const u = unitsFor(det);
   const box = (tok, label) => `<label class="aud"><input type="checkbox" name="aud" value="${esc(tok)}"${cur.includes(tok) ? " checked" : ""}><span>${esc(label)}</span></label>`;
   const row = (title, list) => (list.length ? `<div class="aud-row"><span class="lbl">${title}</span><div>${list.join("")}</div></div>` : "");
-  const levels = AS_LEVELS.filter((a) => T("cadets").some((c) => c.detachment_id === det && c.as_level === a && c.status === "active"));
-  const people = accounts(det).sort(by((p) => p.display_name));
+  // Cadets can't read the roster or account list, so they get the standard classes and no "specific people".
+  const levels = isStaff() ? AS_LEVELS.filter((a) => T("cadets").some((c) => c.detachment_id === det && c.as_level === a && c.status === "active")) : ["AS100", "AS200", "AS300", "AS400"];
+  const people = isStaff() ? accounts(det).sort(by((p) => p.display_name)) : [];
   return `<div class="audp"><span class="lbl">Who it's for</span>
     ${row("Everyone", [box("all", "Everyone"), box("gmc", "GMC"), box("poc", "POC"), box("cadre", "Cadre")])}
     ${row("Class", levels.map((a) => box("as:" + a, a)))}
@@ -121,8 +122,8 @@ export function wireAudience(d, det) {
     const aud = [...d.querySelectorAll("input[name=aud]:checked")].map((x) => x.value);
     const all = d.querySelector('input[name=aud][value="all"]');
     d.querySelectorAll("input[name=aud]").forEach((x) => { if (x !== all) x.closest("label").classList.toggle("dim", all.checked); });
-    const n = reachOf(aud.includes("all") ? ["all"] : aud, det).length;
-    d.querySelector("[data-reach]").textContent = aud.length ? `Reaches ${plural(n, "account")} right now.` : "Pick at least one group.";
+    const n = isStaff() ? reachOf(aud.includes("all") ? ["all"] : aud, det).length : null;
+    d.querySelector("[data-reach]").textContent = !aud.length ? "Pick at least one group." : n == null ? "" : `Reaches ${plural(n, "account")} right now.`;
   };
   d.querySelectorAll("input[name=aud]").forEach((x) => x.addEventListener("change", upd));
   upd();
@@ -146,5 +147,5 @@ export async function portalSetup(el, title) {
         <pre class="sql">${esc(sql || "Couldn't load the SQL file. It's in the repository at supabase/migrations/20261208010000_portal.sql.")}</pre></div>`
     : `<div class="panel empty">This page isn't set up yet. An admin needs to open it once to finish.</div>`);
   el.querySelector("#copy")?.addEventListener("click", async () => { try { await navigator.clipboard.writeText(sql); toast("SQL copied."); } catch { toast("Copy didn't work. Select the SQL below and copy it.", "err"); } });
-  el.querySelector("#again")?.addEventListener("click", async () => { stale("opords", "opord_events", "tasks", "task_done", "resources", "flight_roles", "signups"); await need("opords"); window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  el.querySelector("#again")?.addEventListener("click", async () => { stale("opords", "opord_events", "tasks", "task_done", "resources", "flight_roles", "signups", "flights"); await need("opords"); window.dispatchEvent(new HashChangeEvent("hashchange")); });
 }

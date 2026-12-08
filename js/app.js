@@ -2,6 +2,7 @@
 import { CONFIG } from "./config.js";
 import { sb, S, loadMe, signIn, signOut, isStaff, isCadre, isAdmin, isMember, multiDet, setDet, ROLE_LABEL } from "./lib/data.js";
 import { esc, $, toast } from "./lib/util.js";
+import { finderButton } from "./lib/finder.js";
 
 // nav: the main bar everyone with an account sees. sub: staff tools, a second bar shown on staff pages.
 const ROUTES = {
@@ -65,7 +66,7 @@ function shell() {
   const detSel = multiDet()
     ? `<select id="detSel" aria-label="Detachment"><option value="all"${S.det === "all" ? " selected" : ""}>All detachments</option>${S.dets.map((d) => `<option value="${d.id}"${String(d.id) === S.det ? " selected" : ""}>Det ${esc(d.code)}</option>`).join("")}</select>`
     : "";
-  $("#who").innerHTML = `${detSel}<button class="me" id="meBtn" aria-haspopup="true">${esc(S.me.display_name)}</button>`;
+  $("#who").innerHTML = `${isStaff() ? finderButton() : ""}${detSel}<button class="me" id="meBtn" aria-haspopup="true">${esc(S.me.display_name)}</button>`;
 }
 
 document.addEventListener("click", (e) => {

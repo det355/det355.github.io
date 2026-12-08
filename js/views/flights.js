@@ -1,54 +1,69 @@
 // Flights: the weekly position rotation (Flt/PTL, Flt/CC, AO, Guidon Bearer, STANDO...) for each flight.
-// Staff fill it in; cadets see it read-only, with their own name picked out, and their position on This week.
-import { sb, S, need, T, ok, isStaff, defaultDet, termOf, termsFor, unitsFor, myCadet } from "../lib/data.js";
-import { esc, toast, today, addDays, weekStart, fmtDay, by } from "../lib/util.js";
-import { pageHead } from "../lib/ui.js";
+// Each flight's commander fills in their own flight and sets which positions it has (cadre and admins can
+// step in on any flight). Everyone else sees it read-only, cadets with their own name picked out.
+import { sb, S, need, T, ok, isStaff, isCadre, isAdmin, defaultDet, termOf, termsFor, unitsFor, myCadet, flightRow, flightPositions, canRunFlight, DEFAULT_POSITIONS } from "../lib/data.js";
+import { esc, toast, today, addDays, weekStart, fmtDay, by, plural } from "../lib/util.js";
+import { pageHead, editDialog } from "../lib/ui.js";
 import { portalSetup } from "../lib/portal.js";
 
 let termRef = null, flight = null;
 
 export async function render(el) {
-  await need("cadets", "det_settings", "flight_roles", "events");
+  await need("cadets", "det_settings", "flight_roles", "events", "flights", ...(isStaff() ? ["profiles"] : []));
   if (S.missing.portal) return portalSetup(el, "Flights");
   const det = defaultDet(), u = unitsFor(det), me = myCadet(), staff = isStaff();
   const flights = [...new Set([...u.flights, ...T("flight_roles").filter((r) => r.detachment_id === det).map((r) => r.flight)])];
   if (!flights.length) {
-    el.innerHTML = pageHead("Flights", "Weekly flight positions.") + `<div class="panel empty">No flights set up yet.${staff ? " An admin adds them under Admin &rsaquo; Units, then assigns cadets to them." : ""}</div>`;
+    el.innerHTML = pageHead("Flights", "Weekly flight positions.") + `<div class="panel empty">No flights set up yet.${staff ? " An admin adds them under Admin &rsaquo; Units, then assigns cadets and a flight commander to each." : ""}</div>`;
     return;
   }
-  if (!flight || !flights.includes(flight)) flight = me && flights.includes(me.flight) ? me.flight : flights[0];
+  const mineCmd = flights.filter((f) => !S.missing.flights && flightRow(det, f) && flightRow(det, f).commander_id === S.me.id);
+  if (!flight || !flights.includes(flight)) flight = mineCmd[0] || (me && flights.includes(me.flight) ? me.flight : flights[0]);
+  const row = flightRow(det, flight), edit = canRunFlight(det, flight);
+  const cmd = row && row.commander_id ? T("profiles").find((p) => p.id === row.commander_id) : null;
   const ref = termRef || today(), term = termOf(det, ref), ts = termsFor(det);
   const startW = weekStart(term.start || term.first || today());
   const nextT = ts.find((t) => t.start && t.start > (term.start || startW));
   const lastW = nextT ? addDays(weekStart(nextT.start), -7) : addDays(startW, 7 * 15);
   const weeks = []; for (let w = startW; w <= lastW && weeks.length < 20; w = addDays(w, 7)) weeks.push(w);
   const now = weekStart(today());
-  const slots = u.positions.flatMap((p) => Array.from({ length: Math.max(1, p.slots || 1) }, (_, i) => ({ position: p.name, slot: i + 1, n: p.slots || 1 })));
+  const positions = flightPositions(det, flight);
+  const slots = positions.flatMap((p) => Array.from({ length: Math.max(1, p.slots || 1) }, (_, i) => ({ position: p.name, slot: i + 1, n: p.slots || 1 })));
   const roles = T("flight_roles").filter((r) => r.detachment_id === det && r.flight === flight);
   const at = (w, s) => roles.find((r) => r.week_start === w && r.position === s.position && r.slot === s.slot);
   const members = T("cadets").filter((c) => c.detachment_id === det && c.flight === flight && c.status === "active").sort(by((c) => c.last_name));
   const held = {};
-  roles.filter((r) => weeks.includes(r.week_start) && r.cadet_id).forEach((r) => (held[r.cadet_id] = (held[r.cadet_id] || 0) + 1));
+  roles.filter((r) => weeks.includes(r.week_start) && r.cadet_id && slots.some((s) => s.position === r.position && s.slot === r.slot)).forEach((r) => (held[r.cadet_id] = (held[r.cadet_id] || 0) + 1));
 
   const cell = (w, s) => {
     const r = at(w, s);
     const mine = me && r && r.cadet_id === me.id;
-    if (!staff) return `<td class="${w === now ? "now" : ""}${mine ? " me" : ""}">${r ? esc(r.name || "") : ""}</td>`;
+    if (!edit) return `<td class="${w === now ? "now" : ""}${mine ? " me" : ""}">${r ? esc(r.name || "") : ""}</td>`;
     const opts = [...members];
     if (r && r.cadet_id && !opts.some((c) => c.id === r.cadet_id)) { const c = T("cadets").find((x) => x.id === r.cadet_id); if (c) opts.push(c); }
     return `<td class="${w === now ? "now" : ""}"><select data-w="${w}" data-p="${esc(s.position)}" data-s="${s.slot}" aria-label="${esc(s.position)} week of ${esc(fmtDay(w))}"><option value=""></option>${opts.map((c) => `<option value="${c.id}"${r && r.cadet_id === c.id ? " selected" : ""}>C/${esc(c.last_name)}</option>`).join("")}</select></td>`;
   };
+  const who = cmd ? esc(cmd.display_name) : null;
+  const lead = S.missing.flights ? "" : edit
+    ? (row && row.commander_id === S.me.id ? `You command ${esc(flight)}. Pick a name in any box; it saves right away and shows on that cadet's This week page.` : `You can edit any flight as ${isAdmin() ? "an admin" : "cadre"}${who ? `; ${who} commands ${esc(flight)}` : ""}.`)
+    : staff ? (who ? `Only ${esc(flight)}'s commander, ${who}, can change this rotation.` : `${esc(flight)} has no commander yet${isAdmin() ? "; pick one under Admin &rsaquo; Units" : ""}.`) : "";
 
-  el.innerHTML = pageHead("Flights", `${esc(term.name)}: who holds each flight position, week by week.${staff ? " Pick a name in any box; it saves right away and shows on that cadet's This week page." : ""}`,
+  el.innerHTML = pageHead("Flights", `${esc(term.name)}: who holds each flight position, week by week.`,
     `${ts.length > 1 ? `<select id="term" aria-label="Semester">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === term.start ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : ""}
-     <span class="seg" role="group" aria-label="Flight">${flights.map((f) => `<button data-f="${esc(f)}" aria-pressed="${f === flight}">${esc(f)}</button>`).join("")}</span>`) + `
+     <span class="seg" role="group" aria-label="Flight">${flights.map((f) => `<button data-f="${esc(f)}" aria-pressed="${f === flight}"${mineCmd.includes(f) ? ' title="Your flight"' : ""}>${esc(f)}${mineCmd.includes(f) ? " &#9733;" : ""}</button>`).join("")}</span>`) + `
+    <div class="flt-h"><div><span class="lbl">Flight</span><b>${esc(flight)}</b></div>
+      ${S.missing.flights ? "" : `<div><span class="lbl">Commander</span><b>${who || (staff ? "None yet" : "&mdash;")}</b></div>`}
+      <div><span class="lbl">Positions</span><b>${plural(slots.length, "slot")}</b></div>${staff ? `<div><span class="lbl">Cadets</span><b>${members.length}</b></div>` : ""}
+      <span class="sp"></span>${edit && !S.missing.flights ? `<button class="btn" id="pos">Edit positions</button>` : ""}</div>
+    ${lead ? `<p class="note">${lead}</p>` : ""}
     <div class="panel tablewrap"><table class="rot"><thead><tr><th>Position</th>${weeks.map((w, i) => `<th class="${w === now ? "now" : ""}"><b>Wk ${i + 1}</b><small>${esc(fmtDay(w))}</small></th>`).join("")}</tr></thead>
       <tbody>${slots.map((s) => `<tr><th>${esc(s.position)}${s.n > 1 ? ` <span class="mut">${s.slot}</span>` : ""}</th>${weeks.map((w) => cell(w, s)).join("")}</tr>`).join("")}</tbody></table></div>
-    ${staff && members.length ? `<div class="panel"><h2>Weeks in a position · ${esc(flight)}</h2><p class="held">${members.map((c) => `<span class="${held[c.id] ? "" : "zero"}">C/${esc(c.last_name)} <b>${held[c.id] || 0}</b></span>`).join("")}</p></div>` : ""}
+    ${staff && members.length ? `<div class="panel"><h2>Weeks in a position · ${esc(flight)}</h2><p class="held">${members.map((c) => `<span class="${held[c.id] ? "" : "zero"}"><a href="#/cadet/${c.id}">C/${esc(c.last_name)}</a> <b>${held[c.id] || 0}</b></span>`).join("")}</p></div>` : ""}
     ${staff && !members.length ? `<p class="note">No active cadets are in ${esc(flight)} yet. Assign flights under Admin &rsaquo; Units or on the roster.</p>` : ""}`;
 
   el.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { flight = b.dataset.f; render(el); }));
   el.querySelector("#term")?.addEventListener("change", (e) => { termRef = e.target.value; render(el); });
+  el.querySelector("#pos")?.addEventListener("click", async () => { if (await positionsDialog(det, flight, positions)) render(el); });
   el.querySelectorAll("select[data-w]").forEach((sel) => (sel.onchange = async () => {
     const key = { detachment_id: det, week_start: sel.dataset.w, flight, position: sel.dataset.p, slot: +sel.dataset.s };
     sel.disabled = true;
@@ -62,4 +77,36 @@ export async function render(el) {
       const w2 = el.querySelector(".tablewrap"); if (w2) w2.scrollLeft = x; window.scrollTo(0, y);
     } catch (e) { toast(e.message, "err"); sel.disabled = false; }
   }));
+}
+
+// One position per line; "x2" (or "×2") at the end for a position more than one cadet holds each week.
+const toText = (list) => list.map((p) => (p.slots > 1 ? `${p.name} x${p.slots}` : p.name)).join("\n");
+function parse(text) {
+  const out = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(/^(.*?)(?:\s*[x×]\s*(\d+))?$/i);
+    const name = m[1].trim().slice(0, 60), slots = Math.min(6, Math.max(1, +(m[2] || 1)));
+    if (name && !out.some((p) => p.name.toLowerCase() === name.toLowerCase())) out.push({ name, slots });
+  }
+  return out;
+}
+async function positionsDialog(det, name, cur) {
+  const r0 = flightRow(det, name);
+  const custom = !!(r0 && Array.isArray(r0.positions) && r0.positions.length);
+  const std = unitsFor(det).positions || DEFAULT_POSITIONS;
+  return editDialog(`Positions in ${name}`, `<p class="note">One position per line, in the order they should appear. Add <b>x2</b> or <b>x3</b> for a position more than one cadet holds each week. Taking a position out hides it from the rotation; weeks already filled in come back if you add it again.</p>
+    <label class="f">Positions<textarea name="list" rows="13" style="font-family:var(--mono);font-size:13.5px">${esc(toText(cur))}</textarea></label>
+    ${custom ? `<label class="check" style="margin-top:10px"><input type="checkbox" name="reset"> Go back to the detachment's standard list (${plural(std.length, "position")})</label>` : ""}`, async (f) => {
+    const list = f.reset ? null : parse(f.list);
+    if (list && !list.length) throw new Error("Add at least one position.");
+    if (list && list.length > 30) throw new Error("That's more than 30 positions.");
+    const row = flightRow(det, name);
+    let saved;
+    if (row) saved = ok(await sb.from("flights").update({ positions: list }).eq("id", row.id).select().single());
+    else if (isCadre()) saved = ok(await sb.from("flights").insert({ detachment_id: det, name, positions: list }).select().single());
+    else throw new Error("This flight has no commander yet. An admin sets that up under Admin › Units.");
+    S.t.flights = [...T("flights").filter((x) => x.id !== saved.id), saved];
+    toast(list ? `${name} has ${plural(list.reduce((n, p) => n + p.slots, 0), "slot")} now.` : `${name} uses the standard list again.`);
+  }, { okText: "Save positions" });
 }
