@@ -1,4 +1,4 @@
-import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet, detName, termsFor, termOf, sameTerm } from "../lib/data.js";
+import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet, detName, termsFor, termOf, sameTerm, statusTag } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural, parseDay } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons } from "../lib/ui.js";
 import { ATT, ATT_ORDER, attendanceStats, attKey, eventApplies, ladderAction } from "../lib/calc.js";
@@ -139,7 +139,7 @@ function eventView(el, id) {
     const list = applyFilter(base, fst).sort(by((c) => (c.school || "~") + "|" + c.last_name));
     const counts = {}; base.forEach((c) => { const a = A[ev.id + "|" + c.id]; const k = a ? a.status : "unmarked"; counts[k] = (counts[k] || 0) + 1; });
     el.innerHTML = `<div class="ph"><div><p style="margin:0"><a href="#/attendance">Attendance</a></p><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}. Tap a status to save it right away.</p></div></div>
-      <div class="facts">${["unmarked", ...ATT_ORDER].filter((k) => counts[k]).map((k) => `<div class="fact${k === "unexcused" ? " bad" : ""}"><div class="v">${counts[k]}</div><div class="l">${k === "unmarked" ? "Not marked yet" : ATT[k].label}</div></div>`).join("")}</div>
+      <div class="facts">${["unmarked", ...ATT_ORDER].filter((k) => counts[k]).map((k) => `<div class="fact${k === "unexcused" ? " bad" : ""}"><div class="v">${counts[k]}</div><div class="l">${k === "unmarked" ? "Not marked yet" : `<i class="sw ${ATT[k].cls}"></i>${ATT[k].label}`}</div></div>`).join("")}</div>
       ${filterBar(base, fst, `<span class="sp"></span><button class="btn" id="allP">Mark everyone not marked as Present</button>`)}
       <div class="panel tablewrap"><table class="t"><thead><tr><th>Cadet</th><th>AS</th><th>School</th><th>Status</th><th>Note</th></tr></thead><tbody>
       ${list.map((c) => { const a = A[ev.id + "|" + c.id]; return `<tr><td>${nameCell(c)}</td><td>${asTag(c)}</td><td>${esc(c.school || "")}</td>
@@ -201,7 +201,7 @@ function trackerView(el) {
     el.innerHTML = filterBar(cadetsAll(), tst, `<span class="sp"></span>${termPicker()}${exportButtons("tracker")}`) +
       `<div class="panel tablewrap" style="max-height:75vh;overflow:auto">${evs.length && cad.length ? `<table class="matrix"><thead><tr><th></th>${evs.map((e) => `<th class="ev" title="${esc(e.name)} ${esc(fmtDay(e.event_date))}"><a href="#/attendance/event/${e.id}">${esc(e.name)}</a></th>`).join("")}<th>PT %</th><th>LLAB %</th><th>Unx</th></tr>
         <tr><th></th>${evs.map((e) => `<th style="font-size:10px">${esc(fmtDay(e.event_date).replace(" ", " "))}</th>`).join("")}<th></th><th></th><th></th></tr></thead><tbody>
-        ${Object.entries(bySchool).map(([s, list]) => `<tr class="grp"><td colspan="${evs.length + 4}">${esc(s)}</td></tr>` + list.map((c) => { const x = stats[c.id]; const unx = x.PT.unx + x.LLAB.unx; return `<tr><td class="nm"><a href="#/cadet/${c.id}">${esc(c.last_name)}${c.first_name ? ", " + esc(c.first_name) : ""}</a>${c.status !== "active" ? ` <span class="tag">${esc(c.status)}</span>` : ""}</td>${evs.map((e) => cell(e, c)).join("")}${pc(x.PT.pct)}${pc(x.LLAB.pct)}<td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td></tr>`; }).join("")).join("")}
+        ${Object.entries(bySchool).map(([s, list]) => `<tr class="grp"><td colspan="${evs.length + 4}">${esc(s)}</td></tr>` + list.map((c) => { const x = stats[c.id]; const unx = x.PT.unx + x.LLAB.unx; return `<tr><td class="nm"><a href="#/cadet/${c.id}">${esc(c.last_name)}${c.first_name ? ", " + esc(c.first_name) : ""}</a>${c.status !== "active" ? ` ${statusTag(c)}` : ""}</td>${evs.map((e) => cell(e, c)).join("")}${pc(x.PT.pct)}${pc(x.LLAB.pct)}<td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td></tr>`; }).join("")).join("")}
         </tbody></table>` : `<div class="empty">Nothing to show yet.</div>`}</div>
       <p class="legend">${ATT_ORDER.map((k) => `<span><span class="chip ${ATT[k].cls}">${ATT[k].short}</span> ${ATT[k].label}</span>`).join("")}<span><span class="chip a-nr">·</span> Not required for this AS level</span></p>`;
     wireFilter(el, tst, draw);

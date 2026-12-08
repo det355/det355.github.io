@@ -5,6 +5,9 @@ import { attKey, ATT } from "../lib/calc.js";
 import { ladderData } from "./attendance.js";
 import { overallOf } from "../lib/calc.js";
 
+// The OPORD most of a week's schedule lines belong to.
+export const opordOf = (list) => { const f = {}; list.forEach((x) => x.opord != null && (f[x.opord] = (f[x.opord] || 0) + 1)); const e = Object.entries(f).sort((a, b) => b[1] - a[1]); return e.length ? +e[0][0] : null; };
+
 let shown = null; // Monday of the week on screen (null = this week)
 
 // "Week N" of the semester: the number in that week's event names (PT 12.1, LLAB 12), else weeks since the semester began.
@@ -16,7 +19,7 @@ function weekNo(det, ws, list) {
 }
 
 export async function render(el) {
-  await need("cadets", "events", "attendance", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "discipline", "det_settings");
+  await need("cadets", "events", "attendance", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "discipline", "det_settings", "schedule_items");
   const now = weekStart(today());
   const ws = shown || now, we = addDays(ws, 6), cur = ws === now, past = ws < now;
   const word = cur ? "this week" : "that week", asOf = we < today() ? we : today();
@@ -38,10 +41,12 @@ export async function render(el) {
   const items = T("eval_items");
   const disc = T("discipline").filter((d) => C[d.cadet_id] && d.incident_date >= ws && d.incident_date <= we);
   const det = defaultDet(), term = termOf(det, ws), wn = weekNo(det, ws, thisWeek.filter((e) => e.detachment_id === det));
+  const sched = T("schedule_items").filter((x) => x.detachment_id === det && x.event_date >= ws && x.event_date <= we).sort(by((x) => x.event_date + x.name));
+  const op = opordOf(sched);
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
   const unmarked = thisWeek.filter((e) => e.event_date <= today() && !T("attendance").some((a) => a.event_id === e.id));
 
-  el.innerHTML = `<div class="ph"><div>${eyebrow(term.name, wn ? `Week ${wn}` : "", cur ? "This week" : past ? "Past week" : "Coming week")}<h1>Week of ${esc(fmtDay(ws))}</h1><p>${esc(fmtWeek(ws))}. Signed in as ${esc(S.me.display_name)}.</p></div>
+  el.innerHTML = `<div class="ph"><div>${eyebrow(term.name, op != null ? `OPORD ${op}` : wn ? `Week ${wn}` : "", cur ? "This week" : past ? "Past week" : "Coming week")}<h1>Week of ${esc(fmtDay(ws))}</h1><p>${esc(fmtWeek(ws))}. Signed in as ${esc(S.me.display_name)}.</p></div>
     <div class="toolbar" style="margin:0"><span class="seg" role="group" aria-label="Week"><button id="wkPrev" title="Previous week">&larr; Previous</button>${cur ? "" : `<button id="wkNow">This week</button>`}<button id="wkNext" title="Next week">Next &rarr;</button></span><label class="small" style="display:flex;align-items:center;gap:6px">Go to <input type="date" id="wkPick" value="${ws}"></label><a class="btn" href="#/meeting">Staff meeting slides</a></div></div>
     <div class="facts">
       <div class="fact"><div class="v">${cad.length}</div><div class="l">Active cadets (${cad.filter((c) => c.tier === "GMC").length} GMC, ${cad.filter((c) => c.tier === "POC").length} POC)</div></div>
@@ -59,6 +64,7 @@ export async function render(el) {
       </tbody></table></div>
       <div class="panel"><h2>${cap(word)}'s events</h2>${thisWeek.length ? `<table class="t"><tbody>${thisWeek.map((e) => { const m = T("attendance").filter((a) => a.event_id === e.id && cids.has(a.cadet_id)); const u = m.filter((a) => a.status === "unexcused").length; return `<tr data-href="#/attendance/event/${e.id}"><td class="nowrap">${esc(fmtDay(e.event_date))}</td><td><b>${esc(e.name)}</b></td><td class="num">${m.length ? plural(m.length, "mark") : '<span class="mut">not taken</span>'}</td><td class="num">${u ? `<span class="pill bad">${u} unexcused</span>` : ""}</td></tr>`; }).join("")}</tbody></table>` : `<p class="mut">None yet.</p>`}</div>
     </div>
+    ${sched.length ? `<div class="panel section"><h2>On the master schedule${op != null ? ` · OPORD ${op}` : ""}</h2><table class="t"><tbody>${sched.map((x) => `<tr data-href="#/schedule"><td class="nowrap" style="width:110px">${esc(fmtDay(x.event_date))}</td><td><b>${esc(x.name || "Untitled")}</b></td></tr>`).join("")}</tbody></table></div>` : ""}
     <div class="grid2">
       <div class="panel"><h2>Unexcused absences ${word}</h2>${unx.length ? `<table class="t"><tbody>${unx.map((a) => { const e = evs.find((x) => x.id === a.event_id), c = C[a.cadet_id]; return `<tr data-href="#/cadet/${c.id}"><td><b>C/${esc(c.last_name)}</b></td><td>${esc(e.name)}</td><td class="mut">${esc(a.note || "")}</td></tr>`; }).join("")}</tbody></table>` : `<p class="mut">None.</p>`}</div>
       <div class="panel"><h2>Evaluation follow-ups</h2>${follow.length ? `<table class="t"><tbody>${follow.slice(0, 12).map((e) => { const c = C[e.cadet_id], o = overallOf(e, items); return `<tr data-href="#/cadet/${c.id}"><td><b>C/${esc(c.last_name)}</b></td><td>${e.follow_up === "significant" ? '<span class="tag bad">Significant</span>' : '<span class="tag warn">Developmental</span>'}</td><td class="mut">${esc(e.event_label || "")} · ${esc(fmtDay(e.eval_date))}</td></tr>`; }).join("")}</tbody></table>` : `<p class="mut">None flagged.</p>`}</div>

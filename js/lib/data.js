@@ -7,6 +7,7 @@ export const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
 });
 
 export const S = {
+  missing: {},       // tables the database doesn't have yet (SQL update not run)
   me: null,          // my profile row
   dets: [],          // detachments I can see
   det: "all",        // detachment filter for people who cover more than one
@@ -88,6 +89,11 @@ const TABLES = {
   ranking_submissions: () => selectAll("ranking_submissions", ["updated_at", "id"]),
   profiles: () => selectAll("profiles", ["display_name", "id"]),
   det_settings: () => selectAll("det_settings", ["detachment_id"]),
+  // Added by the 2026-12-08 SQL update; until that runs, pages get an empty list instead of an error.
+  schedule_items: () => selectAll("schedule_items", ["event_date", "opord", "created_at"]).then((r) => { S.missing.schedule_items = false; return r; }, (e) => {
+    if (e.code === "PGRST205" || e.code === "42P01" || /schedule_items/.test(e.message || "")) { S.missing.schedule_items = true; return []; }
+    throw e;
+  }),
 };
 
 const inflight = {};
@@ -140,6 +146,12 @@ export function settingsFor(detId) {
   return { ...DEFAULT_SETTINGS, ...(row ? row.data : {}) };
 }
 export const curSettings = () => settingsFor(defaultDet());
+
+// Cadet status as people read it. "inactive" means away for the semester (study abroad, co-op, ...).
+export const STATUS_LABEL = { active: "Active", inactive: "Away this semester", dropped: "Dropped" };
+export const AWAY_REASONS = ["Study abroad", "Co-op", "Medical", "Leave of absence", "Internship", "Other"];
+export const statusTag = (c) => (c.status === "active" ? "" : `<span class="tag ${c.status === "dropped" ? "bad" : "away"}" title="${c.status === "inactive" ? "Away this semester" : "Dropped"}">${c.status === "inactive" ? `Away${c.away_reason ? ": " + escTag(c.away_reason) : ""}` : "Dropped"}</span>`);
+const escTag = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 
 // ---------- semesters ----------
 // det_settings.data.terms = [{ name, start: "YYYY-MM-DD" }]. A date belongs to the last semester that started on

@@ -1,4 +1,4 @@
-import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, inDet, settingsFor, detName, multiDet, sameTerm, termOf } from "../lib/data.js";
+import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, inDet, settingsFor, detName, multiDet, sameTerm, termOf, statusTag } from "../lib/data.js";
 import { esc, toast, fs, f1, signed, ord, fmtDay, by, pct, plural, today } from "../lib/util.js";
 import { asTag, editDialog, confirmDialog } from "../lib/ui.js";
 import { attendanceStats, attKey, ATT, pfaSummary, RATING, FOLLOW, overallOf, eventApplies, THIRDS } from "../lib/calc.js";
@@ -31,7 +31,7 @@ export async function render(el, r) {
       ${sens ? `<a class="btn" href="#/evals/new?cadet=${c.id}">New evaluation</a><button class="btn" id="addNote">Add note</button><button class="btn" id="addDisc">Discipline entry</button>` : ""}
       <button class="btn" id="print">Print packet</button>${isCadre() || c.tier === "GMC" ? `<button class="btn" id="edit">Edit</button>` : ""}${isCadre() ? `<button class="btn danger" id="del">Delete</button>` : ""}</div>
     <header class="prof-h"><div><h1>${esc(c.last_name)}${c.first_name ? `, ${esc(c.first_name)}` : ""}</h1>
-      <div class="sub">${[c.as_level, c.tier, c.school, c.flight && "Flight " + c.flight, c.squadron, multiDet() && detName(c.detachment_id)].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` · <span class="tag bad">${esc(c.status)}</span>` : ""}</div></div>
+      <div class="sub">${[c.as_level, c.tier, c.school, c.flight && "Flight " + c.flight, c.squadron, multiDet() && detName(c.detachment_id)].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` · ${statusTag(c)}` : ""}</div></div>
       <div class="keys"><div><span>PT attendance</span><b class="${at.PT.pct != null && at.PT.pct < s.attendance_goal ? "neg" : ""}">${pct(at.PT.pct)}</b></div><div><span>LLAB attendance</span><b class="${at.LLAB.pct != null && at.LLAB.pct < s.attendance_goal ? "neg" : ""}">${pct(at.LLAB.pct)}</b></div>
       <div><span>Latest PFRA</span><b class="${p.latest == null || p.latest < s.pfa_pass ? "neg" : ""}">${p.latest == null ? "None" : fs(p.latest)}</b></div>${sens ? `<div><span>Latest evaluation</span><b>${color ? `<span class="chip ${RATING[color].cls}">${RATING[color].label}</span>` : "None"}</b></div>` : ""}</div></header>
     <div id="rk"></div>

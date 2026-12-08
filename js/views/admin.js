@@ -7,7 +7,7 @@ const ROLE_HELP = { admin: "Everything, plus accounts and settings", cadre: "See
 let tab = "accounts";
 
 export async function render(el) {
-  await need("profiles", "det_settings", "eval_items");
+  await need("profiles", "det_settings", "eval_items", "cadets");
   const d = await sb.from("detachments").select("*").order("code"); S.dets = d.data || S.dets;
   const draw = () => {
     const tabs = [["accounts", "Accounts"], ["settings", "Settings"], ["dets", "Detachments"], ["items", "Evaluation items"]];
@@ -121,13 +121,15 @@ function semesters(d) {
 }
 async function newSemester(det, redraw) {
   const ts = termsFor(det), last = ts[ts.length - 1];
+  const away = T("cadets").filter((c) => c.detachment_id === det && c.status === "inactive").sort(by((c) => c.last_name));
   const t0 = today(), m = +t0.slice(5, 7);
   const name = m >= 11 ? `Spring ${+t0.slice(0, 4) + 1}` : m <= 1 ? `Spring ${t0.slice(0, 4)}` : guessTerm(t0);
   let done = null;
   await editDialog("Start a new semester", `<div class="form">
       <label class="f">Name<input type="text" name="name" required value="${esc(name)}"></label>
       <label class="f">First day<input type="date" name="start" required value="${m >= 11 ? "" : weekStart(t0)}"${last.start || last.first ? ` min="${addDays(last.start || last.first, 1)}"` : ""}></label></div>
-    <p class="note" style="margin-top:12px">From the first day on, attendance percentages and the unexcused ladder start from zero, and the next "Add a week of events" is week 1. Nothing is deleted: ${esc(last.name)} stays viewable from the Semester menu on the Attendance page.</p>`, async (f) => {
+    <p class="note" style="margin-top:12px">From the first day on, attendance percentages and the unexcused ladder start from zero, and the next "Add a week of events" is week 1. Nothing is deleted: ${esc(last.name)} stays viewable from the Semester menu on the Attendance page.</p>
+    ${away.length ? `<label class="check" style="margin-top:10px"><input type="checkbox" name="back" checked> Mark the ${away.length} cadet${away.length === 1 ? "" : "s"} away this semester (${esc(away.map((c) => "C/" + c.last_name).join(", "))}) as active again</label>` : ""}`, async (f) => {
     const start = f.start, nm = f.name.trim();
     if (!nm || !start) throw new Error("Give the semester a name and a first day.");
     const kept = ts.filter((t) => !t.implicit);
@@ -136,6 +138,10 @@ async function newSemester(det, redraw) {
     // Record the semester so far too, so it keeps its own name.
     const earlier = ts.filter((t) => t.implicit && t.first).map((t) => ({ name: t.name, start: weekStart(t.first) }));
     await saveData(det, { ...rawData(det), terms: [...earlier, ...kept.map(({ name, start }) => ({ name, start })), { name: nm, start }] });
+    if (f.back && away.length) {
+      ok(await sb.from("cadets").update({ status: "active", ...("away_reason" in away[0] ? { away_reason: null } : {}) }).in("id", away.map((c) => c.id)));
+      stale("cadets"); await need("cadets");
+    }
     done = nm;
   }, { okText: "Start semester" });
   if (done) { toast(`${done} started.`); redraw(); }

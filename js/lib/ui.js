@@ -29,7 +29,7 @@ export function filterBar(cadets, st, extra = "") {
     ${sel("tier", "GMC and POC", [["GMC", "GMC only"], ["POC", "POC only"]])}
     ${sel("as", "All AS levels", levels.map((a) => [a, a]))}
     ${schools.length ? sel("school", "All schools", schools.map((s) => [s, s])) : ""}
-    ${st.status !== undefined ? sel("status", "Active only", [["all", "Everyone"], ["dropped", "Dropped"], ["inactive", "Inactive"]]) : ""}
+    ${st.status !== undefined ? sel("status", "Active only", [["all", "Everyone"], ["inactive", "Away this semester"], ["dropped", "Dropped"]]) : ""}
     ${extra}</div>`;
 }
 export function applyFilter(cadets, st) {
@@ -96,9 +96,9 @@ async function loadXLSX() {
   if (!XLSX) XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
   return XLSX;
 }
-export async function readWorkbook(file) {
+export async function readWorkbook(file, opts = {}) {
   const X = await loadXLSX();
-  const wb = X.read(await file.arrayBuffer(), { cellDates: true, cellStyles: false });
+  const wb = X.read(await file.arrayBuffer(), { cellDates: true, cellStyles: false, ...opts });
   return { X, wb };
 }
 // rows: array of arrays, first row = header

@@ -263,7 +263,7 @@ const PARSERS = {
       const nm = ix.last >= 0 ? { last: g(ix.last), first: g(ix.first) } : splitName(g(ix.name));
       if (!nm.last) return;
       const as = normAS(g(ix.as));
-      const info = { as_level: as || null, school: g(ix.school) || null, flight: g(ix.flight) || null, squadron: g(ix.sq) || null, status: /drop/i.test(g(ix.status)) ? "dropped" : /inact/i.test(g(ix.status)) ? "inactive" : "active" };
+      const info = { as_level: as || null, school: g(ix.school) || null, flight: g(ix.flight) || null, squadron: g(ix.sq) || null, status: /drop/i.test(g(ix.status)) ? "dropped" : /inact|away|abroad|co-?op/i.test(g(ix.status)) ? "inactive" : "active" };
       const c = res.find(nm.last + (nm.first ? ", " + nm.first : ""), { as_level: as });
       if (c && !c._new) upd.push({ id: c.id, patch: Object.fromEntries(Object.entries({ ...info, first_name: nm.first || c.first_name, tier: tierFor(as || c.as_level) }).filter(([k, v]) => v && v !== c[k])) });
       else if (!c) res.add({ last_name: cleanName(nm.last), first_name: nm.first, tier: tierFor(as), ...info });

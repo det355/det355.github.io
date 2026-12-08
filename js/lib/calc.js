@@ -107,7 +107,7 @@ export const THIRDS = ["Top third", "Middle third", "Bottom third"];
 // =====================================================================
 export const ATT = {
   present: { label: "Present", short: "P", cls: "a-p" },
-  alt_pt: { label: "Alt PT", short: "Alt", cls: "a-p" },
+  alt_pt: { label: "Alt PT", short: "Alt", cls: "a-alt" },
   made_up: { label: "Excused (made up)", short: "MU", cls: "a-mu" },
   excused: { label: "Excused", short: "Exc", cls: "a-e" },
   unexcused: { label: "Unexcused", short: "Unx", cls: "a-u" },

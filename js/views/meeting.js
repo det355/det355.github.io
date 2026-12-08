@@ -3,6 +3,7 @@ import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, by, groupBy, pc
 import { CONFIG } from "../config.js";
 import { attKey, ATT, latestColors, pfaSummary, eventApplies } from "../lib/calc.js";
 import { ladderData } from "./attendance.js";
+import { opordOf } from "./dashboard.js";
 import { buildDeck } from "../lib/pptx.js";
 
 const PPTX_SRC = "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js";
@@ -18,7 +19,7 @@ const loadPptx = () => (pptxLib ||= new Promise((res, rej) => {
 
 let ws = null, latestToDate = false, presenting = -1;
 const FIELDS = [
-  ["title", "Title", "OPORD 8 DEBRIEF & OPORD 9 WING STAFF"],
+  ["title", "Title (leave blank to use the OPORD numbers from the master schedule)", "OPORD 8 DEBRIEF & OPORD 9 WING STAFF"],
   ["strengths", "Strengths (one per line)", ""],
   ["weaknesses", "Weaknesses (one per line)", ""],
   ["lessons", "Lessons learned / action items", ""],
@@ -31,7 +32,7 @@ const SLIDES = [["title", "Title"], ["ladder", "Attendance tracking"], ["week", 
 let on = Object.fromEntries(SLIDES.map(([k]) => [k, !["aar", "pfra", "week"].includes(k)]));
 
 export async function render(el) {
-  await need("cadets", "events", "attendance", "evaluations", "eval_items", "discipline", "pfa_tests", "pfa_results", "weekly_reports", "det_settings");
+  await need("cadets", "events", "attendance", "evaluations", "eval_items", "discipline", "pfa_tests", "pfa_results", "weekly_reports", "det_settings", "schedule_items");
   if (!ws) ws = weekStart(addDays(today(), -3));
   const det = defaultDet();
   const rep = () => T("weekly_reports").find((r) => r.detachment_id === det && r.week_start === ws) || { data: {} };
@@ -116,7 +117,11 @@ function specs(d, det) {
   const C = Object.fromEntries(cad.map((c) => [c.id, c]));
   const s = settingsFor(det);
   const evs = T("events").filter((e) => e.detachment_id === det);
-  if (on.title) out.push({ k: "title", title: CONFIG.SITE_NAME, big: d.title || "Ops Debrief & Wing Staff", sub: `${fmtDayY(ws)} to ${fmtDayY(we)}` });
+  // From the master schedule: this week's OPORD and next week's.
+  const sch = T("schedule_items").filter((x) => x.detachment_id === det && x.event_date);
+  const opNow = opordOf(sch.filter((x) => x.event_date >= ws && x.event_date <= we)), opNext = opordOf(sch.filter((x) => x.event_date > we && x.event_date <= addDays(we, 7)));
+  const autoTitle = opNow != null ? `OPORD ${opNow} DEBRIEF & OPORD ${opNext ?? opNow + 1} WING STAFF` : "Ops Debrief & Wing Staff";
+  if (on.title) out.push({ k: "title", title: CONFIG.SITE_NAME, big: d.title || autoTitle, sub: `${fmtDayY(ws)} to ${fmtDayY(we)}` });
   if (on.ladder) {
     const rows = ladderData(we, det);
     const col = (key, ladder) => {
@@ -166,7 +171,12 @@ function specs(d, det) {
   if (on.aar) out.push({ k: "bullets", title: "AAR", items: lines(d.aar), empty: "Nothing entered." });
   if (on.upcoming) {
     const nx = evs.filter((e) => e.event_date > we && e.event_date <= addDays(we, 7)).sort(by((e) => e.event_date));
-    out.push({ k: "bullets", title: "Upcoming Week", items: [...nx.map((e) => `${e.name} · ${fmtDay(e.event_date)}`), ...lines(d.upcoming)], empty: "Nothing scheduled yet." });
+    // Attendance events plus master schedule lines for next week, without listing the same thing twice.
+    const key = (n, dt) => n.toLowerCase().replace(/[^a-z0-9]+/g, "") + dt;
+    const have = new Set(nx.map((e) => key(e.name, e.event_date)));
+    const extra = sch.filter((x) => x.name && x.event_date > we && x.event_date <= addDays(we, 7) && !have.has(key(x.name, x.event_date)));
+    const up = [...nx.map((e) => ({ t: e.name, dt: e.event_date })), ...extra.map((x) => ({ t: x.name, dt: x.event_date }))].sort((a, b) => a.dt.localeCompare(b.dt));
+    out.push({ k: "bullets", title: opNext != null ? `Upcoming Week · OPORD ${opNext}` : "Upcoming Week", items: [...up.map((x) => `${x.t} · ${fmtDay(x.dt)}`), ...lines(d.upcoming)], empty: "Nothing scheduled yet." });
   }
   if (on.roadblocks) out.push({ k: "bullets", title: "Roadblocks", items: lines(d.roadblocks ?? FIELDS.find((f) => f[0] === "roadblocks")[2]), empty: "Nothing entered." });
   if (on.questions) out.push({ k: "end", title: "Questions?" });

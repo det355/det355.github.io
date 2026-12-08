@@ -8,6 +8,7 @@ const ROUTES = {
   roster: { mod: "roster", nav: "Roster" },
   cadet: { mod: "cadet", parent: "roster" },
   attendance: { mod: "attendance", nav: "Attendance" },
+  schedule: { mod: "schedule", nav: "Schedule" },
   evals: { mod: "evals", nav: "Evaluations" },
   pfra: { mod: "pfra", nav: "PFRA" },
   rankings: { mod: "rankings", nav: "Rankings" },
