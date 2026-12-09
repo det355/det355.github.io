@@ -122,18 +122,24 @@ language sql stable security definer set search_path = '' as $$
         and coalesce(s->'people', '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('cadet_id', app.my_cadet()::text)))
 $$;
 
--- A draft (an RFF not sent yet) is its author's alone until it goes out.
+-- Can the signed-in account see a tasking with these values? A draft (an RFF not sent yet) is its
+-- author's alone until it goes out. It takes the row's values, not its id, so the read rule also works on
+-- a row that's being inserted (the page asks for the new id back in the same request).
+create or replace function app.can_see_tasking(d int, from_p uuid, st text, asg jsonb, rt jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select app.in_scope(d) and (
+    from_p = auth.uid()
+    or (st <> 'draft' and (
+      app.jobs_member(d)
+      or (app.my_cadet() is not null
+          and asg @> jsonb_build_array(jsonb_build_object('cadet_id', app.my_cadet()::text)))
+      or exists (select 1 from jsonb_array_elements(coalesce(rt, '[]'::jsonb)) s where app.on_step(s)))))
+$$;
+
 create or replace function app.tasking_visible(t uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (
-    select 1 from public.taskings x
-    where x.id = t and app.in_scope(x.detachment_id) and (
-      x.from_profile = auth.uid()
-      or (x.status <> 'draft' and (
-        app.jobs_member(x.detachment_id)
-        or (app.my_cadet() is not null
-            and x.assignees @> jsonb_build_array(jsonb_build_object('cadet_id', app.my_cadet()::text)))
-        or exists (select 1 from jsonb_array_elements(x.route) s where app.on_step(s))))))
+  select coalesce((select app.can_see_tasking(x.detachment_id, x.from_profile, x.status, x.assignees, x.route)
+                   from public.taskings x where x.id = t), false)
 $$;
 
 create or replace function app.my_name() returns text
@@ -392,7 +398,8 @@ drop policy if exists tk_read on public.taskings;
 drop policy if exists tk_insert on public.taskings;
 drop policy if exists tk_update on public.taskings;
 drop policy if exists tk_delete on public.taskings;
-create policy tk_read on public.taskings for select to authenticated using (app.tasking_visible(id));
+create policy tk_read on public.taskings for select to authenticated
+  using (app.can_see_tasking(detachment_id, from_profile, status, assignees, route));
 create policy tk_insert on public.taskings for insert to authenticated
   with check ((select app.is_staff()) and app.in_scope(detachment_id));
 create policy tk_update on public.taskings for update to authenticated
