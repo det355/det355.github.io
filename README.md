@@ -415,8 +415,8 @@ POC see entries for GMC cadets; cadre see everyone. Cadets see their own entries
 
 **Then, for each cadet:**
 
-1. The list on the left is the roster in flight order, then by name. Filter by flight or AS level, or type a name. Anyone marked absent at the event is set aside under **Marked absent**, so you don't have to look for them.
-2. Pick a cadet. The **uniform** is already chosen from the uniform of the day and what they wore last (an AS100 last inspected in comparative dress stays in it, since new cadets may not have uniforms yet). Change it if it's wrong.
+1. The page opens on the list: the roster in flight order, then by name. Filter by flight or AS level, or type a name. Anyone marked absent at the event is set aside under **Marked absent**, so you don't have to look for them.
+2. Tap a cadet to open their scoresheet, with the list beside it. The **uniform** is already chosen from the uniform of the day and what they wore last (an AS100 last inspected in comparative dress stays in it, since new cadets may not have uniforms yet). Change it if it's wrong.
 3. **Every item starts correct. Tap only what's wrong** (tap again to undo). Items are grouped the same way as the scoresheet: hair, cover, shirt or blouse, trousers, footwear.
 4. Ask the two **knowledge** questions. Tap **Wrong** for any they miss.
 5. Add a **comment** if you want one, then **Save and next** (or press **Enter**). The next cadet in line opens straight away, and the one you saved drops to **Done** with their score.

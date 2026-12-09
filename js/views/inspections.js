@@ -58,7 +58,7 @@ export async function render(el, r) {
   const want = r.query.get("cadet");
   if (want && T("cadets").some((c) => c.id === want)) { cur = fresh(want); history.replaceState(null, "", "#/inspections"); }
 
-  const help = `<p><b>Set up once:</b> pick the event (it defaults to today's LLAB) and check the inspector name. The list on the left is the roster in flight order. Anyone marked absent at the event is set aside, and cadets drop to <b>Done</b> as you save them.</p>
+  const help = `<p><b>Set up once:</b> pick the event (it defaults to today's LLAB) and check the inspector name. The list is the roster in flight order; tap a cadet to score them. Anyone marked absent at the event is set aside, and cadets drop to <b>Done</b> as you save them.</p>
     <p><b>Each cadet:</b> every item starts correct. Tap only what's wrong (tap again to undo), tap <b>Wrong</b> for a knowledge question they missed, then <b>Save and next</b> (or press Enter). The uniform is picked for you from the uniform of the day and what the cadet wore last; change it if it's wrong.</p>
     <p><b>Scoring:</b> appearance is ${DA_POINTS} points split evenly across the uniform's items (${UNIFORM_KEYS.map((u) => `${UNIFORMS[u].label} ${fs(perItem(u))} each`).join(", ")}). Each of the ${QUESTIONS} knowledge questions is ${Q_POINTS} points. Both questions wrong, or a total under ${fs(s.insp_pass)}, is a fail. Admins set the pass mark on Admin &rsaquo; Settings.</p>
     <p>Results show on the cadet's profile, on their My record page, in the staff meeting and on the Overview. You can fix or delete your own; cadre can fix anyone's.</p>`;
@@ -115,11 +115,11 @@ export async function render(el, r) {
 
   const drawCard = () => {
     const box = $("#card");
-    if (!cur || !T("cadets").some((c) => c.id === cur.cadetId)) {
-      const L = lists();
-      box.innerHTML = `<div class="empty insp-empty"><p><b>Pick a cadet</b> from the list${L.todo.length ? `, or start at the top of it.` : "."}</p>${L.todo.length ? `<button type="button" class="btn primary" data-pick="${L.todo[0].id}">Start with ${esc(cname(L.todo[0]))}</button>` : ""}</div>`;
-      return;
-    }
+    // Nobody picked: no scoresheet, and the list spreads across the page.
+    const idle = !cur || !T("cadets").some((c) => c.id === cur.cadetId);
+    $(".insp").classList.toggle("idle", idle);
+    box.hidden = idle;
+    if (idle) { box.innerHTML = ""; return; }
     const c = T("cadets").find((x) => x.id === cur.cadetId), U = UNIFORMS[cur.uniform];
     const hist = T("inspections").filter((i) => i.cadet_id === c.id && i.id !== cur.editId).sort(by((i) => i.inspection_date + i.created_at)).reverse().slice(0, 4);
     box.innerHTML = `<header class="insp-h"><div><p class="insp-eb">${cur.editId ? "Editing" : "Inspecting"}${X.ev ? ` · ${esc(X.ev.name)}` : ""} · ${esc(fmtDay(st.date))}</p><h2>${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h2>
