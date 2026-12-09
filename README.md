@@ -214,7 +214,7 @@ POC accounts have everything GMC have (Part 2), plus **Staff tools**. This part 
 - **The numbers.** Active cadets, attendance this week, unexcused absences, cadets who moved up the ladder in the last 7 days, and evaluation follow-ups flagged recently.
 - **To do.** Personal items like *Take attendance for PT 14.1*, *Submit your ranking* or *Score inspections for LLAB 14*, each with an **Open** button.
 - **This week's events** and whether attendance has been taken.
-- **Inspections this week.** How many were inspected and passed, and who failed, with their score and what was wrong.
+- **Inspections this week**, once any are scored: how many were inspected and passed, and who failed, with their score and what was wrong.
 
 ![Staff overview](docs/screenshots/staff-overview.jpg)
 
@@ -408,6 +408,8 @@ POC see entries for GMC cadets; cadre see everyone. Cadets see their own entries
 
 **Inspections** is the uniform inspection line on a phone. It replaces one scoresheet workbook per cadet: you tap only what's wrong, and the score, result and history are worked out for you.
 
+![Scoring an inspection](docs/screenshots/inspections.jpg)
+
 **Set up once,** at the top of the page:
 
 - **Event.** It picks today's LLAB for you, or the most recent LLAB in the last week. Pick another event, or *No event (just the date)* for an inspection outside an LLAB.
@@ -550,6 +552,8 @@ The rail on the left lists the sections, with a badge for anything that needs at
 ![Semester attendance](docs/screenshots/meeting-semester.jpg)
 
 ![Discipline section](docs/screenshots/meeting-discipline.jpg)
+
+![Inspections section](docs/screenshots/meeting-inspections.jpg)
 
 ![Evaluations section](docs/screenshots/meeting-evals.jpg)
 
