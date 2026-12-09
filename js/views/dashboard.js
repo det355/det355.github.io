@@ -7,6 +7,7 @@ import { overallOf } from "../lib/calc.js";
 
 import { opordOf } from "../lib/portal.js";
 import { resultPill, uniformName, marksText } from "../lib/inspect.js";
+import { waitingOnMe, myTurn } from "../lib/jobs.js";
 export { opordOf };
 
 let shown = null; // Monday of the week on screen (null = this week)
@@ -20,7 +21,7 @@ function weekNo(det, ws, list) {
 }
 
 export async function render(el) {
-  await need("cadets", "events", "attendance", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "discipline", "det_settings", "schedule_items", "inspections");
+  await need("cadets", "events", "attendance", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "discipline", "det_settings", "schedule_items", "inspections", "org_positions", "taskings");
   const now = weekStart(today());
   const ws = shown || now, we = addDays(ws, 6), cur = ws === now, past = ws < now;
   const word = cur ? "this week" : "that week", asOf = we < today() ? we : today();
@@ -49,6 +50,7 @@ export async function render(el) {
   // Inspections: this week's results, and LLABs so far this week with nothing scored yet.
   const insp = T("inspections").filter((i) => C[i.cadet_id] && canSeeSensitive(C[i.cadet_id]) && i.inspection_date >= ws && i.inspection_date <= we);
   const inspFails = insp.filter((i) => !i.passed).sort(by((i) => +i.score));
+  const jobsTodo = waitingOnMe(det);
   const unscored = S.missing.inspections ? [] : thisWeek.filter((e) => e.kind === "LLAB" && e.event_date <= today() && !T("inspections").some((i) => i.event_id === e.id));
 
   el.innerHTML = `<div class="ph"><div>${eyebrow(term.name, op != null ? `OPORD ${op}` : wn ? `Week ${wn}` : "", cur ? "This week" : past ? "Past week" : "Coming week")}<h1>Week of ${esc(fmtDay(ws))}</h1><p>${esc(fmtWeek(ws))}. Signed in as ${esc(S.me.display_name)}.</p></div>
@@ -62,11 +64,12 @@ export async function render(el) {
     </div>
     <div class="grid2">
       <div class="panel"><h2>To do</h2><table class="t"><tbody>
+        ${jobsTodo.map((t) => `<tr><td>${{ approve: "Greenlight", accept: "Accept", fix: "Fix and resubmit" }[myTurn(t)]}: <b>${esc(t.title)}</b>${t.kind === "rff" ? ' <span class="tag rff">RFF</span>' : ""}</td><td class="num"><a class="btn small primary" href="#/tasking/${t.id}">Open</a></td></tr>`).join("")}
         ${owe.map((c) => `<tr><td>Submit your ranking for <b>${esc(c.name)}</b></td><td class="num"><a class="btn small primary" href="#/rankings/${c.id}/mine">Open</a></td></tr>`).join("")}
         ${unmarked.map((e) => `<tr><td>Take attendance for <b>${esc(e.name)}</b> (${esc(fmtDay(e.event_date))})</td><td class="num"><a class="btn small" href="#/attendance/event/${e.id}">Open</a></td></tr>`).join("")}
         ${unscored.map((e) => `<tr><td>Score inspections for <b>${esc(e.name)}</b> (${esc(fmtDay(e.event_date))})</td><td class="num"><a class="btn small" href="#/inspections">Open</a></td></tr>`).join("")}
         ${!thisWeek.length ? `<tr><td>No events entered for ${word} yet</td><td class="num"><a class="btn small" href="#/attendance">Add</a></td></tr>` : ""}
-        ${!owe.length && !unmarked.length && !unscored.length && thisWeek.length ? `<tr><td class="mut">Nothing waiting on you.</td><td></td></tr>` : ""}
+        ${!owe.length && !unmarked.length && !unscored.length && !jobsTodo.length && thisWeek.length ? `<tr><td class="mut">Nothing waiting on you.</td><td></td></tr>` : ""}
       </tbody></table></div>
       <div class="panel"><h2>${cap(word)}'s events</h2>${thisWeek.length ? `<table class="t"><tbody>${thisWeek.map((e) => { const m = T("attendance").filter((a) => a.event_id === e.id && cids.has(a.cadet_id)); const u = m.filter((a) => a.status === "unexcused").length; return `<tr data-href="#/attendance/event/${e.id}"><td class="nowrap">${esc(fmtDay(e.event_date))}</td><td><b>${esc(e.name)}</b></td><td class="num">${m.length ? plural(m.length, "mark") : '<span class="mut">not taken</span>'}</td><td class="num">${u ? `<span class="pill bad">${u} unexcused</span>` : ""}</td></tr>`; }).join("")}</tbody></table>` : `<p class="mut">None yet.</p>`}</div>
     </div>

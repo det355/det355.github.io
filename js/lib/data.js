@@ -143,7 +143,17 @@ const TABLES = {
     if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes("'public.flights'")) { S.missing.flights = true; return []; }
     throw e;
   }),
+  // Added by the Jobs SQL update (org chart, taskings).
+  org_positions: jobsTable("org_positions", ["detachment_id", "sort", "id"]),
+  taskings: jobsTable("taskings", ["created_at", "id"]),
+  tasking_log: jobsTable("tasking_log", ["at", "id"]),
 };
+function jobsTable(name, order) {
+  return () => selectAll(name, order).then((r) => { S.missing.jobs = false; return r; }, (e) => {
+    if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes(`'public.${name}'`)) { S.missing.jobs = true; return []; }
+    throw e;
+  });
+}
 function soft(name, order) {
   return () => selectAll(name, order).then((r) => { S.missing.portal = false; return r; }, (e) => {
     if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes(`'public.${name}'`)) { S.missing.portal = true; return []; }

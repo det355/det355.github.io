@@ -10,6 +10,7 @@ import { placementsFor, rangeTxt } from "./rankings.js";
 import { discDialog } from "./discipline.js";
 import { noteRecent } from "../lib/finder.js";
 import { resultPill, uniformName, marksText, UNIFORMS } from "../lib/inspect.js";
+import { positionsOf, jobsAccess } from "../lib/jobs.js";
 
 const COLOR = { green: "var(--green)", yellow: "#E2A400", red: "var(--red)" };
 const FEED = { all: "All", eval: "Evaluations", note: "Observations", insp: "Inspections", rank: "Rankings", disc: "Discipline" };
@@ -80,7 +81,8 @@ export async function render(el, r) {
   const evBar = ev.length ? `<i class="pk-bar">${["green", "yellow", "red"].map((k) => (nCol[k] ? `<i style="flex:${nCol[k]};background:${COLOR[k]}" title="${nCol[k]} ${RATING[k].label.toLowerCase()}"></i>` : "")).join("")}</i>` : "";
   const lastF = follow[follow.length - 1];
 
-  const more = (sens && c.status === "active" ? mi("", "Score an inspection", { href: `#/inspections?cadet=${c.id}` }) : "") + (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
+  const jobs = S.missing.jobs ? [] : positionsOf(c.id, c.detachment_id);
+  const more = (jobsAccess() ? mi("", "Task them", { href: `#/jobs?task=${c.id}` }) + mi("", "Their taskings and POAM", { href: `#/poam?who=${c.id}` }) + "<hr>" : "") + (sens && c.status === "active" ? mi("", "Score an inspection", { href: `#/inspections?cadet=${c.id}` }) : "") + (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
     + (isCadre() || c.tier === "GMC" ? "<hr>" + mi('id="edit"', "Edit details (class, flight, status)") : "") + (isCadre() ? mi('id="del"', "Delete cadet", { danger: true }) : "");
   el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">&larr; Roster</a>
       <label class="pf-term">Semester <select id="term">${terms.map((t, i) => `<option value="${i}"${i === ti ? " selected" : ""}>${esc(t.name)}${i === curIdx ? " (now)" : ""}</option>`).join("")}<option value="all"${all ? " selected" : ""}>All semesters</option></select></label>
@@ -91,6 +93,7 @@ export async function render(el, r) {
       <p class="pf-eb"><span>Cadet profile</span><span>${esc(termName)}</span>${c.tier ? `<span>${esc(c.tier)}</span>` : ""}</p>
       <h1>${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h1>
       <div class="sub">${[c.as_level, c.school, c.flight && c.flight + " Flight", c.squadron, c.directorate, multiDet() && detName(c.detachment_id)].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` ${statusTag(c)}` : ""}${prof ? ` · <span class="mut">account: ${esc(prof.username)}</span>` : ""}</div>
+      ${jobs.length ? `<div class="pf-jobs"><span class="lbl">On the org chart</span>${jobs.map((n) => `<a href="#/org?find=${c.id}">${esc(n.title)}</a>`).join("")}</div>` : ""}
     </header>
     <div class="pk">
       ${attTile("PT", "PT attendance")}${attTile("LLAB", "LLAB attendance")}

@@ -1,31 +1,46 @@
 // App shell: sign-in, top bar, routing.
 import { CONFIG } from "./config.js";
-import { sb, S, loadMe, signIn, signOut, isStaff, isCadre, isAdmin, isMember, multiDet, setDet, ROLE_LABEL } from "./lib/data.js";
+import { sb, S, T, need, loadMe, signIn, signOut, isStaff, isCadre, isAdmin, isMember, multiDet, setDet, ROLE_LABEL } from "./lib/data.js";
 import { esc, $, toast } from "./lib/util.js";
 import { finderButton } from "./lib/finder.js";
+import { jobsAccess, waitingOnMe } from "./lib/jobs.js";
 
-// nav: the main bar everyone with an account sees. sub: staff tools, a second bar shown on staff pages.
+// Three sections. The top bar picks one; the bar under it lists that section's pages.
+//   wing   the everyday pages, for everyone
+//   jobs   the org chart and taskings. Everyone sees the chart and their own taskings; POAMs and RFFs are
+//          for staff and for cadets with a job on the chart.
+//   staff  running the detachment's cadets: POC, cadre and admins
+const SECTIONS = [
+  { key: "wing", label: "Wing", home: "" },
+  { key: "jobs", label: "Jobs", home: "jobs" },
+  { key: "staff", label: "Staff", home: "staff", who: "staff" },
+];
 const ROUTES = {
-  "": { mod: "week", nav: "This week", who: "member" },
-  opord: { mod: "opord", nav: "OPORD", who: "member" },
-  tasks: { mod: "tasks", nav: "Tasks", who: "member" },
-  schedule: { mod: "schedule", nav: "Schedule", who: "member" },
-  flights: { mod: "flights", nav: "Flights", who: "member" },
-  resources: { mod: "resources", nav: "Resources", who: "member" },
-  me: { mod: "record", nav: "My record", who: "linked" },
-  staff: { mod: "dashboard", sub: "Overview" },
-  roster: { mod: "roster", sub: "Roster" },
-  cadet: { mod: "cadet", parent: "roster" },
-  attendance: { mod: "attendance", sub: "Attendance" },
-  evals: { mod: "evals", sub: "Evaluations" },
-  pfra: { mod: "pfra", sub: "PFRA" },
-  rankings: { mod: "rankings", sub: "Rankings" },
-  discipline: { mod: "discipline", sub: "Discipline" },
-  inspections: { mod: "inspections", sub: "Inspections" },
+  "": { mod: "week", sec: "wing", label: "This week", who: "member" },
+  opord: { mod: "opord", sec: "wing", label: "OPORD", who: "member" },
+  tasks: { mod: "tasks", sec: "wing", label: "Suspenses", who: "member" },
+  schedule: { mod: "schedule", sec: "wing", label: "Schedule", who: "member" },
+  flights: { mod: "flights", sec: "wing", label: "Flights", who: "member" },
+  resources: { mod: "resources", sec: "wing", label: "Resources", who: "member" },
+  me: { mod: "record", sec: "wing", label: "My record", who: "linked" },
+  jobs: { mod: "myjobs", sec: "jobs", label: "My jobs", who: "member" },
+  org: { mod: "org", sec: "jobs", label: "Org chart", who: "member" },
+  poam: { mod: "poam", sec: "jobs", label: "POAMs", who: "jobs" },
+  rff: { mod: "rffs", sec: "jobs", label: "RFFs", who: "jobs" },
+  tasking: { mod: "tasking", sec: "jobs", parent: (r) => (T("taskings").find((t) => t.id === r.args[0])?.kind === "rff" && jobsAccess() ? "rff" : "jobs"), who: "member" },
+  staff: { mod: "dashboard", sec: "staff", label: "Overview" },
+  roster: { mod: "roster", sec: "staff", label: "Roster" },
+  cadet: { mod: "cadet", sec: "staff", parent: "roster" },
+  attendance: { mod: "attendance", sec: "staff", label: "Attendance" },
+  evals: { mod: "evals", sec: "staff", label: "Evaluations" },
+  pfra: { mod: "pfra", sec: "staff", label: "PFRA" },
+  rankings: { mod: "rankings", sec: "staff", label: "Rankings" },
+  discipline: { mod: "discipline", sec: "staff", label: "Discipline" },
+  inspections: { mod: "inspections", sec: "staff", label: "Inspections" },
   // Occasional tools sit apart, on the right of the staff bar.
-  meeting: { mod: "meeting", sub: "Staff meeting", side: true },
-  import: { mod: "import", sub: "Import", side: true },
-  admin: { mod: "admin", sub: "Admin", who: "admin", side: true },
+  meeting: { mod: "meeting", sec: "staff", label: "Staff meeting", side: true },
+  import: { mod: "import", sec: "staff", label: "Import", side: true },
+  admin: { mod: "admin", sec: "staff", label: "Admin", who: "admin", side: true },
   account: { mod: "account" },
 };
 
@@ -47,8 +62,23 @@ function allowed(r) {
   if (r.who === "admin") return isAdmin();
   if (r.who === "member") return isMember();
   if (r.who === "linked") return isMember() && !!S.me.cadet_id;
+  if (r.who === "jobs") return isMember() && jobsAccess();
   return isStaff();
 }
+
+// The Jobs tab shows how many taskings are waiting on you (to accept, greenlight or fix).
+function jobsBadge() {
+  const n = S.me && isMember() && T("taskings").length ? waitingOnMe().length : 0;
+  return n ? `<i class="sec-b" aria-label="${n} waiting on you">${n}</i>` : "";
+}
+export function refreshBadge() {
+  const a = document.querySelector('#nav a[data-sec="jobs"]');
+  if (!a) return;
+  a.querySelector(".sec-b")?.remove();
+  a.insertAdjacentHTML("beforeend", jobsBadge());
+}
+
+document.addEventListener("jobs-changed", refreshBadge);
 
 function shell() {
   const signed = !!S.me;
@@ -56,17 +86,18 @@ function shell() {
   if (!signed) $("#subnav").hidden = true;
   $("#foot").hidden = !signed;
   if (!signed) return;
-  const cur = route().name;
-  const active = (ROUTES[cur] && ROUTES[cur].parent) || cur;
-  const onStaff = !!(ROUTES[active] && ROUTES[active].sub);
-  const link = (k, label, on) => `<a href="#/${k}" aria-current="${on ? "page" : "false"}">${esc(label)}</a>`;
-  $("#nav").innerHTML = isMember()
-    ? Object.entries(ROUTES).filter(([, r]) => r.nav && allowed(r)).map(([k, r]) => link(k, r.nav, k === active)).join("") + (isStaff() ? `<a href="#/staff" class="staff-link" aria-current="${onStaff ? "page" : "false"}">Staff tools</a>` : "")
-    : "";
-  $("#subnav").hidden = !(isStaff() && onStaff);
-  const subs = isStaff() ? Object.entries(ROUTES).filter(([, r]) => r.sub && allowed(r)) : [];
-  $("#subnav .nav").innerHTML = subs.filter(([, r]) => !r.side).map(([k, r]) => link(k, r.sub, k === active)).join("")
-    + subs.filter(([, r]) => r.side).map(([k, r], i) => link(k, r.sub, k === active).replace("<a ", `<a class="side${i ? "" : " first"}" `)).join("");
+  const r = route(), def = ROUTES[r.name];
+  const parent = def && (typeof def.parent === "function" ? def.parent(r) : def.parent);
+  const active = parent || r.name;
+  const sec = (def && def.sec) || "wing";
+  const secs = isMember() ? SECTIONS.filter((x) => (x.who === "staff" ? isStaff() : true)) : [];
+  $("#nav").innerHTML = secs.map((x) => `<a href="#/${x.home}" data-sec="${x.key}" aria-current="${x.key === sec ? "page" : "false"}">${esc(x.label)}${x.key === "jobs" ? jobsBadge() : ""}</a>`).join("");
+  const pages = isMember() ? Object.entries(ROUTES).filter(([, p]) => p.sec === sec && p.label && allowed(p)) : [];
+  const link = (k, label, on, cls = "") => `<a href="#/${k}"${cls ? ` class="${cls}"` : ""} aria-current="${on ? "page" : "false"}">${esc(label)}</a>`;
+  $("#subnav").hidden = !pages.length;
+  $("#subnav .nav").setAttribute("aria-label", (SECTIONS.find((x) => x.key === sec) || SECTIONS[0]).label + " pages");
+  $("#subnav .nav").innerHTML = pages.filter(([, p]) => !p.side).map(([k, p]) => link(k, p.label, k === active)).join("")
+    + pages.filter(([, p]) => p.side).map(([k, p], i) => link(k, p.label, k === active, "side" + (i ? "" : " first"))).join("");
   const detSel = multiDet()
     ? `<select id="detSel" aria-label="Detachment"><option value="all"${S.det === "all" ? " selected" : ""}>All detachments</option>${S.dets.map((d) => `<option value="${d.id}"${String(d.id) === S.det ? " selected" : ""}>Det ${esc(d.code)}</option>`).join("")}</select>`
     : "";
@@ -171,7 +202,9 @@ export async function render() {
   if (!S.me) {
     try { await loadMe(); } catch (e) { console.error(e); }
   }
+  if (S.me && isMember()) await need("org_positions").catch((e) => console.error(e));
   shell();
+  if (S.me && isMember()) need("taskings").then(refreshBadge, () => {});
   if (!S.me) return loginView();
   const r = route();
   const def = ROUTES[r.name];

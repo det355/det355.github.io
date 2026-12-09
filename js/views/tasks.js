@@ -10,11 +10,11 @@ let tab = "mine", showOld = false, trFilter = "", todoAll = false;
 
 export async function render(el) {
   await need("tasks", "task_done", "det_settings", "cadets", ...(isStaff() ? ["profiles"] : []));
-  if (S.missing.portal) return portalSetup(el, "Tasks");
+  if (S.missing.portal) return portalSetup(el, "Suspenses");
   const det = defaultDet();
   const tabs = isStaff() ? [["mine", "For me"], ["posts", "All posts"], ["tracker", "Suspense tracker"], ["todo", "Staff to-do"]] : [["mine", "For me"], ["posts", "My posts"]];
   if (!tabs.some(([k]) => k === tab)) tab = "mine";
-  el.innerHTML = pageHead("Tasks", isStaff() ? "Suspenses, announcements and the staff to-do list. Cadets see only what's aimed at them." : "Suspenses and announcements for you. Check a suspense off when it's done, or post your own.",
+  el.innerHTML = pageHead("Suspenses", isStaff() ? "Suspenses, announcements and the staff to-do list. Cadets see only what's aimed at them." : "Suspenses and announcements for you. Check a suspense off when it's done, or post your own.",
     `<span class="seg" role="group">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span><button class="btn primary" id="new">New post</button>`) + `<div id="tb"></div>`;
   el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(el); }));
   el.querySelector("#new")?.addEventListener("click", async () => { if (await postDialog(det, null, tab === "todo" ? "todo" : "suspense")) render(el); });

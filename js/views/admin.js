@@ -146,7 +146,7 @@ function units(el, redraw) {
   const sel = (c, k, list) => { const opts = [...new Set([...list, ...(c[k] ? [c[k]] : [])])]; return `<select data-c="${c.id}" data-k="${k}" aria-label="${k}"><option value=""></option>${opts.map((x) => `<option${c[k] === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`; };
   const acct = (c) => { const p = T("profiles").find((x) => x.cadet_id === c.id); return `<select data-link="${c.id}" aria-label="Account"><option value="">No account</option>${T("profiles").filter((x) => x.role !== "pending" && (!x.cadet_id || x.cadet_id === c.id)).sort(by((x) => x.display_name)).map((x) => `<option value="${x.id}"${p && p.id === x.id ? " selected" : ""}>${esc(x.display_name)} (${esc(x.username)})</option>`).join("")}</select>`; };
   const unlinked = T("profiles").filter((p) => !p.cadet_id && (p.role === "gmc" || p.role === "poc"));
-  el.innerHTML = S.missing.portal ? `<div class="panel empty">Run the portal SQL update first: open <a href="#/tasks">Tasks</a> for the steps.</div>` : `
+  el.innerHTML = S.missing.portal ? `<div class="panel empty">Run the portal SQL update first: open <a href="#/tasks">Suspenses</a> for the steps.</div>` : `
     <form class="panel section" id="uf"><h2>Units · ${esc(detName(det))}</h2>
       <p class="note">One per line. Posts and links can be aimed at any of these, and cadets see only what's aimed at them. ${saved ? "" : "Filled in from the roster for now; save to keep the list."}</p>
       <div class="form">

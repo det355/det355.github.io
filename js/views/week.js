@@ -5,11 +5,12 @@ import { eyebrow } from "../lib/ui.js";
 import { esc, today, addDays, weekStart, fmtDay, fmtWeek, by, parseDay, pct } from "../lib/util.js";
 import { attendanceStats, attKey } from "../lib/calc.js";
 import { DOW, MON, opordFor, opordOf, eventsOf, signupCounts, signupBox, wireSignups, tasksFor, isDone, taskLine, wireTasks, linkify } from "../lib/portal.js";
+import { taskingsOf, myTurn, imDoing, statusOf, dueText, TURN_LABEL } from "../lib/jobs.js";
 
 let shown = null; // Monday of the week on screen (null = this week)
 
 export async function render(el) {
-  await need("cadets", "events", "attendance", "det_settings", "schedule_items", "opords", "opord_events", "tasks", "task_done", "flight_roles");
+  await need("cadets", "events", "attendance", "det_settings", "schedule_items", "opords", "opord_events", "tasks", "task_done", "flight_roles", "org_positions", "taskings");
   const det = defaultDet(), now = weekStart(today());
   const ws = shown || now, we = addDays(ws, 6), cur = ws === now, past = ws < now;
   const o = opordFor(det, ws);
@@ -73,9 +74,10 @@ export async function render(el) {
     </section>
     <aside class="wk-side">
       ${me ? `<div class="role-card${myRoles.length ? "" : " none"}"><span class="lbl">Your position ${word}</span>${myRoles.length ? myRoles.map((r) => `<b>${esc(r.position)}</b><small>${esc(r.flight)}</small>`).join("") : `<b>None</b><small>${me.flight ? esc(me.flight) + " · " : ""}<a href="#/flights">See the rotation</a></small>`}</div>` : ""}
-      ${S.missing.portal ? (isStaff() ? `<div class="panel"><h2>Setup</h2><p class="note">Tasks, OPORDs and sign-ups need a one-time database update. <a href="#/tasks">Open Tasks</a> to finish it.</p></div>` : "") : `
-      <div class="panel"><h2>Due</h2>${due.length ? `<div class="tks">${due.map((t) => taskLine(t)).join("")}</div>` : `<p class="mut small" style="margin:0">Nothing due. </p>`}<p class="small" style="margin:10px 0 0"><a href="#/tasks">All tasks &rarr;</a></p></div>
+      ${S.missing.portal ? (isStaff() ? `<div class="panel"><h2>Setup</h2><p class="note">Tasks, OPORDs and sign-ups need a one-time database update. <a href="#/tasks">Open Suspenses</a> to finish it.</p></div>` : "") : `
+      <div class="panel"><h2>Due</h2>${due.length ? `<div class="tks">${due.map((t) => taskLine(t)).join("")}</div>` : `<p class="mut small" style="margin:0">Nothing due. </p>`}<p class="small" style="margin:10px 0 0"><a href="#/tasks">All suspenses &rarr;</a></p></div>
       ${anns.length ? `<div class="panel"><h2>Announcements</h2><div class="tks">${anns.map((t) => taskLine(t)).join("")}</div></div>` : ""}`}
+      ${jobsPanel(det)}
       ${att ? `<a class="panel att-mini" href="#/me"><h2>Your attendance</h2><div class="att-k"><div><span>PT</span><b class="${att.st.PT.pct != null && att.st.PT.pct < att.goal ? "neg" : ""}">${pct(att.st.PT.pct)}</b></div><div><span>LLAB</span><b class="${att.st.LLAB.pct != null && att.st.LLAB.pct < att.goal ? "neg" : ""}">${pct(att.st.LLAB.pct)}</b></div><div><span>Unexcused</span><b class="${att.st.PT.unx + att.st.LLAB.unx ? "neg" : ""}">${att.st.PT.unx + att.st.LLAB.unx}</b></div></div><small class="mut">${esc(termOf(me.detachment_id, today()).name)} · My record &rarr;</small></a>` : ""}
       ${isStaff() ? `<div class="panel staff-mini"><h2>Staff</h2><ul>${unmarked.map((e) => `<li><a href="#/attendance/event/${e.id}">Take attendance: ${esc(e.name)}</a></li>`).join("")}
         ${o ? `<li><a href="#/opord/${o.id}/edit">Edit OPORD ${o.number}</a></li>` : ""}<li><a href="#/staff">Staff overview &rarr;</a></li></ul></div>` : ""}
@@ -88,4 +90,14 @@ export async function render(el) {
   el.querySelector("#wkNow")?.addEventListener("click", () => go(now));
   wireSignups(el, () => render(el));
   wireTasks(el);
+}
+
+// Jobs: taskings waiting on you first, then the ones you're doing.
+function jobsPanel(det) {
+  if (S.missing.jobs) return "";
+  const mine = taskingsOf(det).filter((t) => myTurn(t) || imDoing(t));
+  if (!mine.length) return "";
+  mine.sort((a, b) => (myTurn(b) ? 1 : 0) - (myTurn(a) ? 1 : 0) || (a.due || "9999").localeCompare(b.due || "9999"));
+  return `<div class="panel wk-jobs"><h2>Jobs</h2><div class="wk-jb">${mine.slice(0, 5).map((t) => { const tn = myTurn(t); return `<a href="#/tasking/${t.id}"${tn ? ' class="turn"' : ""}><b>${t.kind === "rff" ? '<span class="tag rff">RFF</span> ' : ""}${esc(t.title)}</b><small>${tn ? `<span class="jb-turn">${esc(TURN_LABEL[tn])}</span>` : esc(statusOf(t).label)}${dueText(t) ? " " + dueText(t) : ""}</small></a>`; }).join("")}</div>
+    <p class="small" style="margin:10px 0 0"><a href="#/jobs">${mine.length > 5 ? `All ${mine.length} in My jobs` : "My jobs"} &rarr;</a></p></div>`;
 }

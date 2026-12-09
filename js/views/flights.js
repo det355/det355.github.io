@@ -8,7 +8,7 @@ import { portalSetup } from "../lib/portal.js";
 
 let termRef = null, flight = null;
 
-export async function render(el) {
+export async function render(el, r) {
   await need("cadets", "det_settings", "flight_roles", "events", "flights", ...(isStaff() ? ["profiles"] : []));
   if (S.missing.portal) return portalSetup(el, "Flights");
   const det = defaultDet(), u = unitsFor(det), me = myCadet(), staff = isStaff();
@@ -18,6 +18,8 @@ export async function render(el) {
     return;
   }
   const mineCmd = flights.filter((f) => !S.missing.flights && flightRow(det, f) && flightRow(det, f).commander_id === S.me.id);
+  const want = r && r.query.get("f");
+  if (want && flights.includes(want)) flight = want;
   if (!flight || !flights.includes(flight)) flight = mineCmd[0] || (me && flights.includes(me.flight) ? me.flight : flights[0]);
   const row = flightRow(det, flight), edit = canRunFlight(det, flight);
   const cmd = row && row.commander_id ? T("profiles").find((p) => p.id === row.commander_id) : null;
