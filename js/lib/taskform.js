@@ -11,6 +11,13 @@ export async function taskDialog(det, t = null, { to = [] } = {}) {
   const editing = !!t;
   const tree = orgTree(orgOf(det));
   const mine = tree.flat.filter((n) => holdsCadet(n, meCid()));
+  // Of my positions, the closest one above the people being tasked; otherwise my first.
+  const bestBox = (cids) => {
+    let best = null;
+    for (const cid of cids) for (const b of tree.flat.filter((n) => holdsCadet(n, cid)))
+      for (let p = b.parent; p; p = p.parent) if (mine.includes(p)) { if (!best || p.depth > best.depth) best = p; break; }
+    return best || mine[0] || null;
+  };
   const people = peopleOptions(det);
   const startTo = editing ? t.assignees.map((a) => ({ key: "c:" + a.cadet_id, cadet_id: a.cadet_id, label: a.label }))
     : to.map((cid) => people.find((o) => o.key === "c:" + cid)).filter(Boolean);
@@ -19,7 +26,7 @@ export async function taskDialog(det, t = null, { to = [] } = {}) {
   const okd = await editDialog(editing ? "Edit tasking" : "New tasking", `
     <div class="form">
       <div class="f wide"><span class="flab">To</span><div data-to></div></div>
-      <label class="f wide">What needs doing<input type="text" name="title" required maxlength="160" value="${esc(t ? t.title : "")}" placeholder="Write the FTX CONOP"></label>
+      <label class="f wide">What needs doing<input type="text" name="title" required maxlength="160" value="${esc(t ? t.title : "")}" placeholder="Write the FTX CONOP"${!editing && startTo.length ? " data-focus" : ""}></label>
       <label class="f wide">Details <span class="mut">(optional)</span><textarea name="details" maxlength="6000" rows="3" placeholder="What done looks like, references, who to coordinate with">${esc(t ? t.details || "" : "")}</textarea></label>
       <label class="f">Suspense<input type="date" name="due" value="${esc(t ? t.due || "" : "")}"></label>
       <label class="f">Link <span class="mut">(optional)</span><input type="text" name="link" maxlength="1000" value="${esc(t ? t.link || "" : "")}" placeholder="https://docs.google.com/..."></label>
@@ -48,14 +55,25 @@ export async function taskDialog(det, t = null, { to = [] } = {}) {
   }, {
     wide: true, okText: editing ? "Save" : "Send tasking",
     onOpen: (d) => {
-      toPick = picker(d.querySelector("[data-to]"), people.filter((o) => o.cadet_id !== meCid() || isCadre()), startTo, { placeholder: "Type a name or an office" });
+      const asSel = d.querySelector("[name=as]");
+      let cur = null, asTouched = false, rtTouched = false;
       const mount = (box) => {
+        cur = box;
         const steps = editing ? t.route : box ? [stepFromBox(box)] : def.route;
         const more = box ? chainUp(box).map(stepFromBox).filter((s) => s.people.length) : def.more;
-        rt = routeEditor(d.querySelector("[data-route]"), steps, det, more);
+        rt = routeEditor(d.querySelector("[data-route]"), steps, det, more, { onChange: () => (rtTouched = true) });
       };
+      // Holding more than one position: send it as the one the people being tasked report to,
+      // until "Sending as" or the greenlights are changed by hand.
+      const follow = (sel) => {
+        if (!asSel || asTouched || rtTouched) return;
+        const b = bestBox(sel.map((o) => o.cadet_id));
+        if (b && b !== cur) { asSel.value = b.id; mount(b); }
+      };
+      toPick = picker(d.querySelector("[data-to]"), people.filter((o) => o.cadet_id !== meCid() || isCadre()), startTo, { placeholder: "Type a name or an office", onChange: follow });
       mount(null);
-      d.querySelector("[name=as]")?.addEventListener("change", (e) => mount(tree.nodes.get(e.target.value)));
+      follow(startTo);
+      asSel?.addEventListener("change", (e) => { asTouched = true; mount(tree.nodes.get(e.target.value)); });
     },
   });
   return okd ? id : null;

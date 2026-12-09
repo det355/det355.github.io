@@ -11,7 +11,7 @@
 --   tasking_log    who did what, and the notes.
 --
 -- Who sees what: staff (POC, cadre, admin) and any cadet with a job on the org chart see every tasking and
--- POAM. Anyone named on a tasking sees that one. Accepting, submitting, greenlighting and sending back all go
+-- POAM. Anyone named on a tasking sees that one. A draft RFF is its author's alone until it's sent. Accepting, submitting, greenlighting and sending back all go
 -- through tasking_act(), which checks it's really that person's turn; editing a tasking can't fake an approval.
 -- Run once in the Supabase SQL Editor. Safe to run again.
 
@@ -122,16 +122,18 @@ language sql stable security definer set search_path = '' as $$
         and coalesce(s->'people', '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('cadet_id', app.my_cadet()::text)))
 $$;
 
+-- A draft (an RFF not sent yet) is its author's alone until it goes out.
 create or replace function app.tasking_visible(t uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.taskings x
     where x.id = t and app.in_scope(x.detachment_id) and (
-      app.jobs_member(x.detachment_id)
-      or x.from_profile = auth.uid()
-      or (app.my_cadet() is not null
-          and x.assignees @> jsonb_build_array(jsonb_build_object('cadet_id', app.my_cadet()::text)))
-      or exists (select 1 from jsonb_array_elements(x.route) s where app.on_step(s))))
+      x.from_profile = auth.uid()
+      or (x.status <> 'draft' and (
+        app.jobs_member(x.detachment_id)
+        or (app.my_cadet() is not null
+            and x.assignees @> jsonb_build_array(jsonb_build_object('cadet_id', app.my_cadet()::text)))
+        or exists (select 1 from jsonb_array_elements(x.route) s where app.on_step(s))))))
 $$;
 
 create or replace function app.my_name() returns text

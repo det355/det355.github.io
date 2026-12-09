@@ -33,7 +33,7 @@ export async function render(el, r) {
 // ---------- the list ----------
 function list(el) {
   const det = defaultDet();
-  const all = taskingsOf(det).filter((t) => t.kind === "rff").sort(by((t) => (t.rff && t.rff.ws) || t.created_at.slice(0, 10))).reverse();
+  const all = taskingsOf(det).filter((t) => t.kind === "rff" && (t.status !== "draft" || isMine(t))).sort(by((t) => (t.rff && t.rff.ws) || t.created_at.slice(0, 10))).reverse();
   const shown = showAll ? all : all.filter(isOpen);
   el.innerHTML = pageHead("RFFs", "Requests for forces: who each event needs. Everyone named accepts their part, then it goes up for approval.",
     `<span class="seg" role="group" aria-label="Show"><button data-all="0" aria-pressed="${!showAll}">Open</button><button data-all="1" aria-pressed="${showAll}">All</button></span>${isStaff() ? `<a class="btn primary" href="#/rff/new">New RFF</a>` : ""}`)
@@ -138,7 +138,12 @@ function builder(el, t, r) {
   const status = () => {
     const as = rffAssignees({ events: st.events });
     el.querySelector("#rbn").textContent = as.length;
-    who.innerHTML = as.length ? as.map((a) => { const old = t && t.assignees.find((x) => x.cadet_id === a.cadet_id); const keeps = old && old.accepted_at && old.sig === a.sig; return `<li><b>${esc(a.label)}</b>${t && t.status !== "draft" ? (keeps ? `<span class="tag good">Accepted</span>` : `<span class="tag warn">${old && old.accepted_at ? "Asked again" : "Will be asked"}</span>`) : ""}</li>`; }).join("") : `<li class="mut">No one from the roster yet.</li>`;
+    who.innerHTML = as.length ? as.map((a) => {
+      const old = t && t.assignees.find((x) => x.cadet_id === a.cadet_id), keeps = old && old.accepted_at && old.sig === a.sig;
+      const tag = !t || t.status === "draft" ? "" : keeps ? `<span class="tag good">Accepted</span>`
+        : old && old.accepted_at ? `<span class="tag warn">Will be asked again</span>` : old ? `<span class="tag">Waiting</span>` : `<span class="tag warn">Will be asked</span>`;
+      return `<li><b>${esc(a.label)}</b>${tag}</li>`;
+    }).join("") : `<li class="mut">No one from the roster yet.</li>`;
     el.querySelector("#rbst").textContent = `${plural(st.events.length, "event")} · ${plural(as.length, "person", "people")} named${dirty ? " · not saved" : ""}`;
   };
   const drawEvents = () => {

@@ -216,6 +216,8 @@ export async function render() {
     const m = await import(`./views/${def.mod}.js`);
     if (seq !== renderSeq) return;
     await m.render(view, r);
+    // A page whose place in the menu depends on its data (an RFF opens under RFFs) knows it only now.
+    if (typeof def.parent === "function" && seq === renderSeq) shell();
   } catch (e) {
     console.error(e);
     if (seq !== renderSeq) return;

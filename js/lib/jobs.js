@@ -261,14 +261,15 @@ export function routeEditor(root, steps, det, suggest = [], { onChange = () => {
     picker(root.querySelector(".rt-pk"), opts.filter((o) => !list.some((x) => sameStep(x, o.step))), [], { multiple: false, placeholder: "Add a step: an office or cadre", onChange: (v) => { if (v[0]) { list.push({ ...v[0].step }); draw(); onChange(list); } } });
     root.querySelectorAll("[data-sg]").forEach((b) => (b.onclick = () => { list.push({ ...sug[+b.dataset.sg] }); draw(); onChange(list); }));
   };
-  root.addEventListener("click", (e) => {
+  // Handlers are set, not added, so mounting the editor again on the same element replaces them.
+  root.onclick = (e) => {
     const b = e.target.closest("[data-up],[data-dn],[data-rm]");
     if (!b) return;
     if (b.dataset.rm != null) list.splice(+b.dataset.rm, 1);
     else { const i = +(b.dataset.up ?? b.dataset.dn), j = b.dataset.up != null ? i - 1 : i + 1; [list[i], list[j]] = [list[j], list[i]]; }
     draw(); onChange(list);
-  });
-  root.addEventListener("change", (e) => { const d = e.target.closest("[data-due]"); if (d) { list[+d.dataset.due].due = d.value || undefined; onChange(list); } });
+  };
+  root.onchange = (e) => { const d = e.target.closest("[data-due]"); if (d) { list[+d.dataset.due].due = d.value || undefined; onChange(list); } };
   draw();
   return { get: () => list.map((s) => { const o = { ...s }; if (!o.due) delete o.due; return o; }) };
 }

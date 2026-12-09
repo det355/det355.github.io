@@ -93,7 +93,7 @@ export function editDialog(title, bodyHTML, save, { okText = "Save", danger = fa
     });
     d.showModal();
     if (onOpen) onOpen(d);
-    const first = d.querySelector("input:not([type=hidden]):not([type=checkbox]),select,textarea");
+    const first = d.querySelector("[data-focus]") || d.querySelector("input:not([type=hidden]):not([type=checkbox]),select,textarea");
     if (first) first.focus();
   });
 }

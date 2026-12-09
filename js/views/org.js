@@ -187,7 +187,7 @@ function popover(btn, det, tree) {
   btn.classList.add("pop");
   const cid = btn.dataset.cid, label = btn.textContent, mine = cid === meCid();
   const holds = positionsOf(cid, det).map((p) => tree.nodes.get(p.id)).filter(Boolean);
-  const openN = jobsAccess() ? taskingsOf(det).filter((t) => isOpen(t) && t.assignees.some((a) => a.cadet_id === cid)).length : null;
+  const openN = jobsAccess() ? taskingsOf(det).filter((t) => isOpen(t) && t.status !== "draft" && t.assignees.some((a) => a.cadet_id === cid)).length : null;
   const rffs = isStaff() ? taskingsOf(det).filter((t) => t.kind === "rff" && isMine(t) && ["draft", "returned", "assigned"].includes(t.status)) : [];
   const canTask = isStaff() && !mine;
   const p = document.createElement("div");
