@@ -73,27 +73,102 @@ function fit(box, z = zoom, min = 0.5) {
 }
 // Pairs of box ids joined by a communication line, each pair once.
 const linkPairs = (tree) => tree.flat.flatMap((n) => n.linked.filter((m) => tree.flat.indexOf(m) > tree.flat.indexOf(n)).map((m) => [n.id, m.id]));
-// The dotted communication lines, drawn over the chart's scroll box in screen pixels, so zoom doesn't matter.
-// They sit under the boxes and show in the gaps between them.
+// The communication lines (dashed orange), drawn over the chart's scroll box in screen pixels, so zoom doesn't matter.
+// Each is routed with right angles through the gaps between boxes: it leaves one box's side, runs along
+// a lane just outside the boxes, and enters the other. Of the routes tried, the one that crosses the fewest
+// boxes, with the fewest bends and the least length, wins. An office with several lines gets one trunk
+// that branches, like a tree; lines from different offices that share a lane are nudged apart.
 function drawLinks(box, pairs) {
   if (!box) return;
   if (pairs) box._links = pairs;
   box.querySelector(":scope > svg.oc-ln")?.remove();
   if (!box._links || !box._links.length) return;
   const br = box.getBoundingClientRect(), ox = box.scrollLeft - br.left, oy = box.scrollTop - br.top;
-  const at = (id) => box.querySelector(`.ob[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect();
-  const r = (v) => Math.round(v);
-  const paths = box._links.map(([a, b]) => {
-    let p = at(a), q = at(b);
-    if (!p || !q) return "";
-    if (p.left > q.left) [p, q] = [q, p];
-    const py = p.top + p.height / 2 + oy, qy = q.top + q.height / 2 + oy;
-    if (q.left - p.right > 12) { // side by side: right edge to left edge
-      const x1 = p.right + ox, x2 = q.left + ox, c = Math.max(24, (x2 - x1) / 2);
-      return `<path data-a="${esc(a)}" data-b="${esc(b)}" d="M${r(x1)} ${r(py)} C${r(x1 + c)} ${r(py)} ${r(x2 - c)} ${r(qy)} ${r(x2)} ${r(qy)}"/>`;
+  const rect = new Map();
+  box.querySelectorAll(".ob[data-id]").forEach((e) => {
+    const q = e.getBoundingClientRect();
+    rect.set(e.dataset.id, { id: e.dataset.id, l: q.left + ox, r: q.right + ox, t: q.top + oy, b: q.bottom + oy });
+  });
+  const all = [...rect.values()];
+  if (!all.length) return;
+  const h0 = Math.min(...all.map((q) => q.b - q.t));
+  const g = Math.max(5, Math.min(12, h0 * 0.18)); // how far a lane sits outside a box
+  const uniq = (xs) => [...new Set(xs.map((v) => Math.round(v)))];
+  const laneY = uniq(all.flatMap((q) => [q.t - g, q.b + g])), laneX = uniq(all.flatMap((q) => [q.l - g, q.r + g]));
+  // Ports: the middle of each side. Top and bottom ports sit off-centre, clear of the reports-to lines.
+  const ports = (q) => [
+    { x: q.r, y: (q.t + q.b) / 2, dx: 1, dy: 0 }, { x: q.l, y: (q.t + q.b) / 2, dx: -1, dy: 0 },
+    { x: q.l + (q.r - q.l) * 0.78, y: q.t, dx: 0, dy: -1 }, { x: q.l + (q.r - q.l) * 0.78, y: q.b, dx: 0, dy: 1 }];
+  const hits = (x1, y1, x2, y2, q) => Math.max(x1, x2) > q.l + 1 && Math.min(x1, x2) < q.r - 1 && Math.max(y1, y2) > q.t + 1 && Math.min(y1, y2) < q.b - 1;
+  const drawn = []; // segments already placed: [x1, y1, x2, y2, hub]
+  let hub = null;
+  const ov = (a1, a2, b1, b2) => Math.min(Math.max(a1, a2), Math.max(b1, b2)) - Math.max(Math.min(a1, a2), Math.min(b1, b2));
+  const cost = (pts, limit) => {
+    let c = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+      if (x1 !== x2 && y1 !== y2) return Infinity;
+      c += Math.abs(x2 - x1) + Math.abs(y2 - y1) + (i ? 60 : 0);
+      if (i > 0 && i < pts.length - 2) for (const q of all) if (hits(x1, y1, x2, y2, q)) c += 2000;
+      for (const [u1, v1, u2, v2, h] of drawn) {
+        const near = hub && h === hub ? 1 : 10; // the same office's lines merge; others keep their distance
+        const o = y1 === y2 && v1 === v2 && Math.abs(y1 - v1) < near ? ov(x1, x2, u1, u2) : x1 === x2 && u1 === u2 && Math.abs(x1 - u1) < near ? ov(y1, y2, v1, v2) : 0;
+        if (o > 2) c += near === 1 ? -o * 0.95 : 300 + o;
+      }
+      if (!hub && c >= limit) return Infinity; // stop early, unless sharing a trunk can still bring the cost down
     }
-    const x1 = p.right + ox, x2 = q.right + ox, c = 28 + Math.abs(qy - py) / 6; // one above the other: bow out to the right
-    return `<path data-a="${esc(a)}" data-b="${esc(b)}" d="M${r(x1)} ${r(py)} C${r(Math.max(x1, x2) + c)} ${r(py)} ${r(Math.max(x1, x2) + c)} ${r(qy)} ${r(x2)} ${r(qy)}"/>`;
+    return c;
+  };
+  const route = (A, B) => {
+    let best = null, bc = Infinity;
+    const tryPts = (pts) => { const c = cost(pts, bc); if (c < bc) { bc = c; best = pts; } };
+    for (const p of ports(A)) for (const q of ports(B)) {
+      const sa = [Math.round(p.x + p.dx * g), Math.round(p.y + p.dy * g)], sb = [Math.round(q.x + q.dx * g), Math.round(q.y + q.dy * g)];
+      const P = [Math.round(p.x), Math.round(p.y)], Q = [Math.round(q.x), Math.round(q.y)];
+      const go = (mid) => tryPts([P, sa, ...mid, sb, Q]);
+      // Straight across when the ports line up.
+      if (p.dx && q.dx && P[1] === Q[1]) tryPts([P, Q]);
+      if (p.dy && q.dy && P[0] === Q[0]) tryPts([P, Q]);
+      go([[sa[0], sb[1]]]); go([[sb[0], sa[1]]]);
+      const own = drawn.filter((d) => hub && d[4] === hub); // this office's trunk, so a branch can join it exactly
+      for (const x of [...laneX, ...own.filter((d) => d[0] === d[2]).map((d) => d[0])]) go([[x, sa[1]], [x, sb[1]]]);
+      for (const y of [...laneY, ...own.filter((d) => d[1] === d[3]).map((d) => d[1])]) go([[sa[0], y], [sb[0], y]]);
+    }
+    if (bc >= 2000) for (const p of ports(A)) for (const q of ports(B)) { // still blocked: try three bends
+      const sa = [Math.round(p.x + p.dx * g), Math.round(p.y + p.dy * g)], sb = [Math.round(q.x + q.dx * g), Math.round(q.y + q.dy * g)];
+      const P = [Math.round(p.x), Math.round(p.y)], Q = [Math.round(q.x), Math.round(q.y)];
+      for (const y of laneY) for (const x of laneX) {
+        tryPts([P, sa, [sa[0], y], [x, y], [x, sb[1]], sb, Q]);
+        tryPts([P, sa, [x, sa[1]], [x, y], [sb[0], y], sb, Q]);
+      }
+    }
+    // Drop points that don't turn.
+    return best && best.filter((pt, i, a) => i === 0 || i === a.length - 1 || !((a[i - 1][0] === pt[0] && pt[0] === a[i + 1][0]) || (a[i - 1][1] === pt[1] && pt[1] === a[i + 1][1])));
+  };
+  const far = ([a, b]) => { const A = rect.get(a), B = rect.get(b); return A && B ? Math.abs(A.l + A.r - B.l - B.r) + Math.abs(A.t + A.b - B.t - B.b) : 0; };
+  // Group lines by hub (the end with more lines), busiest hub first, so its trunk is laid down first.
+  const deg = new Map();
+  box._links.forEach(([a, b]) => { deg.set(a, (deg.get(a) || 0) + 1); deg.set(b, (deg.get(b) || 0) + 1); });
+  const jobs = box._links.map(([a, b]) => (deg.get(b) > deg.get(a) ? [b, a] : [a, b]))
+    .sort((x, y) => deg.get(y[0]) - deg.get(x[0]) || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0) || far(y) - far(x)); // longest line lays the trunk
+  const paths = jobs.map(([a, b]) => {
+    hub = deg.get(a) > 1 ? a : null;
+    const A = rect.get(a), B = rect.get(b);
+    if (!A || !B) return "";
+    let pts = route(A, B);
+    if (!pts) return "";
+    // Nudge a lane that another line already uses, so both stay readable.
+    for (let i = 1; i < pts.length - 2; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+      for (let k = 0; k < 4 && drawn.some(([u1, v1, u2, v2, h]) => (h !== hub || !hub) && ((y1 === y2 && v1 === v2 && v1 === pts[i][1] && Math.min(Math.max(x1, x2), Math.max(u1, u2)) > Math.max(Math.min(x1, x2), Math.min(u1, u2)))
+        || (x1 === x2 && u1 === u2 && u1 === pts[i][0] && Math.min(Math.max(y1, y2), Math.max(v1, v2)) > Math.max(Math.min(y1, y2), Math.min(v1, v2))))); k++) {
+        const d = 5;
+        if (y1 === y2) { pts[i] = [pts[i][0], pts[i][1] + d]; pts[i + 1] = [pts[i + 1][0], pts[i + 1][1] + d]; }
+        else { pts[i] = [pts[i][0] + d, pts[i][1]]; pts[i + 1] = [pts[i + 1][0] + d, pts[i + 1][1]]; }
+      }
+    }
+    for (let i = 0; i < pts.length - 1; i++) drawn.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], hub]);
+    return `<path data-a="${esc(a)}" data-b="${esc(b)}" d="M${pts.map((pt) => pt.join(" ")).join(" L")}"/>`;
   }).join("");
   box.insertAdjacentHTML("afterbegin", `<svg class="oc-ln" aria-hidden="true" width="${box.scrollWidth}" height="${box.scrollHeight}">${paths}</svg>`);
 }
@@ -272,7 +347,7 @@ function editor(el) {
           <dt><code>DLOGO: C/4C</code> &nbsp;<code>FO: TBD</code></dt><dd>An open position.</dd>
           <dt><code>GMC Advisor: C/Kimura #opcon</code></dt><dd>Drawn with a dashed (OPCON) line.</dd>
           <dt><code>#green</code> <code>#gold</code> <code>#rose</code> …</dt><dd>A box's color; it carries down to the boxes under it. Colors: ${NAMED_COLORS.join(", ")}. Without one, each directorate gets its own.</dd>
-          <dt><code>A35 FUOPS &lt;-&gt; A4/7 Support</code></dt><dd>A communication line between two offices that task each other across the chain, drawn dotted. Put it on its own line, anywhere. The office at the other end is offered as a greenlight step.</dd>
+          <dt><code>A35 FUOPS &lt;-&gt; A4/7 Support</code></dt><dd>A communication line between two offices that task each other across the chain, drawn as a dashed orange line with square corners. Put it on its own line, anywhere. The office at the other end is offered as a greenlight step.</dd>
           <dt><code>A35 FUOPS &lt;-&gt; A4/7 Support, A5/8, CW/OGV</code></dt><dd>Lines from one office to several.</dd>
           <dt><code>Alpha Flight/CC: …</code></dt><dd>Links the box to that flight's page.</dd>
           <dt><code>// a note</code></dt><dd>A line for you. It doesn't show on the chart.</dd>

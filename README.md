@@ -235,7 +235,7 @@ Everyone has **My jobs** and the **Org chart**. **POAMs** and **RFFs** are for P
 
 ### The org chart
 
-**Jobs → Org chart** draws the wing's chain of command. A solid line means *reports to* and a dashed line means OPCON. A dotted orange line is a **communication line**: two offices that task each other across the chain, like A35 Future Ops and A4/7 Support. Open positions have a dashed outline. Your own boxes are outlined in orange and tagged **You**. Each directorate gets its own color, and a flight commander's box links to that flight's rotation.
+**Jobs → Org chart** draws the wing's chain of command. A solid line means *reports to* and a dashed line means OPCON. A dashed orange line with square corners is a **communication line**: two offices that task each other across the chain, like A35 Future Ops and A4/7 Support. An office with several lines gets one trunk that branches to each office it talks to. Open positions have a dashed outline. Your own boxes are outlined in orange and tagged **You**. Each directorate gets its own color, and a flight commander's box links to that flight's rotation.
 
 ![The org chart](docs/screenshots/jobs-org-chart.jpg)
 
@@ -843,7 +843,7 @@ Further down the same tab:
 | `DLOGO: C/4C` or `FO: TBD` | An open position. |
 | `GMC Advisor: C/Valdez #opcon` | A dashed (OPCON) line. A position like this with nobody under it is drawn beside its commander, the way staff positions are. |
 | `#green`, `#gold`, `#rose` … | A box's color. It carries down to the boxes under it. Without one, each directorate gets its own. |
-| `A35 FUOPS <-> A4/7 Support` | A communication line, drawn dotted: two offices that task each other across the chain. Put it on its own line, anywhere in the outline. |
+| `A35 FUOPS <-> A4/7 Support` | A communication line, drawn dashed orange: two offices that task each other across the chain. Put it on its own line, anywhere in the outline. |
 | `A35 FUOPS <-> A4/7 Support, A5/8, CW/OGV` | Lines from one office to several. |
 | `Alpha Flight/CC: …` | Links the box to that flight's page. |
 | `// a note` | A line for you. It doesn't show on the chart. |
