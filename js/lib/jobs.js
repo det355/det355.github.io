@@ -22,6 +22,14 @@ export function orgTree(list) {
     const par = n.parent_id ? nodes.get(n.parent_id) : null;
     if (par && par !== n) { n.parent = par; par.kids.push(n); } else roots.push(n);
   });
+  // Communication lines run both ways: linked = the boxes joined to this one.
+  nodes.forEach((n) => (n.linked = []));
+  nodes.forEach((n) => (n.links || []).forEach((id) => {
+    const m = nodes.get(id);
+    if (!m || m === n) return;
+    if (!n.linked.includes(m)) n.linked.push(m);
+    if (!m.linked.includes(n)) m.linked.push(n);
+  }));
   const flat = [];
   const walk = (n, d) => { n.depth = d; flat.push(n); n.kids.forEach((k) => walk(k, d + 1)); };
   roots.forEach((r) => walk(r, 0));
@@ -37,6 +45,13 @@ export function orgTree(list) {
   return { roots, nodes, flat, lvl };
 }
 export const chainUp = (n) => { const out = []; for (let p = n && n.parent; p; p = p.parent) out.push(p); return out; };
+// Greenlight steps to offer for work sent from a box: its chain of command, then the offices joined to it (or to
+// anything above it) by a communication line.
+export function routeMore(box) {
+  const up = chainUp(box), out = [...up];
+  [box, ...up].forEach((b) => b.linked.forEach((m) => { if (m !== box && !out.includes(m)) out.push(m); }));
+  return out.map(stepFromBox).filter((s) => s.people.length);
+}
 
 export const meCid = () => (S.me && S.me.cadet_id) || null;
 export const holdsCadet = (p, cid) => !!cid && (p.holders || []).some((h) => h.cadet_id === cid);
@@ -88,7 +103,7 @@ export function defaultRoute(det = defaultDet(), asBox = null) {
   const tree = orgTree(orgOf(det));
   const mine = tree.flat.filter((n) => holdsCadet(n, meCid()));
   const box = (asBox && tree.nodes.get(asBox)) || mine[0];
-  if (box) return { route: [stepFromBox(box)], more: chainUp(box).map(stepFromBox).filter((s) => s.people.length) };
+  if (box) return { route: [stepFromBox(box)], more: routeMore(box) };
   return { route: S.me ? [{ label: isStaff() && S.me.role !== "poc" ? "Cadre" : "Tasker", name: S.me.display_name, profile_id: S.me.id, people: [] }] : [], more: tree.roots.slice(0, 1).map(stepFromBox).filter((s) => s.people.length) };
 }
 // RFFs go to the top of the chart (the wing commander) unless the author changes it.

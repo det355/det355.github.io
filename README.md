@@ -235,16 +235,16 @@ Everyone has **My jobs** and the **Org chart**. **POAMs** and **RFFs** are for P
 
 ### The org chart
 
-**Jobs → Org chart** draws the wing's chain of command. A solid line means *reports to* and a dashed line means OPCON. Open positions have a dashed outline. Your own boxes are outlined in orange and tagged **You**. Each directorate gets its own color, and a flight commander's box links to that flight's rotation.
+**Jobs → Org chart** draws the wing's chain of command. A solid line means *reports to* and a dashed line means OPCON. A dotted orange line is a **communication line**: two offices that task each other across the chain, like A35 Future Ops and A4/7 Support. Open positions have a dashed outline. Your own boxes are outlined in orange and tagged **You**. Each directorate gets its own color, and a flight commander's box links to that flight's rotation.
 
 ![The org chart](docs/screenshots/jobs-org-chart.jpg)
 
 - **Find a name or position** highlights the matching boxes.
-- **− / Fit / +** zoom. Drag the chart sideways to move around it. Hover over a box to light up its chain of command.
+- **− / Fit / +** zoom. Drag the chart sideways to move around it. Hover over a box to light up its chain of command and its communication lines.
 - **Print** fits the chart to the page.
 - **List** shows the same chart as an indented list. Phones open on the list.
 
-**Click a name** to see that person's positions, who they report to and how many open taskings they have. Staff also get the buttons: **Task them**, **New RFF with them**, **Their taskings** (that person's own POAM) and **Profile**.
+**Click a name** to see that person's positions, who they report to, which offices they have communication lines with, and how many open taskings they have. Staff also get the buttons: **Task them**, **New RFF with them**, **Their taskings** (that person's own POAM) and **Profile**.
 
 ![Clicking a name on the org chart](docs/screenshots/jobs-org-person.jpg)
 
@@ -274,11 +274,11 @@ POC, cadre and admins can give out taskings. Click a name on the org chart and c
 
 ![New tasking](docs/screenshots/jobs-new-tasking.jpg)
 
-1. **To.** One or more people. Type a name or an office.
+1. **To.** One or more people anywhere on the chart, up, down or across. Type a name or an office.
 2. **What needs doing**, plus any **Details**: what done looks like, references, who to coordinate with.
 3. **Suspense**, and a **Link** if there's a template or a doc to start from.
-4. **Sending as.** If you hold more than one position, pick the one you're tasking from. It starts on the position the person you picked reports to.
-5. **Greenlights, in order.** Who has to approve the work once it's done. It starts with your own position, and the positions above you are offered as **+** buttons, so *A34 PFO → A1/3 Operations → CW/CD → CW/CC* takes three clicks. **Add a step** takes any office or any cadre member. The arrows reorder the steps, and a step can have its own **Due** date. With no steps at all, the tasking is done as soon as it's submitted.
+4. **Sending as.** If you hold more than one position, pick the one you're tasking from. It starts on the position the person you picked reports to, or failing that, the one with a communication line to their office.
+5. **Greenlights, in order.** Who has to approve the work once it's done. It starts with your own position. The positions above you, and the offices your position has communication lines with, are offered as **+** buttons, so *A34 PFO → A1/3 Operations → CW/CD → CW/CC* takes three clicks and *A34 PFO → A4/7 Support* takes one. **Add a step** takes any office or any cadre member. The arrows reorder the steps, and a step can have its own **Due** date. With no steps at all, the tasking is done as soon as it's submitted.
 6. **Send tasking.**
 
 Each step waits on whoever held that position when you sent it. If a position has two people, either one can greenlight.
@@ -843,10 +843,14 @@ Further down the same tab:
 | `DLOGO: C/4C` or `FO: TBD` | An open position. |
 | `GMC Advisor: C/Valdez #opcon` | A dashed (OPCON) line. A position like this with nobody under it is drawn beside its commander, the way staff positions are. |
 | `#green`, `#gold`, `#rose` … | A box's color. It carries down to the boxes under it. Without one, each directorate gets its own. |
+| `A35 FUOPS <-> A4/7 Support` | A communication line, drawn dotted: two offices that task each other across the chain. Put it on its own line, anywhere in the outline. |
+| `A35 FUOPS <-> A4/7 Support, A5/8, CW/OGV` | Lines from one office to several. |
 | `Alpha Flight/CC: …` | Links the box to that flight's page. |
 | `// a note` | A line for you. It doesn't show on the chart. |
 
 The same cadet can hold several positions: a flight commander who is also the PFO, or a GMC cadet who is in Bravo Flight and is also the DLOGO. Above the preview, the editor flags any name that isn't on the roster (it shows as plain text and can't be tasked) and any name that could be more than one cadet (add their first name after a comma). **Tab** and **Shift+Tab** indent and outdent. On an empty chart, **Start from a sample** fills in a whole wing to edit.
+
+Communication lines feed the greenlight chain: when someone in A35 sends a tasking, A4/7 Support is offered as a step, and the other way round. The editor flags a line to a title it can't find, so keep the titles on both sides spelled the same.
 
 **Save chart** replaces the whole chart in one go. If you leave without saving, the editor offers your changes back next time. Taskings already in motion keep their people, so if someone changes jobs partway through one, whoever sent it can edit the route (remove the step and add the office back), or cadre can greenlight it.
 

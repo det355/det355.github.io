@@ -3,7 +3,7 @@ import { sb, need, stale, ok, isCadre } from "./data.js";
 import { esc, toast, plural } from "./util.js";
 import { editDialog, confirmDialog } from "./ui.js";
 import { safeUrl } from "./portal.js";
-import { orgOf, orgTree, holdsCadet, meCid, myLabel, peopleOptions, picker, routeEditor, defaultRoute, chainUp, stepFromBox, act, curStep, whoText, changed, submitPlan } from "./jobs.js";
+import { orgOf, orgTree, holdsCadet, meCid, myLabel, peopleOptions, picker, routeEditor, defaultRoute, chainUp, routeMore, stepFromBox, act, curStep, whoText, changed, submitPlan } from "./jobs.js";
 
 // Resolves to the tasking's id once saved, or null if cancelled.
 export async function taskDialog(det, t = null, { to = [] } = {}) {
@@ -16,6 +16,9 @@ export async function taskDialog(det, t = null, { to = [] } = {}) {
     let best = null;
     for (const cid of cids) for (const b of tree.flat.filter((n) => holdsCadet(n, cid)))
       for (let p = b.parent; p; p = p.parent) if (mine.includes(p)) { if (!best || p.depth > best.depth) best = p; break; }
+    // Nobody above them is me: across the chart, send it from my box with a communication line to their office.
+    if (!best) for (const cid of cids) for (const b of tree.flat.filter((n) => holdsCadet(n, cid)))
+      best = best || mine.find((m) => m.linked.some((x) => x === b || chainUp(b).includes(x))) || null;
     return best || mine[0] || null;
   };
   const people = peopleOptions(det);
@@ -60,7 +63,7 @@ export async function taskDialog(det, t = null, { to = [] } = {}) {
       const mount = (box) => {
         cur = box;
         const steps = editing ? t.route : box ? [stepFromBox(box)] : def.route;
-        const more = box ? chainUp(box).map(stepFromBox).filter((s) => s.people.length) : def.more;
+        const more = box ? routeMore(box) : def.more;
         rt = routeEditor(d.querySelector("[data-route]"), steps, det, more, { onChange: () => (rtTouched = true) });
       };
       // Holding more than one position: send it as the one the people being tasked report to,

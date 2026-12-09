@@ -31,6 +31,9 @@ create table if not exists public.org_positions (
   created_at    timestamptz not null default now()
 );
 create index if not exists org_positions_det_idx on public.org_positions (detachment_id);
+-- Communication lines to other boxes (ids), drawn dotted: offices that task each other across the chain.
+alter table public.org_positions add column if not exists links jsonb not null default '[]'::jsonb
+  check (jsonb_typeof(links) = 'array');
 
 -- Does the signed-in cadet hold a box on this detachment's org chart?
 create or replace function app.has_job(det int) returns boolean
@@ -58,10 +61,11 @@ begin
     raise exception 'The chart didn''t come through. Try again.';
   end if;
   delete from public.org_positions where detachment_id = p_det;
-  insert into public.org_positions (id, detachment_id, sort, title, holders, line, color, flight)
+  insert into public.org_positions (id, detachment_id, sort, title, holders, line, color, flight, links)
   select (x->>'id')::uuid, p_det, coalesce((x->>'sort')::int, 0), left(trim(x->>'title'), 80),
     coalesce(x->'holders', '[]'::jsonb), coalesce(nullif(x->>'line', ''), 'solid'),
-    nullif(x->>'color', ''), nullif(x->>'flight', '')
+    nullif(x->>'color', ''), nullif(x->>'flight', ''),
+    case when jsonb_typeof(x->'links') = 'array' then x->'links' else '[]'::jsonb end
   from jsonb_array_elements(p_nodes) x;
   -- Parents second, so a box can point at one that comes later in the list.
   update public.org_positions p set parent_id = (x->>'parent_id')::uuid

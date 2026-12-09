@@ -5,6 +5,7 @@
 //       A33 CUOPS: C/Maj Sheridan; C/Capt Tran
 //       DLOGO: C/4C                      an open slot
 //       GMC Advisor: C/Kimura #opcon     a dashed (OPCON) line; #green, #gold, ... pick a color
+//   A34 PFO <-> A4/7 Support             a communication line between two offices
 //
 // Kept apart from the page (and from the database code) so it can be tested on its own.
 import { matchCadet } from "./util.js";
@@ -13,6 +14,7 @@ export const COLORS = ["green", "gold", "rose", "violet", "teal", "sky", "sand",
 export const NAMED_COLORS = ["navy", ...COLORS, "gray"];
 const RANKS = ["Col", "Lt Col", "Maj", "Capt", "1st Lt", "2d Lt", "2nd Lt", "CMSgt", "SMSgt", "MSgt", "TSgt", "SSgt", "SrA", "A1C", "Amn"];
 const squash = (s) => s.replace(/\s+/g, "").toLowerCase();
+const LINK_RX = /\s*(?:<->|<-->|↔)\s*/;
 const RANK_RX = new RegExp(`^(${[...RANKS].sort((a, b) => b.length - a.length).map((r) => r.replace(/ /g, "\\s*")).join("|")})\\.?\\s+`, "i");
 const OPEN_RX = /^(?:c\s*\/\s*)?(?:[1-4]c|tbd|tba|vacant|open|none|n\/a|-+)$/i;
 export const isOpenLabel = (s) => OPEN_RX.test(String(s || "").trim());
@@ -44,10 +46,18 @@ export function parseHolder(raw, cadets) {
 // [{line, level: error|warn|info, msg}]. cadets: the roster to match names against (null skips matching).
 // flights: flight names; a title like "Alpha Flight/CC" links that box to Alpha Flight.
 export function parseOutline(text, { cadets = null, flights = [], newId = () => crypto.randomUUID() } = {}) {
-  const nodes = [], problems = [], stack = [];
+  const nodes = [], problems = [], stack = [], linkLines = [];
   String(text || "").replace(/\t/g, "  ").split(/\r?\n/).forEach((raw, i) => {
     const ln = i + 1;
     if (!raw.trim() || /^\s*\/\//.test(raw)) return;
+    if (LINK_RX.test(raw)) {
+      // "A <-> B <-> C" links each pair; "A <-> B, C, D" links A to each of B, C and D.
+      const parts = raw.split(LINK_RX).map((x) => x.trim());
+      const pairs = parts.length === 2 && /[,;]/.test(parts[1]) ? parts[1].split(/\s*[,;]\s*/).map((b) => [parts[0], b])
+        : parts.slice(1).map((b, j) => [parts[j], b]);
+      linkLines.push({ ln, pairs });
+      return;
+    }
     const indent = raw.match(/^\s*/)[0].length;
     let line = raw.trim().replace(/^(?:[-*•▪◦·]|\d+[.)])\s+/, "");
     let kind = "solid", color = null;
@@ -76,17 +86,41 @@ export function parseOutline(text, { cadets = null, flights = [], newId = () => 
     }).filter(Boolean);
     const fm = title.match(/\b([a-z][a-z'-]*)\s+(?:flight|flt)\b/i);
     const flight = (fm && flights.find((f) => f.toLowerCase() === fm[1].toLowerCase())) || null;
-    const node = { id: newId(), parent_id: parent ? parent.id : null, sort: nodes.length, title, holders, line: kind, color, flight, ln };
+    const node = { id: newId(), parent_id: parent ? parent.id : null, sort: nodes.length, title, holders, line: kind, color, flight, links: [], ln };
     nodes.push(node);
     stack.push({ indent, node });
   });
+  // Communication lines, once every box is known: "A34 PFO <-> A4/7 Support" (a chain of three or more links each pair).
+  const byTitle = new Map();
+  nodes.forEach((n) => { const k = squash(n.title); byTitle.set(k, [...(byTitle.get(k) || []), n]); });
+  const linked = (a, b) => a.links.includes(b.id) || b.links.includes(a.id);
+  const find = (t, ln) => {
+    if (!t) { problems.push({ line: ln, level: "warn", msg: "A communication line needs an office on both sides of <->." }); return null; }
+    const hits = byTitle.get(squash(t)) || [];
+    if (!hits.length) problems.push({ line: ln, level: "warn", msg: `“${t}” isn't a position on the chart, so no line is drawn to it.` });
+    else if (hits.length > 1) problems.push({ line: ln, level: "info", msg: `There are ${hits.length} boxes called “${t}”. The line goes to the first one.` });
+    return hits[0] || null;
+  };
+  linkLines.forEach(({ ln, pairs }) => pairs.forEach(([ta, tb]) => {
+    const a = find(ta, ln), b = find(tb, ln);
+    if (!a || !b) return;
+    if (a === b) problems.push({ line: ln, level: "warn", msg: `“${a.title}” can't have a line to itself.` });
+    else if (b.parent_id === a.id || a.parent_id === b.id) problems.push({ line: ln, level: "info", msg: `${a.title} and ${b.title} are already joined by the chain of command.` });
+    else if (!linked(a, b)) a.links.push(b.id);
+  }));
   return { nodes, problems };
 }
 
 // Back to text, for editing. flat: boxes in outline order, each with depth.
-export const toOutline = (flat) => flat.map((n) => "  ".repeat(n.depth) + n.title
-  + (n.holders.length ? ": " + n.holders.map((h) => h.label).join("; ") : "")
-  + (n.line === "opcon" ? " #opcon" : "") + (n.color ? " #" + n.color : "")).join("\n");
+export function toOutline(flat) {
+  const boxes = flat.map((n) => "  ".repeat(n.depth) + n.title
+    + (n.holders.length ? ": " + n.holders.map((h) => h.label).join("; ") : "")
+    + (n.line === "opcon" ? " #opcon" : "") + (n.color ? " #" + n.color : ""));
+  const ids = new Map(flat.map((n) => [n.id, n]));
+  const links = flat.filter((n) => (n.links || []).some((id) => ids.has(id)))
+    .map((n) => `${n.title} <-> ${n.links.filter((id) => ids.has(id)).map((id) => ids.get(id).title).join(", ")}`);
+  return [...boxes, ...(links.length ? ["", ...links] : [])].join("\n");
+}
 
 // A starting point for a new chart: the usual cadet wing, every job open.
 export const SAMPLE = `CW/CC: TBD
@@ -105,4 +139,7 @@ export const SAMPLE = `CW/CC: TBD
       FO: TBD
     A5/8 Plans and Programs: TBD
       A53 Ops and Plans: TBD
-    CW/OGV Standards: TBD`;
+    CW/OGV Standards: TBD
+
+// Communication lines between offices that work together:
+A34 PFO <-> A4/7 Support`;

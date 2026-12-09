@@ -60,7 +60,7 @@ export function chartHTML(tree, { live = true } = {}) {
   return `<ul class="oc-r">${tree.roots.map(li).join("")}</ul>`;
 }
 const listHTML = (tree) => `<ol class="ocl">${tree.flat.map((n) => `<li class="c-${n.cc}${holdsCadet(n, meCid()) ? " me" : ""}${openBox(n) ? " open" : ""}" data-id="${esc(n.id)}" style="--d:${n.depth}">
-    <span class="ocl-t">${esc(n.title)}${n.line === "opcon" ? ` <small>OPCON</small>` : ""}</span><span class="ocl-p">${whoHTML(n)}</span>${n.flight ? `<a class="ob-f" href="#/flights?f=${encodeURIComponent(n.flight)}">${esc(n.flight)} Flight</a>` : ""}${holdsCadet(n, meCid()) ? `<span class="tag warn">You</span>` : ""}</li>`).join("")}</ol>`;
+    <span class="ocl-t">${esc(n.title)}${n.line === "opcon" ? ` <small>OPCON</small>` : ""}${n.linked.length ? `<small class="ocl-l">&harr; ${n.linked.map((m) => esc(m.title)).join(", ")}</small>` : ""}</span><span class="ocl-p">${whoHTML(n)}</span>${n.flight ? `<a class="ob-f" href="#/flights?f=${encodeURIComponent(n.flight)}">${esc(n.flight)} Flight</a>` : ""}${holdsCadet(n, meCid()) ? `<span class="tag warn">You</span>` : ""}</li>`).join("")}</ol>`;
 
 // Shrink a wide chart to fit its box (zoom null), or show it at a set size.
 function fit(box, z = zoom, min = 0.5) {
@@ -69,6 +69,33 @@ function fit(box, z = zoom, min = 0.5) {
   c.style.zoom = "";
   const natural = c.offsetWidth, room = box.clientWidth - 40;
   c.style.zoom = z != null ? z : natural > room ? Math.max(min, room / natural) : 1;
+  drawLinks(box);
+}
+// Pairs of box ids joined by a communication line, each pair once.
+const linkPairs = (tree) => tree.flat.flatMap((n) => n.linked.filter((m) => tree.flat.indexOf(m) > tree.flat.indexOf(n)).map((m) => [n.id, m.id]));
+// The dotted communication lines, drawn over the chart's scroll box in screen pixels, so zoom doesn't matter.
+// They sit under the boxes and show in the gaps between them.
+function drawLinks(box, pairs) {
+  if (!box) return;
+  if (pairs) box._links = pairs;
+  box.querySelector(":scope > svg.oc-ln")?.remove();
+  if (!box._links || !box._links.length) return;
+  const br = box.getBoundingClientRect(), ox = box.scrollLeft - br.left, oy = box.scrollTop - br.top;
+  const at = (id) => box.querySelector(`.ob[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+  const r = (v) => Math.round(v);
+  const paths = box._links.map(([a, b]) => {
+    let p = at(a), q = at(b);
+    if (!p || !q) return "";
+    if (p.left > q.left) [p, q] = [q, p];
+    const py = p.top + p.height / 2 + oy, qy = q.top + q.height / 2 + oy;
+    if (q.left - p.right > 12) { // side by side: right edge to left edge
+      const x1 = p.right + ox, x2 = q.left + ox, c = Math.max(24, (x2 - x1) / 2);
+      return `<path data-a="${esc(a)}" data-b="${esc(b)}" d="M${r(x1)} ${r(py)} C${r(x1 + c)} ${r(py)} ${r(x2 - c)} ${r(qy)} ${r(x2)} ${r(qy)}"/>`;
+    }
+    const x1 = p.right + ox, x2 = q.right + ox, c = 28 + Math.abs(qy - py) / 6; // one above the other: bow out to the right
+    return `<path data-a="${esc(a)}" data-b="${esc(b)}" d="M${r(x1)} ${r(py)} C${r(Math.max(x1, x2) + c)} ${r(py)} ${r(Math.max(x1, x2) + c)} ${r(qy)} ${r(x2)} ${r(qy)}"/>`;
+  }).join("");
+  box.insertAdjacentHTML("afterbegin", `<svg class="oc-ln" aria-hidden="true" width="${box.scrollWidth}" height="${box.scrollHeight}">${paths}</svg>`);
 }
 window.addEventListener("resize", debounce(() => { fit(document.querySelector(".oc-wrap .oc-scroll")); fit(document.querySelector(".oc-pvbox"), null, 0.3); }, 150));
 
@@ -92,12 +119,13 @@ function show(el, r) {
     + (mode === "chart" ? `<div class="oc-wrap">
         <div class="oc-ctl no-print" role="group" aria-label="Zoom"><button type="button" data-z="out" aria-label="Zoom out">&minus;</button><button type="button" data-z="fit" aria-pressed="${zoom == null}">Fit</button><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="print">Print</button></div>
         <div class="oc-scroll"><div class="oc oc-c">${chartHTML(tree)}</div></div>
-        <div class="oc-leg"><span><i class="lg-s"></i>Reports to</span><span><i class="lg-d"></i>OPCON</span><span><i class="lg-o"></i>Open position</span>${me ? `<span><i class="lg-m"></i>You</span>` : ""}</div></div>`
+        <div class="oc-leg"><span><i class="lg-s"></i>Reports to</span><span><i class="lg-d"></i>OPCON</span>${linkPairs(tree).length ? `<span><i class="lg-c"></i>Communication line</span>` : ""}<span><i class="lg-o"></i>Open position</span>${me ? `<span><i class="lg-m"></i>You</span>` : ""}</div></div>`
       : listHTML(tree));
 
   el.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { mode = b.dataset.m; show(el, r); }));
   const sc = el.querySelector(".oc-scroll"), c = el.querySelector(".oc-c, .ocl");
   if (sc) {
+    sc._links = linkPairs(tree);
     fit(sc);
     el.querySelectorAll("[data-z]").forEach((b) => (b.onclick = () => {
       const z = b.dataset.z, cur = parseFloat(el.querySelector(".oc-c").style.zoom) || 1;
@@ -116,10 +144,12 @@ function show(el, r) {
       if (!b) { c.classList.remove("tr"); return; }
       const node = tree.nodes.get(b.dataset.id);
       const on = new Set([node.id, ...chainUp(node).map((p) => p.id)]);
+      node.linked.forEach((m) => on.add(m.id));
       c.querySelectorAll(".ob").forEach((x) => x.classList.toggle("on", on.has(x.dataset.id)));
+      sc.querySelectorAll(".oc-ln path").forEach((x) => x.classList.toggle("on", x.dataset.a === node.id || x.dataset.b === node.id));
       c.classList.add("tr");
     });
-    c.addEventListener("mouseleave", () => { cur = null; c.classList.remove("tr"); });
+    c.addEventListener("mouseleave", () => { cur = null; c.classList.remove("tr"); sc.querySelectorAll(".oc-ln path.on").forEach((x) => x.classList.remove("on")); });
   }
   c.addEventListener("click", (e) => { const b = e.target.closest(".ocn[data-cid]"); if (b) popover(b, det, tree); });
 
@@ -168,7 +198,8 @@ function printChart(sc) {
   const c = sc.querySelector(".oc-c"), prev = c.style.zoom;
   c.style.zoom = "";
   c.style.zoom = Math.min(1, 1000 / c.offsetWidth);
-  const after = () => { c.style.zoom = prev; window.removeEventListener("afterprint", after); };
+  drawLinks(sc);
+  const after = () => { c.style.zoom = prev; drawLinks(sc); window.removeEventListener("afterprint", after); };
   window.addEventListener("afterprint", after);
   window.print();
 }
@@ -195,7 +226,7 @@ function popover(btn, det, tree) {
   p.setAttribute("role", "dialog"); p.setAttribute("aria-label", label);
   p.innerHTML = `<button type="button" class="ocp-x" aria-label="Close">&times;</button>
     <b class="ocp-n">${esc(label)}${mine ? ` <span class="tag warn">You</span>` : ""}</b>
-    <ul class="ocp-j">${holds.map((n) => `<li class="c-${n.cc}"><b>${esc(n.title)}</b>${n.parent ? `<small>reports to ${esc(n.parent.title)}</small>` : ""}</li>`).join("")}</ul>
+    <ul class="ocp-j">${holds.map((n) => `<li class="c-${n.cc}"><b>${esc(n.title)}</b>${n.parent ? `<small>reports to ${esc(n.parent.title)}</small>` : ""}${n.linked.length ? `<small>communication line with ${n.linked.map((m) => esc(m.title)).join(", ")}</small>` : ""}</li>`).join("")}</ul>
     ${openN != null ? `<p class="ocp-c">${openN ? `${plural(openN, "open tasking")}` : "No open taskings"}</p>` : ""}
     <div class="ocp-a">
       ${canTask ? `<button type="button" class="btn small primary" data-a="task">Task them</button><a class="btn small" href="#/rff/new?add=${encodeURIComponent(cid)}">New RFF with them</a>` : ""}
@@ -241,6 +272,8 @@ function editor(el) {
           <dt><code>DLOGO: C/4C</code> &nbsp;<code>FO: TBD</code></dt><dd>An open position.</dd>
           <dt><code>GMC Advisor: C/Kimura #opcon</code></dt><dd>Drawn with a dashed (OPCON) line.</dd>
           <dt><code>#green</code> <code>#gold</code> <code>#rose</code> …</dt><dd>A box's color; it carries down to the boxes under it. Colors: ${NAMED_COLORS.join(", ")}. Without one, each directorate gets its own.</dd>
+          <dt><code>A35 FUOPS &lt;-&gt; A4/7 Support</code></dt><dd>A communication line between two offices that task each other across the chain, drawn dotted. Put it on its own line, anywhere. The office at the other end is offered as a greenlight step.</dd>
+          <dt><code>A35 FUOPS &lt;-&gt; A4/7 Support, A5/8, CW/OGV</code></dt><dd>Lines from one office to several.</dd>
           <dt><code>Alpha Flight/CC: …</code></dt><dd>Links the box to that flight's page.</dd>
           <dt><code>// a note</code></dt><dd>A line for you. It doesn't show on the chart.</dd>
         </dl></div>
@@ -256,7 +289,9 @@ function editor(el) {
   let parsed = { nodes: [], problems: [] };
   const update = () => {
     parsed = parseOutline(ta.value, { cadets, flights });
-    pv.innerHTML = parsed.nodes.length ? chartHTML(orgTree(parsed.nodes), { live: false }) : `<p class="mut" style="padding:30px">The chart is drawn here as you type.</p>`;
+    const ptree = orgTree(parsed.nodes);
+    pv.innerHTML = parsed.nodes.length ? chartHTML(ptree, { live: false }) : `<p class="mut" style="padding:30px">The chart is drawn here as you type.</p>`;
+    el.querySelector(".oc-pvbox")._links = linkPairs(ptree);
     fit(el.querySelector(".oc-pvbox"), null, 0.3);
     const people = new Set(parsed.nodes.flatMap((n) => n.holders.filter((h) => h.cadet_id).map((h) => h.cadet_id))).size;
     const warns = parsed.problems.filter((p) => p.level !== "info").length;
@@ -301,7 +336,7 @@ function editor(el) {
     if (!p.nodes.length && !(await confirmDialog("Take the org chart down?", "The outline is empty, so saving removes the whole chart.", "Take it down"))) return;
     e.target.disabled = true;
     try {
-      ok(await sb.rpc("save_org_chart", { p_det: det, p_title: ti.value.trim(), p_nodes: p.nodes.map(({ id, parent_id, sort, title, holders, line, color, flight }) => ({ id, parent_id, sort, title, holders, line, color, flight })) }));
+      ok(await sb.rpc("save_org_chart", { p_det: det, p_title: ti.value.trim(), p_nodes: p.nodes.map(({ id, parent_id, sort, title, holders, line, color, flight, links }) => ({ id, parent_id, sort, title, holders, line, color, flight, links })) }));
       localStorage.removeItem(key);
       stale("org_positions", "det_settings");
       await need("org_positions", "det_settings");

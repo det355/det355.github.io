@@ -1154,6 +1154,16 @@ tr.insp-fail td:first-child{box-shadow:inset 3px 0 0 var(--red)}
 .oc-leg span{display:inline-flex;align-items:center;gap:8px}
 .oc-leg i{display:inline-block}
 .lg-s{width:24px;border-top:2px solid var(--ocl)}.lg-d{width:24px;border-top:2px dashed var(--ocl)}
+/* communication lines: an SVG layer under the boxes, in the scroll box's own pixels */
+.oc-wrap,.oc-pvbox{--lnc:#D9861C}
+.oc-scroll,.oc-pvbox{position:relative}
+.oc-c{position:relative;z-index:1}
+svg.oc-ln{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+svg.oc-ln path{fill:none;stroke:var(--lnc);stroke-width:2.2;stroke-dasharray:.5 6;stroke-linecap:round;transition:opacity .15s,stroke-width .15s}
+.oc-scroll:has(.oc-c.tr) svg.oc-ln path:not(.on){opacity:.25}
+svg.oc-ln path.on{stroke-width:3.2}
+.lg-c{width:24px;border-top:3px dotted var(--lnc)}
+.ocl-l{display:block;margin-top:3px;font:500 11.5px/1.3 var(--sans);font-stretch:100%;letter-spacing:0;text-transform:none;color:var(--muted)}
 .lg-o{width:16px;height:11px;border:1.5px dashed var(--ink2);border-radius:2px}.lg-m{width:11px;height:11px;border-radius:2px;box-shadow:0 0 0 2px var(--orange)}
 .oc-empty{max-width:680px}
 #ocq.nohit{border-color:var(--red)}
