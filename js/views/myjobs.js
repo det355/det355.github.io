@@ -3,7 +3,7 @@ import { S, need, isStaff, defaultDet } from "../lib/data.js";
 import { esc, by, fmtDay } from "../lib/util.js";
 import { pageHead } from "../lib/ui.js";
 import { safeUrl } from "../lib/portal.js";
-import { orgTree, orgOf, chainUp, meCid, holdsCadet, taskingsOf, logOf, myTurn, isMine, myAssignment, imDoing, onStep, isOpen, curStep, taskRow, dueText, jobsSetup } from "../lib/jobs.js";
+import { orgTree, orgOf, chainUp, meCid, holdsCadet, taskingsOf, logOf, myTurn, isMine, myAssignment, imDoing, onStep, isOpen, curStep, taskRow, dueText, whoText, jobsSetup } from "../lib/jobs.js";
 import { taskDialog, doAction } from "../lib/taskform.js";
 import { rffLinesFor } from "../lib/rff.js";
 
@@ -30,7 +30,7 @@ export async function render(el, r) {
         <section class="panel"><h2>You're doing${doing.length ? ` <b class="mj-n quiet">${doing.length}</b>` : ""}</h2>
           ${doing.length ? `<div class="jb-list">${doing.map((t) => taskRow(t)).join("")}</div>` : `<p class="mut mj-none">${empty ? "When someone tasks you, it shows up here to accept." : "Nothing else assigned to you."}</p>`}</section>
         ${staff || gave.length ? `<section class="panel"><h2>You gave out${gave.length ? ` <b class="mj-n quiet">${gave.length}</b>` : ""}</h2>
-          ${gave.length ? `<div class="jb-list">${gave.map((t) => taskRow(t, { from: false })).join("")}</div>` : `<p class="mut mj-none">Nothing open. Task someone from the <a href="#/org">org chart</a> or with <b>New tasking</b>.</p>`}</section>` : ""}
+          ${gave.length ? `<div class="jb-list">${gave.map((t) => taskRow(t, { from: false })).join("")}</div>` : `<p class="mut mj-none">${turn.some(isMine) ? "Nothing else open. What you sent is waiting on you above." : `Nothing open. Task someone from the <a href="#/org">org chart</a> or with <b>New tasking</b>.`}</p>`}</section>` : ""}
         ${done.length ? `<details class="panel mj-done"><summary><h2>Done <b class="mj-n quiet">${done.length}</b></h2></summary><div class="jb-list">${done.slice(0, 40).map((t) => taskRow(t, { turn: false })).join("")}</div></details>` : ""}
       </div>
       <aside class="mj-side">
@@ -61,6 +61,18 @@ export async function render(el, r) {
 }
 
 // One thing waiting on you, with its buttons right there.
+// The line under a title: who did the work (greenlights), who it's from, when it's due and when it was sent.
+function meta(t, tn) {
+  const sent = logOf(t.id).filter((l) => l.action === "sent").sort(by((l) => l.at)).pop();
+  const parts = tn === "approve" ? [t.kind === "task" && whoText(t) ? `Done by ${esc(whoText(t))}` : "", isMine(t) ? "you sent it" : `from ${esc(t.from_name || "")}`]
+    : tn === "accept" ? [t.kind === "rff" ? `From ${esc(t.from_name || "")}${t.from_title ? ` (${esc(t.from_title)})` : ""}` : esc(t.from_title || "")]
+    : [esc(t.from_title || "")];
+  parts.push(dueText(t));
+  const at = tn === "accept" && ((sent && sent.at) || t.created_at);
+  if (at) parts.push(`sent ${esc(fmtDay(at.slice(0, 10)))}`);
+  const out = parts.filter(Boolean).join(" · ");
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
 function turnRow(t) {
   const tn = myTurn(t), cur = curStep(t);
   const what = tn === "approve" ? `Your greenlight${cur ? ` as ${esc(cur.label)}` : ""}`
@@ -71,7 +83,7 @@ function turnRow(t) {
   return `<div class="wt wt-${tn}" data-id="${t.id}">
     <div class="wt-m"><span class="wt-k">${what}</span>
       <a class="wt-t" href="#/tasking/${t.id}">${t.kind === "rff" ? `<span class="tag rff">RFF</span> ` : ""}${esc(t.title)}</a>
-      <small>${tn === "approve" || t.kind === "rff" ? `From ${esc(t.from_name || "")}` : t.from_title ? esc(t.from_title) : ""}${dueText(t) ? ` · ${dueText(t)}` : ""}${t.created_at && tn === "accept" ? ` · sent ${esc(fmtDay(t.created_at.slice(0, 10)))}` : ""}</small>
+      <small>${meta(t, tn)}</small>
       ${lines.length ? `<ul class="wt-l">${lines.map((l) => `<li><b>${esc(l.event)}</b><span>${esc(l.task || "No task written")}${l.dur ? ` <i>${esc(l.dur)}</i>` : ""}</span></li>`).join("")}</ul>` : ""}
       ${tn === "accept" && t.kind === "task" && t.details ? `<p class="wt-d">${esc(t.details.length > 220 ? t.details.slice(0, 220) + "…" : t.details)}</p>` : ""}
       ${tn === "approve" && t.link ? `<a class="wt-doc" href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">Open their work &#8599;</a>` : ""}

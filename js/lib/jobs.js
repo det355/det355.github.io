@@ -120,6 +120,14 @@ export function myTurn(t) {
   if (t.status === "returned" && ((t.kind === "task" && a) || (t.kind === "rff" && isMine(t)))) return "fix";
   return null;
 }
+// What submitting does: it counts as the submitter's greenlight on every next step they're on (tasking_act does
+// the same), then waits on the step after those. mine: those steps; next: where it goes (null: it's approved).
+export function submitPlan(t) {
+  const rest = t.route.filter((s) => s.state !== "approved");
+  let j = 0;
+  while (j < rest.length && onStep(rest[j])) j++;
+  return { mine: rest.slice(0, j), next: rest[j] || null };
+}
 export const TURN_LABEL = { approve: "Greenlight or send back", accept: "Accept or decline", fix: "Sent back to you" };
 export const waitingOnMe = (det = defaultDet()) => (S.missing.jobs ? [] : taskingsOf(det).filter((t) => myTurn(t)));
 
@@ -240,6 +248,7 @@ export function picker(root, opts, picked = [], { multiple = true, allowText = f
 export function routeEditor(root, steps, det, suggest = [], { onChange = () => {} } = {}) {
   let list = steps.map((s) => ({ ...s }));
   const opts = stepOptions(det);
+  root.classList.add("rt");
   const locked = (s) => s.state && s.state !== "pending";
   const draw = () => {
     const sug = suggest.filter((s) => !list.some((x) => sameStep(x, s)));

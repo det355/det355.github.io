@@ -75,6 +75,7 @@ code,.mono{font-family:var(--mono);font-size:.92em}
 .eyebrow{display:flex;align-items:center;gap:10px;font:500 11.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
 .eyebrow::before{content:"";width:24px;height:2px;background:var(--orange)}
 .eyebrow span+span::before{content:"/";margin-right:10px;color:var(--line)}
+.eyebrow{flex-wrap:wrap;row-gap:6px}.eyebrow span{white-space:nowrap}
 main{min-height:calc(100vh - 200px);padding-bottom:30px}
 
 /* surfaces */
@@ -124,6 +125,7 @@ input[type=range]{accent-color:var(--orange)}
 input[type=checkbox],input[type=radio]{accent-color:var(--orange)}
 label.f{display:flex;flex-direction:column;gap:5px;font:500 11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
 label.f input,label.f select,label.f textarea{color:var(--ink);font:400 14.5px/1.4 var(--sans);text-transform:none;letter-spacing:0}
+label.f>span.mut{display:contents}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px 16px;margin-bottom:14px}
 .form .wide{grid-column:1/-1}
 .check{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer}
@@ -416,7 +418,7 @@ pre.sql{background:var(--night);color:#DDE6F5;padding:14px;border-radius:var(--r
 .sub-l{font:600 10.5px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--orange);white-space:nowrap;display:flex;align-items:center;gap:8px}
 .sub-l::before{content:"";width:6px;height:6px;background:var(--orange);transform:rotate(45deg)}
 .subnav .nav a{font-size:12px;padding:0 10px;color:rgba(255,255,255,.55)}
-.subnav .nav a[aria-current="page"]{box-shadow:inset 0 -2px 0 var(--orange);background:none}
+.subnav .nav a[aria-current="page"]{color:#fff;box-shadow:inset 0 -2px 0 var(--orange);background:none}
 .nav a.staff-link{margin-left:auto;color:var(--orange);border-left:1px solid var(--night-line)}
 .nav a.staff-link[aria-current="page"]{color:#fff}
 
@@ -1121,6 +1123,11 @@ tr.insp-fail td:first-child{box-shadow:inset 3px 0 0 var(--red)}
   .who .me{max-width:104px;overflow:hidden}
   .sub-in{padding:0 12px}
 }
+/* Phones: the account button shrinks to its status dot (the name is still read out), so the three tabs fit. */
+@media (max-width:440px){
+  .who .me{font-size:0;gap:0;padding:9px 10px}
+  .secs a{padding:0 8px;letter-spacing:.05em}
+}
 
 /* ================================================================ jobs: org chart, taskings, RFFs, POAMs */
 /* branch colors (org chart boxes, offices) */
@@ -1182,6 +1189,15 @@ tr.insp-fail td:first-child{box-shadow:inset 3px 0 0 var(--red)}
 .oc ul.sp>li>.ob{height:100%;min-width:142px}
 .oc li.grp>ul.sp{padding-top:0}
 .oc li.grp>ul.sp::before{display:none}
+/* staff and OPCON boxes: beside the commander's line, joined to it by a dashed line */
+.oc-st{position:relative;display:grid;grid-template-columns:1fr 1fr;column-gap:56px;padding-top:18px}
+.oc-st::before{content:"";position:absolute;left:50%;top:0;bottom:0;margin-left:-1px;border-left:2px solid var(--ocl)}
+.oc-st.end::before{bottom:calc(50% - 9px)}
+.st-l,.st-r{display:flex;flex-direction:column;justify-content:center;gap:10px}
+.st-l{align-items:flex-end}.st-r{align-items:flex-start}
+.oc-st .ob::after{content:"";position:absolute;top:50%;width:28px;border-top:2px dashed var(--ocl)}
+.st-l .ob::after{left:100%}.st-r .ob::after{right:100%}
+.oc-st .ob-op{position:static;transform:none;display:block;padding:0;margin:-3px 0 2px;background:none}
 
 /* ---- a box */
 .ob{position:relative;min-width:136px;max-width:190px;padding:9px 12px 10px;background:color-mix(in srgb,var(--cc) 5%,var(--surface));border:1px solid color-mix(in srgb,var(--cc) 26%,var(--line));border-top:4px solid var(--cc);border-radius:var(--r);text-align:center;box-shadow:0 1px 2px rgba(8,16,32,.06),0 10px 20px -16px rgba(8,16,32,.45);transition:opacity .15s,box-shadow .15s}
@@ -1305,6 +1321,12 @@ a.ob-f:hover{background:var(--cc);color:#fff;border-color:var(--cc)}
 .chip-add{border:1px dashed var(--line);background:transparent;border-radius:14px;padding:4px 11px;font:600 12.5px var(--sans);color:var(--ink2);cursor:pointer}
 .chip-add:hover{border-style:solid;border-color:var(--orange);color:var(--orange-ink)}
 @media (max-width:640px){.rt-l li,.rt-l li.lock{grid-template-columns:24px minmax(0,1fr)}.rt-d,.rt-b,.rt-l li>.tag{grid-column:2}}
+/* In a narrow column (the RFF builder's side panel), the due date and buttons go on a second line. */
+.rt{container-type:inline-size}
+@container (max-width:440px){
+  .rt-l li:not(.lock){grid-template-columns:24px minmax(0,1fr) auto;grid-template-areas:"n w w" ". d b";row-gap:6px}
+  .rt-l li:not(.lock)>.rt-n{grid-area:n}.rt-l li:not(.lock)>.rt-w{grid-area:w}.rt-l li:not(.lock)>.rt-d{grid-area:d}.rt-l li:not(.lock)>.rt-b{grid-area:b}
+}
 
 /* ---- routing slip */
 .rs{list-style:none;margin:0;padding:0;display:flex;align-items:stretch;overflow-x:auto;scrollbar-width:thin}
@@ -1321,6 +1343,13 @@ a.ob-f:hover{background:var(--cc);color:#fff;border-color:var(--cc)}
 .rs small{font-size:11.5px;color:var(--ink2);line-height:1.3}
 .rs li.now small{color:rgba(11,20,36,.78)}.rs li.fin small{color:rgba(255,255,255,.88)}
 .rs small.rs-t{font-family:var(--mono)}
+/* Phones: the slip reads top to bottom, one stage per line. */
+@media (max-width:600px){
+  .rs{flex-direction:column;gap:3px;overflow:visible}
+  .rs li,.rs li:first-child{min-width:0;margin:0;padding:8px 12px;clip-path:none;border-radius:var(--r);display:grid;grid-template-columns:78px minmax(0,1fr);column-gap:10px;align-items:baseline}
+  .rs li>*{grid-column:2}
+  .rs li>.rs-k{grid-column:1;grid-row:1 / span 3}
+}
 
 /* ---- tasking rows */
 .jb-list{display:flex;flex-direction:column}
@@ -1389,6 +1418,8 @@ a.ob-f:hover{background:var(--cc);color:#fff;border-color:var(--cc)}
 .tg-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:12px}
 .tg-sub>span{color:var(--ink2);font-size:14px}
 .tg-slip{padding:12px;margin-bottom:14px}
+/* Phones: what you need to do comes before the slip, which is tall there. */
+@media (max-width:600px){.tg-top{display:flex;flex-direction:column}.tg-top .tg-now{order:-1}}
 .tg-now{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:14px 18px;margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--muted);border-radius:var(--r)}
 .tg-now.go{border-left-color:var(--orange);background:color-mix(in srgb,var(--orange) 6%,var(--surface))}
 .tg-now.back{border-left-color:var(--red)}
@@ -1472,6 +1503,11 @@ a.ob-f:hover{background:var(--cc);color:#fff;border-color:var(--cc)}
 .poam-k b{font:800 28px/1 var(--disp);font-stretch:70%;color:var(--ink)}
 .poam-k .bad b{color:var(--red)}
 table.poam-t td small{display:block;color:var(--muted);font-size:12px}
+table.poam-t td.poam-task small{margin-top:2px}
+table.poam-t td.poam-pr small{margin-top:4px}
+table.poam-t td.poam-cic{min-width:120px}
+table.poam-t td.poam-n{min-width:200px;color:var(--ink2)}
+table.poam-t td.poam-n b{color:var(--ink);font-weight:600}
 table.poam-t tr.late td:first-child{box-shadow:inset 3px 0 0 var(--red)}
 table.poam-t tr.done td:first-child{box-shadow:inset 3px 0 0 var(--green)}
 table.poam-t tr.back td:first-child{box-shadow:inset 3px 0 0 var(--orange)}

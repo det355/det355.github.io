@@ -3,7 +3,7 @@ import { sb, S, T, need, stale, ok, isCadre, defaultDet } from "../lib/data.js";
 import { esc, by, fmtDay, fmtWhen, plural, toast } from "../lib/util.js";
 import { eyebrow, menu, mi, confirmDialog } from "../lib/ui.js";
 import { linkify, safeUrl } from "../lib/portal.js";
-import { logOf, curStep, myAssignment, isMine, isOpen, myTurn, statusPill, dueText, slip, act, KIND_LABEL, stepWho, pendingAccept, whoText, meCid, changed, jobsSetup } from "../lib/jobs.js";
+import { logOf, curStep, myAssignment, isMine, isOpen, myTurn, statusPill, dueText, slip, act, KIND_LABEL, stepWho, pendingAccept, whoText, meCid, changed, submitPlan, jobsSetup } from "../lib/jobs.js";
 import { taskDialog, doAction } from "../lib/taskform.js";
 import { rffDoc, rffLinesFor } from "../lib/rff.js";
 
@@ -30,8 +30,8 @@ export async function render(el, r) {
       <h1 class="tg-h1">${esc(t.title)}</h1>
       <p class="tg-sub">${statusPill(t)} ${dueText(t)}<span>From <b>${esc(t.from_name || "")}</b>${t.created_at ? ` · ${esc(fmtDay(t.created_at.slice(0, 10)))}` : ""}</span>${!rff && t.assignees.length ? `<span>To <b>${esc(whoText(t))}</b></span>` : ""}</p></div>
       <div class="toolbar no-print" style="margin:0"><a class="btn" href="${rff ? "#/rff" : "#/jobs"}">&larr; ${rff ? "All RFFs" : "My jobs"}</a>${rff ? `<button class="btn" id="print">Print</button>` : ""}${menu("More", more)}</div></div>
-    <div class="panel tg-slip no-print">${slip(t)}</div>
-    ${nowBox(t)}
+    <div class="tg-top"><div class="panel tg-slip no-print">${slip(t)}</div>
+    ${nowBox(t)}</div>
     <div class="tg">
       <div class="tg-main">
         ${rff ? rffDoc(t, { marks: true }) : `<div class="panel"><h2>The tasking</h2>
@@ -84,7 +84,14 @@ function nowBox(t) {
   }
   if (tn === "fix" && !rff) return box("back", `<b>It was sent back.</b> Make the changes, then submit it again. It picks up where it left off.${quote}`, B("submit", "Submit again", true));
   if (tn === "fix" && rff) return box("back", `<b>Your RFF was sent back.</b> Make the changes, then send it again.${quote}`, `<a class="btn primary" href="#/rff/edit/${t.id}">Fix the RFF</a>` + B("send", "Send again as is"));
-  if (!rff && a && ["assigned", "in_progress"].includes(t.status)) return box("go", `<b>When it's done,</b> add the link to your work and submit it${t.route.length ? ` for ${esc(t.route[0].label)}'s greenlight` : ""}.`, B("submit", t.route.length ? "Submit for greenlight" : "Mark done", true));
+  if (!rff && a && ["assigned", "in_progress"].includes(t.status)) {
+    const { mine, next } = submitPlan(t), own = mine.map((s) => esc(s.label)).join(", ");
+    const what = !t.route.length ? "add the link to your work and mark it done."
+      : !mine.length ? `add the link to your work and submit it for ${esc(next.label)}'s greenlight.`
+      : next ? `add the link to your work and submit it. That counts as your greenlight as ${own}, so it goes straight to ${esc(next.label)}.`
+      : `add the link to your work and submit it. Yours is the only greenlight (${own}), so that approves it.`;
+    return box("go", `<b>When it's done,</b> ${what}`, B("submit", !t.route.length ? "Mark done" : next ? "Submit for greenlight" : "Submit and approve", true));
+  }
   if (rff && owner && t.status === "draft") return box("go", `<b>It's a draft.</b> When it's ready, send it: everyone named is asked to accept their part, then it goes to ${t.route.length ? esc(t.route[0].label) : "the approvers"}.`, `<a class="btn" href="#/rff/edit/${t.id}">Edit</a>` + B("send", "Send for acceptance", true));
   if (t.status === "in_review" && cur && isCadre()) return box("", `With <b>${esc(cur.label)}</b>${stepWho(cur) !== cur.label ? ` (${esc(stepWho(cur))})` : ""} for a greenlight. As cadre you can greenlight it or send it back for them.`, B("approve", "Greenlight") + B("return", "Send back"));
   if (t.status === "in_review" && cur) return box("", `With <b>${esc(cur.label)}</b>${stepWho(cur) !== cur.label ? ` (${esc(stepWho(cur))})` : ""} for a greenlight${cur.due ? `, due ${esc(fmtDay(cur.due))}` : ""}.`);

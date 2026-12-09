@@ -3,7 +3,7 @@
 import { S, need, defaultDet } from "../lib/data.js";
 import { esc, by, fmtDay, plural } from "../lib/util.js";
 import { pageHead, exportRows, menu, mi } from "../lib/ui.js";
-import { orgTree, orgOf, taskingsOf, logOf, isOpen, statusOf, statusPill, finalDue, whoText, waitingOn, curStep, lateBy, pendingAccept, personLabel, meCid, holdsCadet, chainUp, KIND_LABEL, jobsSetup } from "../lib/jobs.js";
+import { orgTree, orgOf, taskingsOf, logOf, isOpen, statusOf, statusPill, finalDue, whoText, waitingOn, curStep, stepWho, lateBy, pendingAccept, personLabel, meCid, holdsCadet, chainUp, KIND_LABEL, jobsSetup } from "../lib/jobs.js";
 
 let office, show = "open", q = "";
 
@@ -17,7 +17,11 @@ export async function render(el, r) {
     const dir = mine && [mine, ...chainUp(mine)].find((n) => n.depth === tree.lvl);
     office = dir ? dir.id : null;
   }
-  if (office && !tree.nodes.get(office)) office = null;
+  // One box at the top (the wing commander): its POAM is the whole wing's, so it isn't listed twice.
+  const lone = tree.roots.length === 1 ? tree.roots[0] : null;
+  if ((office && !tree.nodes.get(office)) || (lone && office === lone.id)) office = null;
+  const offices = tree.flat.filter((n) => n !== lone && (n.kids.length || n.holders.some((h) => h.cadet_id)));
+  const dep = (n) => n.depth - (lone ? 1 : 0);
   const off = who ? null : office; // one person's taskings span every office
   // Everyone in each office, counting the offices under it.
   const members = new Map();
@@ -42,24 +46,22 @@ export async function render(el, r) {
     <div class="poam">
       <nav class="poam-o panel" aria-label="Offices">
         <button type="button" data-o="" class="${!off && !who ? "on" : ""}"><span>Whole wing</span><b>${base.filter(isOpen).length}</b></button>
-        ${tree.flat.filter((n) => n.kids.length || n.holders.some((h) => h.cadet_id)).map((n) => `<button type="button" data-o="${n.id}" class="c-${n.cc}${off === n.id ? " on" : ""}" style="--d:${n.depth}"><span>${esc(n.title)}</span><b>${openN(n.id) || ""}</b></button>`).join("")}
+        ${offices.map((n) => `<button type="button" data-o="${n.id}" class="c-${n.cc}${off === n.id ? " on" : ""}" style="--d:${dep(n)}"><span>${esc(n.title)}</span><b>${openN(n.id) || ""}</b></button>`).join("")}
       </nav>
-      <select id="po" class="poam-sel" aria-label="Office"><option value="">Whole wing</option>${tree.flat.map((n) => `<option value="${n.id}"${off === n.id ? " selected" : ""}>${" ".repeat(n.depth)}${esc(n.title)}</option>`).join("")}</select>
+      <select id="po" class="poam-sel" aria-label="Office"><option value="">Whole wing</option>${offices.map((n) => `<option value="${n.id}"${off === n.id ? " selected" : ""}>${" ".repeat(dep(n))}${esc(n.title)}</option>`).join("")}</select>
       <div class="poam-b">
         <div class="poam-h"><div><span class="lbl">${who ? "Taskings for" : "POAM"}</span><h2 class="poam-name">${esc(name)}</h2>
           ${node ? `<p class="mut small">${esc(node.holders.map((h) => h.label).join(", ") || "Open")}${node.kids.length ? ` · with the ${plural(members.get(node.id).size, "person", "people")} under it` : ""}</p>` : ""}
           ${who ? `<p class="small"><a href="#/poam">Show every office</a></p>` : ""}</div>
           <div class="poam-k"><span><b>${scope.filter(isOpen).length}</b> open</span><span class="${late ? "bad" : ""}"><b>${late}</b> late</span><span><b>${scope.filter((t) => t.status === "in_review").length}</b> in review</span><span><b>${scope.filter((t) => t.status === "approved").length}</b> approved</span></div></div>
-        ${rows.length ? `<div class="panel tablewrap poam-tw"><table class="t poam-t"><thead><tr><th>Task</th><th>Suspense</th><th>Final due</th><th>CIC(s)</th><th>Progress</th><th>Waiting on</th><th>Latest note</th><th>From</th></tr></thead><tbody>
+        ${rows.length ? `<div class="panel tablewrap poam-tw"><table class="t poam-t"><thead><tr><th>Task</th><th>Suspense</th><th>Final due</th><th>CIC(s)</th><th>Progress</th><th>Latest note</th></tr></thead><tbody>
           ${rows.map((t) => `<tr data-href="#/tasking/${t.id}" class="${lateBy(t) ? "late" : t.status === "approved" ? "done" : t.status === "returned" ? "back" : ""}">
-            <td class="poam-task"><a href="#/tasking/${t.id}"><b>${esc(t.title)}</b></a>${t.kind === "rff" ? ` <span class="tag rff">RFF</span>` : ""}</td>
+            <td class="poam-task"><a href="#/tasking/${t.id}"><b>${esc(t.title)}</b></a>${t.kind === "rff" ? ` <span class="tag rff">RFF</span>` : ""}<small>From ${esc(t.from_name || "")}${t.from_title ? ` · ${esc(t.from_title)}` : ""}</small></td>
             <td class="nowrap${t.due && lateBy(t) === t.due ? " neg" : ""}">${t.due ? esc(fmtDay(t.due)) : ""}</td>
             <td class="nowrap">${finalDue(t) ? esc(fmtDay(finalDue(t))) : ""}</td>
-            <td>${t.kind === "rff" ? `${plural(t.assignees.length, "person", "people")}` : esc(whoText(t))}</td>
-            <td class="nowrap">${dots(t)} ${statusPill(t)}</td>
-            <td>${esc(waitingOn(t))}</td>
-            <td class="poam-n">${esc(noteOf(t))}</td>
-            <td class="nowrap">${esc(t.from_name || "")}${t.from_title ? `<small>${esc(t.from_title)}</small>` : ""}</td></tr>`).join("")}
+            <td class="poam-cic"${t.assignees.length > 2 ? ` title="${esc(whoText(t))}"` : ""}>${cicText(t)}</td>
+            <td class="poam-pr"><span class="nowrap">${dots(t)} ${statusPill(t)}</span>${waitSub(t) ? `<small>${esc(waitSub(t))}</small>` : ""}</td>
+            <td class="poam-n">${noteHTML(t)}</td></tr>`).join("")}
         </tbody></table></div>`
         : `<div class="panel empty">${scope.length ? "Nothing matches." : `No ${show === "done" ? "finished" : show === "open" ? "open" : ""} taskings for ${esc(name)}.`}</div>`}
         <p class="poam-key mut small"><span class="pd"><i class="y"></i></span> done <span class="pd"><i class="now"></i></span> where it is now <span class="pd"><i class="x"></i></span> sent back <span class="pd"><i></i></span> still to come. Dots: accepted, submitted, then each greenlight.</p>
@@ -79,10 +81,23 @@ export async function render(el, r) {
 
 const dueOf = (t) => (curStep(t) && curStep(t).due) || t.due || finalDue(t);
 // The latest thing anyone wrote on it, else the start of its details.
-function noteOf(t) {
-  const l = logOf(t.id).filter((x) => x.note).sort(by((x) => x.at)).pop();
-  const s = l ? l.note : t.details || "";
-  return s.length > 110 ? s.slice(0, 110) + "…" : s;
+// The latest note anyone left on it (a greenlight, a send-back or a plain note).
+const lastNote = (t) => logOf(t.id).filter((x) => x.note).sort(by((x) => x.at)).pop() || null;
+const clip = (s, n = 110) => (s.length > n ? s.slice(0, n) + "…" : s);
+function noteOf(t) { const l = lastNote(t); return l ? `${l.who ? l.who + ": " : ""}${l.note}` : ""; }
+function noteHTML(t) { const l = lastNote(t); return l ? `${l.who ? `<b>${esc(l.who)}:</b> ` : ""}${esc(clip(l.note))}` : ""; }
+// Who's on it: two names, then "+3" (all of them on hover). An RFF: how many people.
+function cicText(t) {
+  if (t.kind === "rff") return plural(t.assignees.length, "person", "people");
+  const n = t.assignees.map((a) => a.label);
+  return esc(n.length > 2 ? `${n.slice(0, 2).join(", ")} +${n.length - 2}` : n.join(", "));
+}
+// Under the status: who it's waiting on, when that isn't just the people doing it.
+function waitSub(t) {
+  const cur = curStep(t);
+  if (cur) return stepWho(cur) !== cur.label ? stepWho(cur) : "";
+  const w = waitingOn(t);
+  return w && w !== whoText(t) ? w : "";
 }
 // One dot per stage: accepted, submitted (tasks), then each greenlight.
 function dots(t) {

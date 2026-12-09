@@ -3,7 +3,7 @@ import { sb, need, stale, ok, isCadre } from "./data.js";
 import { esc, toast, plural } from "./util.js";
 import { editDialog, confirmDialog } from "./ui.js";
 import { safeUrl } from "./portal.js";
-import { orgOf, orgTree, holdsCadet, meCid, myLabel, peopleOptions, picker, routeEditor, defaultRoute, chainUp, stepFromBox, act, curStep, whoText, changed } from "./jobs.js";
+import { orgOf, orgTree, holdsCadet, meCid, myLabel, peopleOptions, picker, routeEditor, defaultRoute, chainUp, stepFromBox, act, curStep, whoText, changed, submitPlan } from "./jobs.js";
 
 // Resolves to the tasking's id once saved, or null if cancelled.
 export async function taskDialog(det, t = null, { to = [] } = {}) {
@@ -98,10 +98,12 @@ export async function doAction(t, a) {
       await act(t, "return", n.note);
       toast("Sent back.");
     } else if (a === "submit") {
-      const first = t.route.find((s) => s.state !== "approved");
-      if (!(n = await noteDialog(first ? `Submit: ${t.title}` : `Mark done: ${t.title}`, { okText: first ? "Submit for greenlight" : "Mark done", link: t.link || "", placeholder: "Anything the approvers should know", intro: first ? `<p>It goes to <b>${esc(first.label)}</b>${t.route.length > 1 ? `, then on up the chain (${esc(t.route.map((s) => s.label).join(" → "))})` : ""}.</p>` : "" }))) return false;
+      const { mine, next } = submitPlan(t), first = mine[0] || next, own = mine.map((s) => esc(s.label)).join(", ");
+      const intro = !first ? "" : mine.length ? `<p>That counts as your greenlight as <b>${own}</b>${next ? `, so it goes straight to <b>${esc(next.label)}</b>` : ", so it's approved"}.</p>`
+        : `<p>It goes to <b>${esc(next.label)}</b>${t.route.length > 1 ? `, then on up the chain (${esc(t.route.map((s) => s.label).join(" → "))})` : ""}.</p>`;
+      if (!(n = await noteDialog(first ? `Submit: ${t.title}` : `Mark done: ${t.title}`, { okText: !first ? "Mark done" : next ? "Submit for greenlight" : "Submit and approve", link: t.link || "", placeholder: "Anything the approvers should know", intro }))) return false;
       await act(t, "submit", n.note, n.link);
-      toast(first ? `Submitted to ${first.label}.` : "Done.");
+      toast(next ? `Submitted. It's with ${next.label}.` : first ? "Submitted and approved." : "Done.");
     } else if (a === "send") {
       await act(t, "submit");
       toast(t.assignees.length ? `Sent. ${t.assignees.length === 1 ? "They're" : "Everyone named is"} asked to accept.` : "Sent for approval.");

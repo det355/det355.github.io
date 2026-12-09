@@ -36,17 +36,26 @@ function boxHTML(n, live) {
   return `<div class="${cls}" data-id="${esc(n.id)}">${n.line === "opcon" ? `<span class="ob-op">OPCON</span>` : ""}${me ? `<span class="ob-you">You</span>` : ""}<span class="ob-t">${esc(n.title)}</span><span class="ob-p">${whoHTML(n)}</span>${fl}</div>`;
 }
 // Boxes as nested lists; CSS draws the lines. Three or more boxes with nothing under them stack in two
-// columns on a spine, so a big directorate doesn't stretch the chart sideways.
+// columns on a spine, so a big directorate doesn't stretch the chart sideways. OPCON boxes with nothing under
+// them hang beside their commander's line on a dashed line, the way staff positions are drawn.
 export function chartHTML(tree, { live = true } = {}) {
   const cls = (n) => (n.line === "opcon" ? ' class="opc"' : "");
-  const li = (n) => `<li${cls(n)}>${boxHTML(n, live)}${kids(n)}</li>`;
+  const side = (k) => k.line === "opcon" && !k.kids.length;
+  const staff = (n) => {
+    const s = n.kids.filter(side);
+    if (!s.length) return "";
+    const col = (odd) => s.filter((_, i) => i % 2 === odd).map((k) => boxHTML(k, live)).join("");
+    return `<div class="oc-st${n.kids.every(side) ? " end" : ""}"><div class="st-l">${col(0)}</div><div class="st-r">${col(1)}</div></div>`;
+  };
+  const li = (n) => `<li${cls(n)}>${boxHTML(n, live)}${staff(n)}${kids(n)}</li>`;
   const spine = (list) => `<ul class="sp">${list.map((k) => `<li${cls(k)}>${boxHTML(k, live)}</li>`).join("")}</ul>`;
   const kids = (n) => {
-    if (!n.kids.length) return "";
-    const leaves = n.kids.filter((k) => !k.kids.length);
-    if (leaves.length >= 3 && leaves.length === n.kids.length) return spine(leaves);
-    if (leaves.length >= 3) return `<ul><li class="grp">${spine(leaves)}</li>${n.kids.filter((k) => k.kids.length).map(li).join("")}</ul>`;
-    return `<ul>${n.kids.map(li).join("")}</ul>`;
+    const main = n.kids.filter((k) => !side(k));
+    if (!main.length) return "";
+    const leaves = main.filter((k) => !k.kids.length);
+    if (leaves.length >= 3 && leaves.length === main.length) return spine(leaves);
+    if (leaves.length >= 3) return `<ul><li class="grp">${spine(leaves)}</li>${main.filter((k) => k.kids.length).map(li).join("")}</ul>`;
+    return `<ul>${main.map(li).join("")}</ul>`;
   };
   return `<ul class="oc-r">${tree.roots.map(li).join("")}</ul>`;
 }
