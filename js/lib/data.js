@@ -134,6 +134,11 @@ const TABLES = {
   resources: soft("resources", ["category", "sort", "title"]),
   flight_roles: soft("flight_roles", ["week_start", "flight", "position", "slot"]),
   // Added by the flights SQL update (each flight's commander and positions).
+  // Added by the inspections SQL update.
+  inspections: () => selectAll("inspections", ["inspection_date", "created_at", "id"]).then((r) => { S.missing.inspections = false; return r; }, (e) => {
+    if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes("'public.inspections'")) { S.missing.inspections = true; return []; }
+    throw e;
+  }),
   flights: () => selectAll("flights", ["detachment_id", "name"]).then((r) => { S.missing.flights = false; return r; }, (e) => {
     if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes("'public.flights'")) { S.missing.flights = true; return []; }
     throw e;
@@ -190,6 +195,7 @@ export const DEFAULT_SETTINGS = {
     { n: 3, action: "LLAB failure" },
   ],
   attendance_goal: 0.9,
+  insp_pass: 80,    // inspection pass mark (out of 100); both knowledge questions wrong also fails
 };
 export function settingsFor(detId) {
   const row = T("det_settings").find((s) => s.detachment_id === detId);

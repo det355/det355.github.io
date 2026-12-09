@@ -18,15 +18,16 @@ export async function render(el) {
   draw();
 }
 
-export async function discDialog(d, cadetId) {
+// preset: values to start a new entry with (date, reason, action, opord), e.g. from a failed inspection.
+export async function discDialog(d, cadetId, preset = {}) {
   const cad = cadetsAll().filter((c) => canSeeSensitive(c) && (c.status === "active" || (d && c.id === d.cadet_id))).sort(by((c) => c.last_name));
   let changed = false;
   await editDialog(d ? "Edit entry" : "Add a discipline entry", `<div class="form">
     <label class="f">Cadet<select name="cadet_id" required><option value="">Choose</option>${cad.map((c) => `<option value="${c.id}"${(d ? d.cadet_id : cadetId) === c.id ? " selected" : ""}>${esc(c.last_name)}, ${esc(c.first_name)}</option>`).join("")}</select></label>
-    <label class="f">Date<input type="date" name="incident_date" required value="${d ? d.incident_date : today()}"></label>
-    <label class="f">OPORD #<input type="text" name="opord" value="${esc(d ? d.opord || "" : "")}" placeholder="8"></label>
-    <label class="f wide">Reason<input type="text" name="reason" required value="${esc(d ? d.reason : "")}" placeholder="Failed knowledge on inspection"></label>
-    <label class="f wide">Action<input type="text" name="action" required value="${esc(d ? d.action : "")}" placeholder="Verbal, first level of counseling"></label>
+    <label class="f">Date<input type="date" name="incident_date" required value="${d ? d.incident_date : preset.incident_date || today()}"></label>
+    <label class="f">OPORD #<input type="text" name="opord" value="${esc(d ? d.opord || "" : preset.opord || "")}" placeholder="8"></label>
+    <label class="f wide">Reason<input type="text" name="reason" required value="${esc(d ? d.reason : preset.reason || "")}" placeholder="Failed knowledge on inspection"></label>
+    <label class="f wide">Action<input type="text" name="action" required value="${esc(d ? d.action : preset.action || "")}" placeholder="Verbal, first level of counseling"></label>
   </div>${d ? `<p><button type="button" class="btn small danger" id="delD">Delete entry</button></p>` : ""}`, async (f) => {
     const row = { cadet_id: f.cadet_id, incident_date: f.incident_date, opord: f.opord.trim() || null, reason: f.reason.trim(), action: f.action.trim() };
     if (d) ok(await sb.from("discipline").update(row).eq("id", d.id));

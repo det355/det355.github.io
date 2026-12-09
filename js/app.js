@@ -21,6 +21,7 @@ const ROUTES = {
   pfra: { mod: "pfra", sub: "PFRA" },
   rankings: { mod: "rankings", sub: "Rankings" },
   discipline: { mod: "discipline", sub: "Discipline" },
+  inspections: { mod: "inspections", sub: "Inspections" },
   // Occasional tools sit apart, on the right of the staff bar.
   meeting: { mod: "meeting", sub: "Staff meeting", side: true },
   import: { mod: "import", sub: "Import", side: true },

@@ -257,6 +257,7 @@ function settings(el, redraw) {
       <label class="f">PFRA: flag below<input type="number" step="0.5" name="pfa_pass" value="${s.pfa_pass}"></label>
       <label class="f">PFRA: highlight at or above<input type="number" step="0.5" name="pfa_top" value="${s.pfa_top}"></label>
       <label class="f">Attendance goal (%)<input type="number" name="attendance_goal" value="${Math.round(s.attendance_goal * 100)}"></label>
+      <label class="f">Inspection pass mark (out of 100)<input type="number" step="0.5" min="0" max="100" name="insp_pass" value="${s.insp_pass}"></label>
       <label class="f wide">Unexcused PT ladder: <span class="mut">count | action, one per line</span><textarea name="ladder_pt" style="min-height:140px">${esc(lad(s.ladder_pt))}</textarea></label>
       <label class="f wide">Unexcused LLAB ladder<textarea name="ladder_llab">${esc(lad(s.ladder_llab))}</textarea></label>
     </div><div class="toolbar"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-reset>Back to defaults</button></div></form>`;
@@ -268,7 +269,7 @@ function settings(el, redraw) {
     const save = async (data) => {
       try { await saveData(det, { ...rawData(det), ...data }); toast("Settings saved."); redraw(); } catch (e) { toast(e.message, "err"); }
     };
-    f.onsubmit = (e) => { e.preventDefault(); save({ pfa_pass: +f.pfa_pass.value, pfa_top: +f.pfa_top.value, attendance_goal: +f.attendance_goal.value / 100, ladder_pt: parseLad(f.ladder_pt.value), ladder_llab: parseLad(f.ladder_llab.value) }); };
+    f.onsubmit = (e) => { e.preventDefault(); save({ pfa_pass: +f.pfa_pass.value, pfa_top: +f.pfa_top.value, attendance_goal: +f.attendance_goal.value / 100, insp_pass: +f.insp_pass.value, ladder_pt: parseLad(f.ladder_pt.value), ladder_llab: parseLad(f.ladder_llab.value) }); };
     f.querySelector("[data-reset]").onclick = () => save({ ...DEFAULT_SETTINGS });
   });
   el.querySelectorAll("[data-newterm]").forEach((b) => (b.onclick = () => newSemester(Number(b.dataset.newterm), redraw)));

@@ -1,22 +1,27 @@
-import { sb, S, need, stale, T, cadetsAll, ok, isCadre, defaultDet, multiDet, detName, STATUS_LABEL, AWAY_REASONS, statusTag } from "../lib/data.js";
-import { esc, toast, AS_LEVELS, tierFor, uniq, by } from "../lib/util.js";
+import { sb, S, need, stale, T, cadetsAll, ok, isCadre, canSeeSensitive, defaultDet, multiDet, detName, STATUS_LABEL, AWAY_REASONS, statusTag } from "../lib/data.js";
+import { esc, toast, AS_LEVELS, tierFor, uniq, by, fmtDay } from "../lib/util.js";
+import { resultPill, uniformName, marksText } from "../lib/inspect.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, tierTag, editDialog, confirmDialog, exportRows, exportButtons, mi } from "../lib/ui.js";
 
 const st = { q: "", as: "", tier: "", school: "", status: "" };
 
 export async function render(el) {
-  await need("cadets");
+  await need("cadets", "inspections");
   const draw = () => {
     const all = cadetsAll();
+    // Each cadet's latest inspection (POC see GMC results; cadre see everyone's).
+    const lastInsp = {};
+    T("inspections").forEach((i) => { const l = lastInsp[i.cadet_id]; if (!l || i.inspection_date + i.created_at > l.inspection_date + l.created_at) lastInsp[i.cadet_id] = i; });
     const list = applyFilter(all, st).sort(by((c) => (c.school || "~") + "|" + c.last_name + "|" + c.first_name));
     const active = all.filter((c) => c.status === "active"), away = all.filter((c) => c.status === "inactive");
     el.innerHTML = pageHead("Roster", `${active.length} active cadets: ${active.filter((c) => c.tier === "GMC").length} GMC and ${active.filter((c) => c.tier === "POC").length} POC.${away.length ? ` ${away.length} away this semester.` : ""} Click a name for their profile.`,
-      `${exportButtons("roster", mi("", "Import from a spreadsheet", { href: "#/import" }))}<button class="btn primary" id="add">Add cadet</button>`) +
+      `${exportButtons("roster", mi("", "Import from a spreadsheet", { href: "#/import" }))}<a class="btn" href="#/inspections">Inspections</a><button class="btn primary" id="add">Add cadet</button>`) +
       filterBar(all, st) +
-      `<div class="panel tablewrap">${list.length ? `<table class="t"><thead><tr><th>Name</th><th>AS</th><th>School</th><th>Flight</th><th>Squadron</th>${multiDet() ? "<th>Det</th>" : ""}<th>Status</th><th></th></tr></thead><tbody>
+      `<div class="panel tablewrap">${list.length ? `<table class="t"><thead><tr><th>Name</th><th>AS</th><th>School</th><th>Flight</th><th>Squadron</th>${multiDet() ? "<th>Det</th>" : ""}<th>Last inspection</th><th>Status</th><th></th></tr></thead><tbody>
       ${list.map((c) => `<tr data-href="#/cadet/${c.id}" tabindex="0"><td>${nameCell(c)} ${tierTag(c)}</td><td>${asTag(c)}</td><td>${esc(c.school || "")}</td><td>${esc(c.flight || "")}</td><td>${esc(c.squadron || "")}</td>${multiDet() ? `<td>${esc(detName(c.detachment_id))}</td>` : ""}
+        <td class="nowrap">${lastInsp[c.id] ? `<span title="${esc(uniformName(lastInsp[c.id].uniform) + ": " + marksText(lastInsp[c.id]))}">${resultPill(lastInsp[c.id])}</span> <span class="mut small">${esc(fmtDay(lastInsp[c.id].inspection_date))}</span>` : ""}</td>
         <td>${statusTag(c)}</td>
-        <td class="num">${canEdit(c) ? `<button class="btn small" data-edit="${c.id}">Edit</button>` : ""}</td></tr>`).join("")}
+        <td class="num nowrap">${c.status === "active" && canSeeSensitive(c) && !S.missing.inspections ? `<a class="btn small" href="#/inspections?cadet=${c.id}" title="Score an inspection for C/${esc(c.last_name)}">Inspect</a> ` : ""}${canEdit(c) ? `<button class="btn small" data-edit="${c.id}">Edit</button>` : ""}</td></tr>`).join("")}
       </tbody></table>` : `<div class="empty">${all.length ? "No cadets match these filters." : "No cadets yet. Add them one at a time, or import your attendance tracker or PFRA file on the Import page."}</div>`}</div>`;
     wireFilter(el, st, draw);
     el.querySelector("#add").onclick = () => cadetDialog(null).then((x) => x && draw());
@@ -69,7 +74,7 @@ export async function cadetDialog(c) {
 export async function deleteCadet(c) {
   if (!(await confirmDialog(`Delete ${c.last_name}?`, `This removes ${esc(c.last_name)} and every attendance mark, PFRA score, evaluation, note and ranking placement for them. To keep their history, set their status to Dropped instead.`))) return false;
   ok(await sb.from("cadets").delete().eq("id", c.id));
-  stale("cadets", "attendance", "pfa_results", "evaluations", "cadet_notes", "discipline");
+  stale("cadets", "attendance", "pfa_results", "evaluations", "cadet_notes", "discipline", "inspections");
   toast("Deleted.");
   return true;
 }

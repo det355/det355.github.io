@@ -2,16 +2,16 @@
 
 The detachment site for AFROTC Det 355, The Flying Tigers: <https://det355.github.io/>
 
-It replaces the pile of spreadsheets, forms and slide decks a week runs on. The weekly OPORD and sign-ups, suspenses, PT and LLAB attendance, PFRA scores, LLAB evaluations, cadet rankings, discipline, flight rotations and the Wednesday staff meeting all live in one place and feed each other. Mark someone unexcused at PT and the ladder, their profile and the staff meeting slide all update.
+It replaces the pile of spreadsheets, forms and slide decks a week runs on. The weekly OPORD and sign-ups, suspenses, PT and LLAB attendance, PFRA scores, LLAB evaluations, uniform inspections, cadet rankings, discipline, flight rotations and the Wednesday staff meeting all live in one place and feed each other. Mark someone unexcused at PT and the ladder, their profile and the staff meeting slide all update. Fail someone at the inspection line and it's on their profile, their own record and the staff meeting before the LLAB is over.
 
 This README is the user guide. It walks through the site by role:
 
 - **[GMC cadets](#part-2-gmc-cadets)** read the week, sign up, check off suspenses and see their own record.
-- **[POC](#part-3-poc-cadet-staff)** run the week: OPORDs, attendance, evaluations, PFRA, rankings, flights and the staff meeting.
+- **[POC](#part-3-poc-cadet-staff)** run the week: OPORDs, attendance, evaluations, inspections, PFRA, rankings, flights and the staff meeting.
 - **[Cadre](#part-5-cadre)** see everything, review the trends and drive the staff meeting.
 - **[Admins](#part-6-admins)** handle accounts and settings.
 
-> **About the screenshots.** Every screenshot uses made-up sample cadets (names, scores, evaluations, notes and discipline are all invented). No real cadet data appears in this repository.
+> **About the screenshots.** Every screenshot uses made-up sample cadets (names, scores, evaluations, inspections, notes and discipline are all invented). No real cadet data appears in this repository.
 
 ---
 
@@ -36,6 +36,7 @@ This README is the user guide. It walks through the site by role:
   - [PFRA](#pfra)
   - [Rankings](#rankings)
   - [Discipline](#discipline)
+  - [Inspections](#inspections)
   - [Master schedule and writing the OPORD](#master-schedule-and-writing-the-opord)
   - [Tasks for staff](#tasks-for-staff)
   - [Flight commanders](#flight-commanders)
@@ -76,10 +77,10 @@ Every account has one role. The database enforces these rules, not just the menu
 |---|:-:|:-:|:-:|:-:|
 | This week, OPORDs, sign-ups, schedule, flights, resources | Yes | Yes | Yes | Yes |
 | Post suspenses and announcements | Yes | Yes | Yes | Yes |
-| Their own attendance, PFRA and record | Yes | Yes | Yes | Yes |
-| Staff tools: roster, attendance, evaluations, PFRA, rankings, discipline, staff meeting | | Yes | Yes | Yes |
-| Evaluations, observations and discipline for **GMC** cadets | | Yes | Yes | Yes |
-| Evaluations, observations and discipline for **POC** cadets | | | Yes | Yes |
+| Their own attendance, PFRA, inspections and discipline (My record) | Yes | Yes | Yes | Yes |
+| Staff tools: roster, attendance, evaluations, PFRA, rankings, discipline, inspections, staff meeting | | Yes | Yes | Yes |
+| Evaluations, observations, discipline and inspections for **GMC** cadets | | Yes | Yes | Yes |
+| Evaluations, observations, discipline and inspections for **POC** cadets | | | Yes | Yes |
 | Add and edit GMC on the roster | | Yes | Yes | Yes |
 | Add and edit POC on the roster | | | Yes | Yes |
 | Rank GMC | | Yes | Yes | Yes |
@@ -90,13 +91,13 @@ Every account has one role. The database enforces these rules, not just the menu
 
 A few important limits:
 
-- **Cadets never see observations, evaluations of others, discipline or rankings.** A GMC cadet sees only their own attendance and PFRA on **My record**.
+- **Cadets never see observations, evaluations or rankings, or anyone else's discipline or inspections.** On **My record** a GMC cadet sees their own attendance, PFRA, inspections and discipline, and nothing about anyone else.
 - **Observations are for staff eyes only.** A cadet can't read what staff wrote about them.
-- **POC can't see each other's evaluations, observations or discipline.** Only cadre can.
+- **POC can't see each other's evaluations, observations, discipline or inspections.** Only cadre can. (Each POC still sees their own inspections and discipline on My record.)
 
 ### Getting around
 
-The **top bar** holds the pages every cadet uses: **This week**, **OPORD**, **Tasks**, **Schedule**, **Flights**, **Resources** and **My record**. Staff also get **Staff tools**, which opens a second bar: **Overview**, **Roster**, **Attendance**, **Evaluations**, **PFRA**, **Rankings** and **Discipline**. **Staff meeting**, **Import** and **Admin** sit on the right of that second bar.
+The **top bar** holds the pages every cadet uses: **This week**, **OPORD**, **Tasks**, **Schedule**, **Flights**, **Resources** and **My record**. Staff also get **Staff tools**, which opens a second bar: **Overview**, **Roster**, **Attendance**, **Evaluations**, **PFRA**, **Rankings**, **Discipline** and **Inspections**. **Staff meeting**, **Import** and **Admin** sit on the right of that second bar.
 
 **Find a cadet from anywhere.** Staff can press **/** on the keyboard, or click the magnifying glass, and start typing a name. Use the arrow keys to move and **Enter** to open the profile. The dot beside each name is that cadet's latest evaluation color.
 
@@ -182,7 +183,11 @@ Your posts are under **My posts**, where you can edit or delete them.
 
 ### My record
 
-**My record** is your own semester. It shows your PT and LLAB attendance, unexcused count and latest PFRA at the top, and every event with how you were marked underneath.
+**My record** is your own semester. It shows your PT and LLAB attendance, unexcused count, latest PFRA and latest inspection at the top, and every event with how you were marked underneath. Below that:
+
+- **Inspections.** Every uniform inspection this semester: the date and event, the uniform, your score out of 100, pass or fail, what was marked wrong, any comment and who inspected you. It also says how scoring works, so you can check the math (see [Inspections](#inspections)).
+- **Discipline.** Any entries logged for you: the date, the reason and the action taken. *Nothing on file* is what you want to see.
+- **PFRA.** Every test this semester and your score.
 
 ![My record](docs/screenshots/gmc-my-record.jpg)
 
@@ -194,7 +199,7 @@ How attendance percentages work:
 - The goal is **90%**. Below it, staff will be talking to you.
 - **Not taken yet** means staff haven't marked that event. It doesn't count either way.
 
-If a mark looks wrong, talk to your flight commander or the A3 shop. Pending marks usually mean an excusal is still being decided.
+If a mark looks wrong, talk to your flight commander or the A3 shop. Pending marks usually mean an excusal is still being decided. If an inspection result looks wrong, talk to the cadet who inspected you; they (or cadre) can fix it.
 
 ---
 
@@ -207,8 +212,9 @@ POC accounts have everything GMC have (Part 2), plus **Staff tools**. This part 
 **Staff tools → Overview** answers "what's going on this week, and what's waiting on me?" It shows:
 
 - **The numbers.** Active cadets, attendance this week, unexcused absences, cadets who moved up the ladder in the last 7 days, and evaluation follow-ups flagged recently.
-- **To do.** Personal items like *Take attendance for PT 14.1* or *Submit your ranking*, each with an **Open** button.
+- **To do.** Personal items like *Take attendance for PT 14.1*, *Submit your ranking* or *Score inspections for LLAB 14*, each with an **Open** button.
 - **This week's events** and whether attendance has been taken.
+- **Inspections this week.** How many were inspected and passed, and who failed, with their score and what was wrong.
 
 ![Staff overview](docs/screenshots/staff-overview.jpg)
 
@@ -222,12 +228,14 @@ POC accounts have everything GMC have (Part 2), plus **Staff tools**. This part 
 
 - **Add cadet** creates a roster row. POC can add and edit GMC; cadre add and edit POC.
 - **Edit** on a row changes the cadet's details. To take someone off the active roster for a semester, set their status to away and give a reason. Their history is kept.
+- **Last inspection** shows each cadet's latest result (hover for the date and what was wrong). **Inspect** on a row opens the [inspection line](#inspections) with that cadet already picked, and the **Inspections** button at the top opens it for everyone.
 
 **Click a name to open their profile.** The profile is the cadet's whole semester on one page:
 
-- **Tiles.** PT and LLAB attendance with a bar against the goal, unexcused count, latest PFRA with change since their first, evaluation colors, follow-ups and suspenses done.
+- **Tiles.** PT and LLAB attendance with a bar against the goal, unexcused count, latest PFRA with change since their first, evaluation colors, follow-ups, suspenses done and inspections passed (with the latest score).
 - **Evaluations.** Every evaluation as a card, then a table of the SOBs and traits rated below green, by date. A dot means the evaluator left a comment. Click **Show all rated** to see every item.
-- **Comments and observations.** One feed of evaluation comments, observations, ranking notes and discipline, which you can filter.
+- **Comments and observations.** One feed of evaluation comments, observations, ranking notes, discipline and inspection discrepancies, which you can filter.
+- **Inspections.** Every inspection this semester with the score, uniform and what was wrong.
 - **Attendance** for every event.
 
 ![Cadet profile](docs/screenshots/cadet-profile.jpg)
@@ -239,7 +247,7 @@ The buttons along the top:
 - **Semester** switches to an earlier semester.
 - **Add observation** records something you saw at PT, LLAB, in class or around the detachment. Staff and cadre can read it; the cadet can't. Use it often: it's what makes the profile useful at ranking time and at the staff meeting.
 - **New evaluation** opens the evaluation form with this cadet already picked.
-- **More** has **Log a discipline entry** and **Print this profile**, which gives a one-cadet packet for counseling or a board.
+- **More** has **Score an inspection**, **Log a discipline entry** and **Print this profile**, which gives a one-cadet packet for counseling or a board.
 - The small links under the buttons (for example *C/Alvarez →*) step to the previous and next cadet by name.
 
 ### Attendance
@@ -394,7 +402,52 @@ Cadre start ranking cycles (see [Part 5](#part-5-cadre)). POC rankings are visib
 
 ![Discipline log](docs/screenshots/discipline.jpg)
 
-POC see entries for GMC cadets; cadre see everyone.
+POC see entries for GMC cadets; cadre see everyone. Cadets see their own entries on **My record**.
+
+### Inspections
+
+**Inspections** is the uniform inspection line on a phone. It replaces one scoresheet workbook per cadet: you tap only what's wrong, and the score, result and history are worked out for you.
+
+**Set up once,** at the top of the page:
+
+- **Event.** It picks today's LLAB for you, or the most recent LLAB in the last week. Pick another event, or *No event (just the date)* for an inspection outside an LLAB.
+- **Inspector.** Your name, already filled in. It goes on every result you save.
+
+**Then, for each cadet:**
+
+1. The list on the left is the roster in flight order, then by name. Filter by flight or AS level, or type a name. Anyone marked absent at the event is set aside under **Marked absent**, so you don't have to look for them.
+2. Pick a cadet. The **uniform** is already chosen from the uniform of the day and what they wore last (an AS100 last inspected in comparative dress stays in it, since new cadets may not have uniforms yet). Change it if it's wrong.
+3. **Every item starts correct. Tap only what's wrong** (tap again to undo). Items are grouped the same way as the scoresheet: hair, cover, shirt or blouse, trousers, footwear.
+4. Ask the two **knowledge** questions. Tap **Wrong** for any they miss.
+5. Add a **comment** if you want one, then **Save and next** (or press **Enter**). The next cadet in line opens straight away, and the one you saved drops to **Done** with their score.
+
+A banner confirms each save, with **Undo** if you saved the wrong one. If the cadet failed, it also offers **Log discipline**, which opens a discipline entry with the cadet, date and reason already filled in.
+
+**Scoring** (out of 100):
+
+| | Comparative dress | Blues | OCPs |
+|---|:-:|:-:|:-:|
+| Items | 12 | 22 | 20 |
+| Points per item wrong | 6.67 | 3.64 | 4 |
+| Appearance (dress and appearance) | 80 | 80 | 80 |
+| Knowledge: 2 questions × 10 | 20 | 20 | 20 |
+
+- **Appearance** is 80 points split evenly across the uniform's items. Each item marked wrong takes off its share.
+- **Knowledge** is 10 points a question. OCPs now have the same two questions as the other uniforms, so OCP items are worth 4 points each instead of 5.
+- **A fail** is both knowledge questions wrong, or a total under the pass mark (80 unless an admin changes it in [Admin → Settings](#settings-semesters-cutoffs-and-the-ladder)).
+- The score and result are saved with the inspection, so changing the pass mark later doesn't rewrite old results.
+
+Example: a cadet in comparative dress with one item wrong and one question wrong scores 80 − 6.67 + 10 = **83.3**, a pass.
+
+**Results** at the bottom lists everything scored at this event, or switch to the whole semester. It shows the count, how many failed and the average. **Download** at the top of the page exports whichever list is showing, as Excel or CSV. **Edit** on a row reopens that inspection to fix it or delete it.
+
+Who can do what:
+
+- POC inspect and see GMC; cadre inspect and see everyone.
+- Whoever scored an inspection, and cadre, can edit or delete it.
+- Every cadet sees their own results on **My record**.
+
+Results also show on the cadet's profile, on the roster, on the Overview and in the staff meeting's [Inspections section](#the-sections).
 
 ### Master schedule and writing the OPORD
 
@@ -478,14 +531,15 @@ The rail on the left lists the sections, with a badge for anything that needs at
 | 02 | **OPORD** | The debriefed week's events, with time, place, uniform and percent attended | An event for who was there and who wasn't, its sign-ups and details. *Open OPORD ↗* opens the document. |
 | 03 | **Attendance** | Three views. *Ladder*: unexcused PT and LLAB rungs, with each cadet in place. *This week*: each event's breakdown. *Semester*: absences at every event, plus who is below the 90% goal. | A name for the cadet drawer; a bar for the cadets behind it |
 | 04 | **Discipline** | This week's entries, and repeat names this semester | A name. *Log an entry* adds one without leaving the meeting. |
-| 05 | **Evaluations** | Green / yellow / red by AS level, *dated this week* or *latest to date*, and the SOBs most often rated below green | A name for their evaluations; an SOB for who struggled with it and what evaluators wrote |
-| 06 | **PFRA** | Average, how many have a score, how many are below the cutoff or top; a histogram; the below-cutoff and most-improved lists | A bar for the cadets in it; a name for their history |
-| 07 | **Ops debrief** | Week's events, plus typed strengths, weaknesses, lessons learned / action items, highlights, GMC SOB evaluation and wellness | Event names |
-| 08 | **AARs** | One card per after-action report | |
-| 09 | **Upcoming week** | Next week's OPORD (published or draft), plus "also coming up" | Events |
-| 10 | **Roadblocks** | One line per directorate (A1 … A9, Wing Staff); raised ones are highlighted | |
-| 11 | **Other business** | Anything else, as titled cards | |
-| 12 | **Questions** | Closing slide | |
+| 05 | **Inspections** | Inspected, passed, failed and average score this week; who failed this week; who has failed more than once this semester; the most common discrepancies | A name for the cadet drawer; a discrepancy for everyone marked down on it |
+| 06 | **Evaluations** | Green / yellow / red by AS level, *dated this week* or *latest to date*, and the SOBs most often rated below green | A name for their evaluations; an SOB for who struggled with it and what evaluators wrote |
+| 07 | **PFRA** | Average, how many have a score, how many are below the cutoff or top; a histogram; the below-cutoff and most-improved lists | A bar for the cadets in it; a name for their history |
+| 08 | **Ops debrief** | Week's events, plus typed strengths, weaknesses, lessons learned / action items, highlights, GMC SOB evaluation and wellness | Event names |
+| 09 | **AARs** | One card per after-action report | |
+| 10 | **Upcoming week** | Next week's OPORD (published or draft), plus "also coming up" | Events |
+| 11 | **Roadblocks** | One line per directorate (A1 … A9, Wing Staff); raised ones are highlighted | |
+| 12 | **Other business** | Anything else, as titled cards | |
+| 13 | **Questions** | Closing slide | |
 
 ![Meeting overview in present mode](docs/screenshots/meeting-present.jpg)
 
@@ -511,9 +565,9 @@ The rail on the left lists the sections, with a badge for anything that needs at
 
 Click any **cadet name** and a drawer slides in with their semester at a glance:
 
-- PT, LLAB and unexcused counts, PFRA, evaluations and discipline.
+- PT, LLAB and unexcused counts, PFRA, evaluations, inspections and discipline.
 - An attendance strip, one square per event.
-- Their latest three evaluations (*did well* and *focus on*).
+- Their latest three evaluations (*did well* and *focus on*) and latest three inspections.
 - Discipline and observations.
 
 From the drawer you can:
@@ -576,7 +630,7 @@ Cadre accounts see everything POC see, **plus POC cadets' evaluations, observati
   Set the cycle's status to *Closed* when the board is done, so lists can't change.
 - **Add and edit POC** on the roster.
 - **Delete attendance events and PFRA tests.** Deleting a PFRA test also deletes every score in it. Deletes ask first and can't be undone.
-- **Edit anyone's evaluations.**
+- **Edit anyone's evaluations and inspections.**
 - **Step in on any flight rotation.**
 
 ### A suggested weekly review (10 minutes)
@@ -586,7 +640,8 @@ Cadre accounts see everything POC see, **plus POC cadets' evaluations, observati
 3. **Evaluations → Green / Yellow / Red** for the latest LLAB. Open anyone red or tagged **follow-up**, and check that a POC is on it.
 4. **Evaluations → By SOB.** Look for a skill the whole class is weak on, and feed it into next week's LLAB plan.
 5. **PFRA.** Check who is below the cutoff before the next test.
-6. **Add observations** as you go. The profile is only as good as what's written in it.
+6. **Inspections → Results → semester.** Look for anyone failing more than once, and for a discrepancy the whole class keeps getting.
+7. **Add observations** as you go. The profile is only as good as what's written in it.
 
 ### In the staff meeting
 
@@ -595,6 +650,7 @@ Let POC drive the deck while you click. The most useful things to click:
 - **A name** on the ladder or below the goal, for their whole semester in one drawer. Type an observation there if you want it on record.
 - **An SOB** in Evaluations, to see who struggled with it and what evaluators wrote.
 - **A PFRA bar**, to see who is in it.
+- **A discrepancy** in Inspections, to see who was marked down on it.
 - **An event** in the OPORD section, to see who wasn't there.
 
 ---
@@ -644,6 +700,7 @@ Further down the same tab:
 
 - **PFRA: flag below** and **highlight at or above.** These are the red and orange lines on the PFRA chart, used everywhere scores are flagged.
 - **Attendance goal (%).** The line on attendance bars and the "below goal" lists.
+- **Inspection pass mark (out of 100).** Below it is a fail (80 by default). It applies to inspections saved from then on; earlier results keep the mark they were scored against.
 - **Unexcused PT ladder** and **Unexcused LLAB ladder.** One rung per line, as `count | action`. Edit the wording to match current policy. **Back to defaults** restores the original.
 
 ![Detachment settings](docs/screenshots/admin-settings.jpg)
@@ -696,6 +753,7 @@ This is how a normal OPORD week runs through the site.
 | **Every day** | Cadets | **This week**: what's on, what's due, sign up, check off suspenses. |
 | **At PT** | Whoever takes attendance | **Attendance → Take attendance** from a phone. Mark everyone present, then fix the exceptions. |
 | **At LLAB** | Attendance | Same as PT. |
+| | Inspectors | **Staff tools → Inspections** from a phone. Check the event, then tap what's wrong and **Save and next** down the line. |
 | | Evaluators | **New evaluation** for each cadet you're assigned, the same day while it's fresh. |
 | **After a PFRA** | PFRA team | **PFRA → New test**, then enter scores. |
 | **As things happen** | All staff | **Add observation** on profiles; **Discipline → Add entry** for incidents; set **Pending** marks to Excused or Unexcused once decided. |
@@ -715,6 +773,9 @@ Your account doesn't have a role yet. Ask the admin.
 
 **My attendance looks wrong.**
 Open **My record** to see how each event was marked. *Not taken yet* doesn't count. If a mark is wrong, tell your flight commander or the A3. Staff can fix it in seconds.
+
+**How was my inspection scored?**
+Open **My record → Inspections**. It lists what was marked wrong on each one and explains the math: 80 points for appearance, split evenly across the uniform's items, and 10 for each of the two knowledge questions. Both questions wrong, or a score under 80, is a fail.
 
 **Why isn't my position showing on This week?**
 Either your flight commander hasn't filled in this week yet, or your account isn't linked to your roster row. Ask the admin to check **Admin → Accounts**.

@@ -1,6 +1,6 @@
 // Cadet profile: one page with everything staff know about a cadet for a semester (or all of them):
 // attendance, PFRA, every evaluation with a trait-by-evaluation grid, rankings, flight positions,
-// suspenses, and one feed of comments, observations, ranking notes and discipline.
+// suspenses, inspections, and one feed of comments, observations, ranking notes, inspections and discipline.
 import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, settingsFor, detName, multiDet, termsFor, termOf, statusTag, tokensOf, aimedAt } from "../lib/data.js";
 import { esc, toast, fs, f1, signed, fmtDay, fmtDayY, by, pct, plural, today } from "../lib/util.js";
 import { editDialog, confirmDialog, menu, mi } from "../lib/ui.js";
@@ -9,13 +9,14 @@ import { cadetDialog, deleteCadet } from "./roster.js";
 import { placementsFor, rangeTxt } from "./rankings.js";
 import { discDialog } from "./discipline.js";
 import { noteRecent } from "../lib/finder.js";
+import { resultPill, uniformName, marksText, UNIFORMS } from "../lib/inspect.js";
 
 const COLOR = { green: "var(--green)", yellow: "#E2A400", red: "var(--red)" };
-const FEED = { all: "All", eval: "Evaluations", note: "Observations", rank: "Rankings", disc: "Discipline" };
+const FEED = { all: "All", eval: "Evaluations", note: "Observations", insp: "Inspections", rank: "Rankings", disc: "Discipline" };
 let feedKind = "all", showAllItems = false;
 
 export async function render(el, r) {
-  await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "evaluations", "eval_items", "cadet_notes", "discipline", "det_settings", "profiles", "tasks", "task_done", "flight_roles");
+  await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "evaluations", "eval_items", "cadet_notes", "discipline", "det_settings", "profiles", "tasks", "task_done", "flight_roles", "inspections");
   const c = T("cadets").find((x) => x.id === r.args[0]);
   if (!c) { el.innerHTML = `<div class="panel empty">Cadet not found. <a href="#/roster">Roster</a></div>`; return; }
   noteRecent(c.id);
@@ -57,6 +58,8 @@ export async function render(el, r) {
   const follow = ev.filter((e) => e.follow_up !== "none");
   const notes = sens ? T("cadet_notes").filter((n) => n.cadet_id === c.id && inT(n.created_at.slice(0, 10))) : [];
   const disc = sens ? T("discipline").filter((d) => d.cadet_id === c.id && inT(d.incident_date)) : [];
+  const insp = sens ? T("inspections").filter((i) => i.cadet_id === c.id && inT(i.inspection_date)).sort(by((i) => i.inspection_date + i.created_at)) : [];
+  const lastI = insp[insp.length - 1], inspFails = insp.filter((i) => !i.passed).length;
 
   // ---- positions and suspenses
   const roles = T("flight_roles").filter((x) => x.cadet_id === c.id && inT(x.week_start)).sort(by((x) => x.week_start));
@@ -77,7 +80,7 @@ export async function render(el, r) {
   const evBar = ev.length ? `<i class="pk-bar">${["green", "yellow", "red"].map((k) => (nCol[k] ? `<i style="flex:${nCol[k]};background:${COLOR[k]}" title="${nCol[k]} ${RATING[k].label.toLowerCase()}"></i>` : "")).join("")}</i>` : "";
   const lastF = follow[follow.length - 1];
 
-  const more = (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
+  const more = (sens && c.status === "active" ? mi("", "Score an inspection", { href: `#/inspections?cadet=${c.id}` }) : "") + (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
     + (isCadre() || c.tier === "GMC" ? "<hr>" + mi('id="edit"', "Edit details (class, flight, status)") : "") + (isCadre() ? mi('id="del"', "Delete cadet", { danger: true }) : "");
   el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">&larr; Roster</a>
       <label class="pf-term">Semester <select id="term">${terms.map((t, i) => `<option value="${i}"${i === ti ? " selected" : ""}>${esc(t.name)}${i === curIdx ? " (now)" : ""}</option>`).join("")}<option value="all"${all ? " selected" : ""}>All semesters</option></select></label>
@@ -95,6 +98,7 @@ export async function render(el, r) {
       ${tile("PFRA", p.latest == null ? "None" : fs(p.latest), p.latest == null ? "No complete score" : `${p.delta != null ? `<b class="${p.delta > 0 ? "pos" : p.delta < 0 ? "neg" : ""}">${signed(p.delta)}</b> since first · ` : ""}pass is ${s.pfa_pass}`, p.latest != null && p.latest < s.pfa_pass ? "bad" : "")}
       ${sens ? tile("Evaluations", String(ev.length), ev.length ? ["green", "yellow", "red"].map((k) => `${nCol[k]} ${RATING[k].label.toLowerCase()}`).join(" · ") : `None ${scope}`, nCol.red ? "bad" : nCol.yellow ? "warn" : "", evBar) : ""}
       ${sens ? tile("Follow-ups", String(follow.length), lastF ? `Latest: ${esc(lastF.follow_up)}, ${esc(fmtDay(lastF.eval_date))}` : "None recommended", follow.some((e) => e.follow_up === "significant") ? "bad" : follow.length ? "warn" : "") : ""}
+      ${sens ? tile("Inspections", insp.length ? `${insp.length - inspFails}/${insp.length}` : "None", lastI ? `Latest ${lastI.passed ? "pass" : "fail"} ${fs(+lastI.score)} · ${esc(lastI.event_label || fmtDay(lastI.inspection_date))}${inspFails ? ` · ${inspFails} failed` : ""}` : `None ${scope}`, lastI && !lastI.passed ? "bad" : inspFails ? "warn" : "") : ""}
       ${prof && susp.length ? tile("Suspenses", `${susp.filter((t) => doneSet.has(t.id)).length}/${susp.length}`, late.length ? plural(late.length, "overdue", "overdue") : "None overdue", late.length ? "bad" : "") : ""}
     </div>
     <div id="rk"></div>
@@ -106,6 +110,7 @@ export async function render(el, r) {
       </div>
       <aside class="pf-side">
         ${pfraPanel(P, p, s)}
+        ${sens ? inspPanel(c, insp, scope) : ""}
         <section class="panel"><h2>Flight positions</h2>${roles.length ? `<table class="t"><tbody>${roles.map((x) => `<tr><td class="nowrap mono small">${esc(fmtDay(x.week_start))}</td><td><b>${esc(x.position)}</b></td><td class="mut small">${esc(x.flight)}</td></tr>`).join("")}</tbody></table>` : `<p class="mut small" style="margin:0">None ${scope}. <a href="#/flights">Rotation</a></p>`}</section>
         ${prof ? `<section class="panel"><h2>Suspenses</h2>${susp.length ? `<ul class="pf-sus">${susp.map((t) => { const d = doneSet.has(t.id), o = !d && t.due && t.due < now; return `<li class="${d ? "done" : o ? "late" : ""}"><span>${d ? "Done" : o ? "Overdue" : "Open"}</span>${esc(t.title)}${t.due ? ` <small>due ${esc(fmtDay(t.due))}</small>` : ""}</li>`; }).join("")}</ul>` : `<p class="mut small" style="margin:0">None aimed at this cadet ${scope}.</p>`}<p class="small" style="margin:10px 0 0"><a href="#/tasks">Tracker &rarr;</a></p></section>` : ""}
       </aside>
@@ -116,6 +121,8 @@ export async function render(el, r) {
     ...ev.map((e) => ({ k: "eval", d: e.eval_date, t: e.created_at, e })),
     ...notes.map((n) => ({ k: "note", d: n.created_at.slice(0, 10), t: n.created_at, n })),
     ...disc.map((x) => ({ k: "disc", d: x.incident_date, t: x.incident_date, x })),
+    // Inspections that found something: a discrepancy, a missed question, a comment or a fail.
+    ...insp.filter((i) => !i.passed || i.missed || (i.marks || []).length || i.comments).map((i) => ({ k: "insp", d: i.inspection_date, t: i.created_at, i })),
   ];
   const drawFeed = () => {
     const box = el.querySelector("#feed"); if (!box) return;
@@ -196,6 +203,10 @@ function feedItem(f, items) {
   if (f.k === "rank") {
     return `<article class="fe" style="--c:var(--orange)"><header><span class="fe-k">Ranking</span><span>${esc(f.cy.name)} · ${esc(f.n.by)}${f.n.by !== f.n.group ? ` · ${esc(f.n.group)}` : ""}</span><span class="fe-r"><a class="no-print" href="#/rankings/${f.cy.id}">Open</a></span></header><p>${esc(f.n.text)}</p></article>`;
   }
+  if (f.k === "insp") {
+    const i = f.i;
+    return `<article class="fe" style="--c:${i.passed ? "var(--navy-ink)" : "var(--red)"}"><header><span class="fe-k">Inspection</span><span>${esc(fmtDayY(i.inspection_date))}${i.event_label ? ` · ${esc(i.event_label)}` : ""} · ${esc(uniformName(i.uniform))} · ${esc(i.inspector_label)}</span><span class="fe-r">${resultPill(i)}</span></header><p>${esc(marksText(i))}</p>${i.comments ? `<p class="mut">${esc(i.comments)}</p>` : ""}</article>`;
+  }
   const x = f.x;
   return `<article class="fe" style="--c:var(--red)"><header><span class="fe-k">Discipline</span><span>${esc(fmtDayY(x.incident_date))}${x.opord ? ` · OPORD ${esc(x.opord)}` : ""}</span><span class="fe-r"><a class="no-print" href="#/discipline">Log</a></span></header><p><b>${esc(x.reason || "")}</b>${x.action ? ` &rarr; ${esc(x.action)}` : ""}</p></article>`;
 }
@@ -213,6 +224,13 @@ function attPanel(c, counted, A, at, termName) {
     ${off.length ? `<table class="t"><thead><tr><th>Date</th><th>Event</th><th>Status</th><th>Note</th></tr></thead><tbody>${off.map(({ e, a }) => `<tr data-href="#/attendance/event/${e.id}"><td class="nowrap">${esc(fmtDay(e.event_date))}</td><td>${esc(e.name)}</td><td><span class="chip ${ATT[a.status].cls}">${ATT[a.status].label}</span></td><td class="mut small">${esc(a.note || "")}</td></tr>`).join("")}</tbody></table>` : kinds.length && nt < counted.length ? `<p class="mut small" style="margin:0">Present at every event taken so far.</p>` : ""}
     ${nt && kinds.length ? `<p class="mut small" style="margin:8px 0 0">${plural(nt, "event")} not taken yet for this cadet.</p>` : ""}
   </section>`;
+}
+
+// ------------------------------------------------------------------ inspections
+function inspPanel(c, insp, scope) {
+  const act = c.status === "active" ? `<p class="small no-print" style="margin:10px 0 0"><a href="#/inspections?cadet=${c.id}">Score an inspection &rarr;</a></p>` : "";
+  if (!insp.length) return `<section class="panel"><h2>Inspections</h2><p class="mut small" style="margin:0">None ${scope}.</p>${act}</section>`;
+  return `<section class="panel"><h2>Inspections</h2><table class="t"><tbody>${[...insp].reverse().map((i) => `<tr title="${esc(marksText(i) + (i.comments ? " · " + i.comments : ""))}"><td class="nowrap">${esc(fmtDay(i.inspection_date))}<br><small class="mut">${esc(i.event_label || "")}</small></td><td class="small">${esc(UNIFORMS[i.uniform] ? UNIFORMS[i.uniform].short : i.uniform)}${(i.marks || []).length || i.missed ? `<br><small class="mut">${esc(marksText(i))}</small>` : ""}</td><td class="num">${resultPill(i)}</td></tr>`).join("")}</tbody></table>${act}</section>`;
 }
 
 // ------------------------------------------------------------------ PFRA
