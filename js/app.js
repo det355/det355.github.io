@@ -54,6 +54,7 @@ const ROUTES = {
   account: { mod: "account", sec: "me", label: "Password", who: "any", kw: "change password" },
   import: { mod: "import", sec: "settings", label: "Import", kw: "upload spreadsheet excel csv" },
   admin: { mod: "admin", sec: "settings", label: "Admin", who: "admin", kw: "accounts users logins roles units detachments evaluation items" },
+  tours: { mod: "tours", sec: "settings", label: "Welcome tour", kw: "walkthrough walk through onboarding new account help gmc poc tour" },
   terms: { mod: "terms", sec: "terms", label: "Tiger terms", who: "member", kw: "glossary acronyms words" },
 };
 

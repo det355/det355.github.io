@@ -1906,3 +1906,11 @@ dialog.tour p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.5}
 .ib.tour-hl{box-shadow:0 0 0 2px var(--orange)}
 @media (max-width:959px){dialog.tour{inset:auto 16px calc(84px + env(safe-area-inset-bottom)) 16px;width:auto;max-width:none}}
 @media print{dialog.tour{display:none}}
+/* Settings > Welcome tour */
+.tr-c{display:flex;flex-direction:column}
+.tr-c h2{margin-bottom:4px}
+.tr-s{list-style:none;margin:14px 0 18px;padding:0;flex:1}
+.tr-s li{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line2);font-size:14.5px}
+.tr-s .ic{width:18px;height:18px;color:var(--muted)}
+.tr-c .btn{align-self:flex-start}
+.trs>.panel{margin:0}

@@ -71,7 +71,7 @@ There is no self sign-up. If you don't have an account, or you've forgotten your
 
 **Change your password the first time you sign in.** Click your name at the bottom of the menu (on a phone, tap **Me**) and choose **Change password**. **Sign out** is in the same place. Use it on any shared computer.
 
-The first time you sign in, a short **welcome tour** walks through the menu, one stop at a time, lighting up each part as it goes. Skip it if you like; **Welcome tour** in the same account menu runs it again whenever you want.
+The first time you sign in, a short **welcome tour** walks through the menu, one stop at a time, lighting up each part as it goes. There are two: GMC cadets get the **GMC tour** (the week, sign-ups, suspenses, My record) and POC, cadre and admins get the **POC tour** (attendance, taskings, staff tools, the staff meeting). Skip it if you like; **Welcome tour** in the same account menu runs yours again whenever you want. Staff can take either one from **Settings → Welcome tour**, to see exactly what a new cadet sees.
 
 ![The welcome tour](docs/screenshots/welcome-tour.jpg)
 
