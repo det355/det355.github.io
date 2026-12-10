@@ -14,7 +14,7 @@ export async function render(el) {
     T("inspections").forEach((i) => { const l = lastInsp[i.cadet_id]; if (!l || i.inspection_date + i.created_at > l.inspection_date + l.created_at) lastInsp[i.cadet_id] = i; });
     const list = applyFilter(all, st).sort(by((c) => (c.school || "~") + "|" + c.last_name + "|" + c.first_name));
     const active = all.filter((c) => c.status === "active"), away = all.filter((c) => c.status === "inactive");
-    el.innerHTML = pageHead("Roster", `${active.length} active cadets: ${active.filter((c) => c.tier === "GMC").length} GMC and ${active.filter((c) => c.tier === "POC").length} POC.${away.length ? ` ${away.length} away this semester.` : ""} Click a name for their profile.`,
+    el.innerHTML = pageHead("People", `${active.length} active cadets: ${active.filter((c) => c.tier === "GMC").length} GMC and ${active.filter((c) => c.tier === "POC").length} POC.${away.length ? ` ${away.length} away this semester.` : ""} Click a name for their profile.`,
       `${exportButtons("roster", mi("", "Import from a spreadsheet", { href: "#/import" }))}<a class="btn" href="#/inspections">Inspections</a><button class="btn primary" id="add">Add cadet</button>`) +
       filterBar(all, st) +
       `<div class="panel tablewrap">${list.length ? `<table class="t"><thead><tr><th>Name</th><th>AS</th><th>School</th><th>Flight</th><th>Squadron</th>${multiDet() ? "<th>Det</th>" : ""}<th>Last inspection</th><th>Status</th><th></th></tr></thead><tbody>

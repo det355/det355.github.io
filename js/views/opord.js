@@ -30,8 +30,8 @@ function list(el) {
   const now = weekStart(today());
   const next = [now, addDays(now, 7), addDays(now, 14)].find((w) => !opordFor(det, w));
   el.innerHTML = pageHead("OPORDs", isStaff() ? "Write the week's OPORD, publish it, print it." : "The detachment's operations orders, newest first.",
-    isStaff() && next ? `<a class="btn primary" href="#/opord/new?week=${next}">Write the OPORD for ${esc(fmtDay(next))}</a>` : "",
-    isStaff() ? "<p>A draft is only visible to staff. Publishing puts it on everyone's This week page, opens sign-ups, and adds its mandatory events to attendance (voluntary ones don't count). Print turns it into the OPORD document.</p>" : "") +
+    `<a class="btn" href="#/calendar">${icon("back")}Calendar</a>${isStaff() && next ? `<a class="btn primary" href="#/opord/new?week=${next}">Write the OPORD for ${esc(fmtDay(next))}</a>` : ""}`,
+    isStaff() ? "<p>A draft is only visible to staff. Publishing puts it in everyone's Calendar as that week's brief, opens sign-ups, and adds its mandatory events to attendance (voluntary ones don't count). Print turns it into the OPORD document.</p>" : "") +
     (os.length ? `<div class="panel tablewrap"><table class="t"><thead><tr><th>OPORD</th><th>Week</th><th>Title</th><th class="num">Events</th><th></th></tr></thead><tbody>
       ${os.map((o) => { const n = T("opord_events").filter((e) => e.opord_id === o.id).length; return `<tr data-href="#/opord/${o.id}" tabindex="0"><td class="rk" style="text-align:left">${o.number}</td><td class="nowrap">${esc(fmtDay(o.week_start))} to ${esc(fmtDay(addDays(o.week_start, 6)))}${o.week_start === now ? ' <span class="tag good">this week</span>' : ""}</td><td>${esc(o.title || "")}</td><td class="num">${n}</td><td class="num">${o.published ? `<span class="tag good">Published</span>` : `<span class="tag warn">Draft</span>`}</td></tr>`; }).join("")}
       </tbody></table></div>`
@@ -189,7 +189,7 @@ function editor(el, o, weekArg) {
   const draw = () => {
     const s = sched(st.o.week_start);
     const missing = s.filter((x) => !st.evs.some((e) => e.name.trim().toLowerCase() === x.name.trim().toLowerCase() && e.event_date === x.event_date));
-    el.innerHTML = pageHead(o ? `Edit OPORD ${st.o.number}` : `Write OPORD ${st.o.number}`, `Type it once: cadets read it on Today and This week and sign up there, and Print makes the OPORD document. ${o ? "" : "It starts from the master schedule, with times and places from the last OPORD."}`,
+    el.innerHTML = pageHead(o ? `Edit OPORD ${st.o.number}` : `Write OPORD ${st.o.number}`, `Type it once: cadets read it on Today and in the Calendar and sign up there, and Print makes the OPORD document. ${o ? "" : "It starts from the master schedule, with times and places from the last OPORD."}`,
       `<a class="btn" href="${o ? `#/opord/${o.id}` : "#/opord"}">Cancel</a>`) + `
     <form id="of" autocomplete="off">
       <div class="panel section"><h2>The order</h2><div class="form">
@@ -203,7 +203,7 @@ function editor(el, o, weekArg) {
       </div></div>
       <div class="panel section"><h2>Events · ${st.evs.length}</h2>
         <div class="ees">${st.evs.map(evHTML).join("") || `<p class="mut">No events yet.</p>`}</div>
-        <div class="toolbar" style="margin:14px 0 0"><button type="button" class="btn" id="addEv">${icon("plus")}Add event</button>${missing.length ? `<button type="button" class="btn" id="fill">+ Add ${plural(missing.length, "event")} from the master schedule</button>` : ""}</div></div>
+        <div class="toolbar" style="margin:14px 0 0"><button type="button" class="btn" id="addEv">${icon("plus")}Add event</button>${missing.length ? `<button type="button" class="btn" id="fill">${icon("plus")}Add ${plural(missing.length, "event")} from the master schedule</button>` : ""}</div></div>
       <div class="savebar"><span class="st" id="st">${o ? (o.published ? "Published. Saving updates what cadets see." : "Draft. Only staff can see it.") : "Not saved yet."}</span><span class="sp" style="flex:1"></span>
         <button type="submit" class="btn" data-pub="0">Save${o && o.published ? "" : " draft"}</button>${o && o.published ? "" : `<button type="submit" class="btn primary" data-pub="1">Save and publish</button>`}</div>
     </form>`;

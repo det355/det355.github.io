@@ -69,7 +69,7 @@ export async function render(el) {
         <section class="panel"><div class="ph2"><h2>Waiting on you${needs.length ? ` <span class="cnt hot">${needs.length}</span>` : ""}</h2><a href="#/todo">My to-do</a></div>
           ${needs.length ? `<div class="wo">${first.map((x) => x.html).join("")}</div>${needs.length > first.length ? `<p class="wo-more"><a href="#/todo">${needs.length - first.length} more in My to-do</a></p>` : ""}`
             : `<p class="wo-none">${icon("check")}<span><b>Nothing needs you right now.</b>New suspenses and taskings show up here.</span></p>`}</section>
-        <section class="panel"><div class="ph2"><h2>This week</h2><a href="#/week">Calendar</a></div>
+        <section class="panel"><div class="ph2"><h2>This week</h2><a href="#/calendar">Calendar</a></div>
           ${!o1 && thisWeek.length ? `<p class="note">The OPORD for this week isn't out yet. This is the master schedule.</p>` : ""}
           ${agenda(thisWeek, counts)}</section>
       </div>
@@ -102,7 +102,7 @@ function nextCard(e, counts) {
       <h2 id="nxH"><span>Next up:</span> ${esc(e.name || "Untitled event")}</h2>
       <p class="nx-w">${esc(when)}${when.includes(" ") ? "" : `, ${esc(fmtDay(e.event_date))}`}${e.opord_id && e.mandatory === false ? " · voluntary" : ""}</p>
       ${meta ? `<ul class="nx-m">${meta}</ul>` : ""}
-      <div class="nx-a">${su}<a class="btn" href="#/week">The whole week</a></div>
+      <div class="nx-a">${su}<a class="btn" href="#/calendar">The whole week</a></div>
     </div>${SHARK}</section>`;
 }
 

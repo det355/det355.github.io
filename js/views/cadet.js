@@ -20,7 +20,7 @@ let feedKind = "all", showAllItems = false;
 export async function render(el, r) {
   await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "evaluations", "eval_items", "cadet_notes", "discipline", "det_settings", "profiles", "tasks", "task_done", "flight_roles", "inspections");
   const c = T("cadets").find((x) => x.id === r.args[0]);
-  if (!c) { el.innerHTML = `<div class="panel empty">Cadet not found. <a href="#/roster">Roster</a></div>`; return; }
+  if (!c) { el.innerHTML = `<div class="panel empty">Cadet not found. <a href="#/roster">People</a></div>`; return; }
   noteRecent(c.id);
   const sens = canSeeSensitive(c);
   const s = settingsFor(c.detachment_id);
@@ -85,7 +85,7 @@ export async function render(el, r) {
   const jobs = S.missing.jobs ? [] : positionsOf(c.id, c.detachment_id);
   const more = (jobsAccess() ? mi("", "Task them", { href: `#/todo?task=${c.id}` }) + mi("", "Their taskings and POAM", { href: `#/poam?who=${c.id}` }) + "<hr>" : "") + (sens && c.status === "active" ? mi("", "Score an inspection", { href: `#/inspections?cadet=${c.id}` }) : "") + (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
     + (isCadre() || c.tier === "GMC" ? "<hr>" + mi('id="edit"', "Edit details (class, flight, status)") : "") + (isCadre() ? mi('id="del"', "Delete cadet", { danger: true }) : "");
-  el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">${icon("back")}Roster</a>
+  el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">${icon("back")}People</a>
       <label class="pf-term">Semester <select id="term">${terms.map((t, i) => `<option value="${i}"${i === ti ? " selected" : ""}>${esc(t.name)}${i === curIdx ? " (now)" : ""}</option>`).join("")}<option value="all"${all ? " selected" : ""}>All semesters</option></select></label>
       <span class="sp"></span>${menu("More", more)}
       ${sens ? `<button class="btn" id="addNote">Add observation</button><a class="btn primary" href="#/evals/new?cadet=${c.id}">New evaluation</a>` : ""}</div>

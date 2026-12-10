@@ -39,16 +39,12 @@ export async function render(el, r) {
   const name = who ? personLabel(who, det) : node ? node.title : "Whole wing";
   const late = scope.filter((t) => isOpen(t) && lateBy(t)).length;
 
-  el.innerHTML = pageHead("POAMs", "Plans of action: every tasking in motion, by office. Pick an office to see its POAM.",
-    `<input type="search" id="pq" placeholder="Search tasks and people" value="${esc(q)}" aria-label="Search tasks and people">
+  el.innerHTML = pageHead("POAMs by office", "Plans of action: every tasking in motion. Pick an office to see its POAM; an office includes the offices under it.",
+    `<select id="po" class="poam-sel" aria-label="Office"><option value="">Whole wing (${base.filter(isOpen).length} open)</option>${offices.map((n) => `<option value="${n.id}"${off === n.id ? " selected" : ""}>${" ".repeat(dep(n))}${esc(n.title)}${openN(n.id) ? ` (${openN(n.id)} open)` : ""}</option>`).join("")}</select>
+     <input type="search" id="pq" placeholder="Search tasks and people" value="${esc(q)}" aria-label="Search tasks and people">
      <span class="seg" role="group" aria-label="Show">${[["open", "Open"], ["done", "Done"], ["all", "All"]].map(([k, l]) => `<button data-show="${k}" aria-pressed="${show === k}">${l}</button>`).join("")}</span>
      ${menu("Download", mi('data-export="xlsx"', "Excel spreadsheet (.xlsx)") + mi('data-export="csv"', "CSV file"))}`) + `
-    <div class="poam">
-      <nav class="poam-o panel" aria-label="Offices">
-        <button type="button" data-o="" class="${!off && !who ? "on" : ""}"><span>Whole wing</span><b>${base.filter(isOpen).length}</b></button>
-        ${offices.map((n) => `<button type="button" data-o="${n.id}" class="c-${n.cc}${off === n.id ? " on" : ""}" style="--d:${dep(n)}"><span>${esc(n.title)}</span><b>${openN(n.id) || ""}</b></button>`).join("")}
-      </nav>
-      <select id="po" class="poam-sel" aria-label="Office"><option value="">Whole wing</option>${offices.map((n) => `<option value="${n.id}"${off === n.id ? " selected" : ""}>${" ".repeat(dep(n))}${esc(n.title)}</option>`).join("")}</select>
+    <div class="poam solo">
       <div class="poam-b">
         <div class="poam-h"><div><h2 class="poam-name">${who ? "Taskings for " : ""}${esc(name)}</h2>
           ${node ? `<p class="mut small">${esc(node.holders.map((h) => h.label).join(", ") || "Open")}${node.kids.length ? ` · with the ${plural(members.get(node.id).size, "person", "people")} under it` : ""}</p>` : ""}
@@ -68,7 +64,6 @@ export async function render(el, r) {
       </div>
     </div>`;
 
-  el.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => { office = b.dataset.o || null; if (who) location.hash = "#/poam"; else render(el, r); }));
   el.querySelector("#po").onchange = (e) => { office = e.target.value || null; if (who) location.hash = "#/poam"; else render(el, r); };
   el.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { show = b.dataset.show; render(el, r); }));
   const qi = el.querySelector("#pq");

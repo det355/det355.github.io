@@ -12,7 +12,7 @@ import { MARK, SHARK } from "./lib/art.js";
 const SECTIONS = {
   today: { label: "Today", icon: "today", home: "" },
   todo: { label: "To-do", icon: "todo", home: "todo" },
-  cal: { label: "Calendar", icon: "cal", home: "week" },
+  cal: { label: "Calendar", icon: "cal", home: "calendar" },
   wing: { label: "Wing", icon: "wing", home: "org" },
   jobs: { label: "Taskings", icon: "clip", home: "poam" },
   staff: { label: "Staff tools", icon: "grid", home: "staff" },
@@ -28,15 +28,16 @@ const ROUTES = {
   "": { mod: "today", sec: "today", label: "Today", who: "member", kw: "home next up waiting" },
   todo: { mod: "todo", sec: "todo", label: "My to-do", who: "member", kw: "suspenses taskings my jobs waiting on me" },
   tasks: { mod: "tasks", sec: "todo", label: () => (isStaff() ? "Posts & tracker" : "My posts"), who: "member", kw: "posts announcements suspense tracker staff to-do new post" },
-  week: { mod: "week", sec: "cal", label: "This week", who: "member", kw: "sign-ups signups uod events plan" },
-  opord: { mod: "opord", sec: "cal", label: "OPORDs", who: "member", kw: "operations order weekly" },
-  schedule: { mod: "schedule", sec: "cal", label: "Master schedule", who: "member", kw: "semester calendar dates events" },
+  calendar: { mod: "calendar", sec: "cal", label: "Calendar", who: "member", kw: "this week semester master schedule sign-ups signups uod events dates plan" },
+  opord: { mod: "opord", sec: "cal", parent: "calendar", find: "OPORDs", who: "member", kw: "operations order weekly week brief" },
+  week: { to: "calendar" }, // This week and the master schedule are the Calendar's two views now
+  schedule: { to: "calendar?view=semester" },
   org: { mod: "org", sec: "wing", label: "Org chart", who: "member", kw: "positions chain of command jobs" },
   flights: { mod: "flights", sec: "wing", label: "Flights", who: "member", kw: "flight positions flt/cc guidon" },
   resources: { mod: "resources", sec: "wing", label: "Resources", who: "member", kw: "links documents forms handbook" },
-  roster: { mod: "roster", sec: "wing", label: "Roster", kw: "cadets people list" },
+  roster: { mod: "roster", sec: "wing", label: "People", kw: "roster cadets people list" },
   cadet: { mod: "cadet", sec: "wing", parent: "roster" },
-  poam: { mod: "poam", sec: "jobs", label: "POAMs", who: "jobs", kw: "plan of action milestones" },
+  poam: { mod: "poam", sec: "jobs", label: "By office", who: "jobs", kw: "poams plan of action milestones offices" },
   rff: { mod: "rffs", sec: "jobs", label: "RFFs", who: "jobs", kw: "request for forces volunteers" },
   tasking: { mod: "tasking", sec: (r) => (isRff(r) ? "jobs" : "todo"), parent: (r) => (isRff(r) ? "rff" : "todo"), who: "member" },
   jobs: { to: "todo" }, // the old My jobs page is part of To-do now
@@ -90,8 +91,8 @@ function homeOf(key) {
 
 // Search & go lists the pages this person can open.
 setPages(() => Object.entries(ROUTES)
-  .filter(([, p]) => p.mod && p.label && typeof p.sec === "string" && allowed(p))
-  .map(([k, p]) => ({ label: labelOf(p), where: SECTIONS[p.sec].label, href: "#/" + k, icon: p.icon || SECTIONS[p.sec].icon, kw: p.kw || "" })));
+  .filter(([, p]) => p.mod && (p.label || p.find) && typeof p.sec === "string" && allowed(p))
+  .map(([k, p]) => ({ label: labelOf(p) || p.find, where: SECTIONS[p.sec].label, href: "#/" + k, icon: p.icon || SECTIONS[p.sec].icon, kw: p.kw || "" })));
 
 // ---------- the To-do count: the same list as "Waiting on you" on Today ----------
 // (taskings waiting on you, suspenses and staff to-dos due within a week, and for staff attendance not taken yet)
@@ -270,7 +271,7 @@ export async function render() {
   if (seq !== renderSeq) return;
   const r = route();
   const def = ROUTES[r.name];
-  if (def && def.to) { location.replace(`#/${def.to}${r.query.toString() ? "?" + r.query : ""}`); return; }
+  if (def && def.to) { const [p, q0] = def.to.split("?"), q = new URLSearchParams(q0 || ""); r.query.forEach((v, k) => q.set(k, v)); location.replace(`#/${p}${q.toString() ? "?" + q : ""}`); return; }
   shell();
   // The To-do count needs the taskings and suspenses (and, for staff, which events still need attendance);
   // load them without holding up the page. Once loaded they stay, so the count doesn't change from page to page.
@@ -288,7 +289,7 @@ export async function render() {
     // A page whose place in the menu depends on its data (an RFF opens under Taskings) knows it only now.
     if (typeof def.parent === "function" && seq === renderSeq) shell();
     // One cadet, tasking or event: the tab and the history list show its name, not the section's.
-    const h1 = r.args.length && seq === renderSeq && view.querySelector("h1");
+    const h1 = (r.args.length || !labelOf(def)) && seq === renderSeq && view.querySelector("h1");
     if (h1) document.title = `${h1.textContent.replace(/\s+/g, " ").trim()} · ${CONFIG.SITE_NAME}`;
   } catch (e) {
     console.error(e);

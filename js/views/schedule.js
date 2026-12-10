@@ -1,4 +1,5 @@
-// Master schedule: the semester's events, dates and OPORD numbers, typed straight into the page.
+// The semester view of the Calendar (the master schedule): every event by OPORD week. Everyone sees it read-only;
+// staff flip on Edit to type straight into it.
 import { sb, S, need, stale, T, ok, defaultDet, multiDet, detName, isAdmin, isStaff, termsFor, termOf, sameTerm } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, parseDay, plural } from "../lib/util.js";
 import { pageHead, confirmDialog, editDialog, exportRows, readWorkbook, menu, mi } from "../lib/ui.js";
@@ -6,12 +7,14 @@ import { parseSchedule } from "../lib/schedparse.js";
 import { CONFIG } from "../config.js";
 import { newSemester } from "./admin.js";
 import { icon } from "../lib/icons.js";
+import { opordFor } from "../lib/portal.js";
 
 let termRef = null; // a date inside the semester on screen (null = the current one)
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export async function render(el) {
-  await need("schedule_items", "events", "det_settings");
+export async function render(el, opts = {}) {
+  await need("schedule_items", "events", "det_settings", "opords");
+  const H = opts.head || ((sub, right, help) => pageHead("Master schedule", sub, right, help));
   if (S.missing.schedule_items) return setupView(el);
   const det = defaultDet();
   let reorder = false;
@@ -34,12 +37,12 @@ export async function render(el) {
 
   const draw = (focusId) => {
     const gs = groups(), ts = termsFor(det), v = viewing(), now = weekStart(today());
-    if (!isStaff()) return readOnly(gs, ts, v, now);
+    if (!isStaff() || !opts.edit) return readOnly(gs, ts, v, now);
     const n = items().length;
     const picker = ts.length > 1 ? `<label class="f" style="flex-direction:row;align-items:center;gap:8px">Semester <select id="term">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === v.start ? " selected" : ""}>${esc(t.name)}${t.start === curStart() ? " (current)" : t.start > today() ? " (upcoming)" : ""}</option>`).join("")}</select></label>` : "";
-    el.innerHTML = pageHead("Master schedule", `${esc(v.name)}${multiDet() ? ` · ${esc(detName(det))}` : ""}: ${plural(n, "event")} across ${plural(gs.filter((g) => g.opord != null).length, "OPORD")}. Type straight into it; changes save as you go.`,
-      `${picker}${menu("More", (isAdmin() && !ts.some((t) => t.start > today()) ? mi('id="plan"', "Plan next semester") : "") + mi('id="upload"', "Upload a schedule file") + "<hr>" + mi('data-export="sched" data-fmt="xlsx"', "Download as Excel") + mi('data-export="sched" data-fmt="csv"', "Download as CSV"))}<button class="btn primary" id="newOp">Add OPORD</button>`,
-      `<p>Each block is one OPORD week. Enter adds the next line; an empty line disappears when you leave it. Cadets see this as a read-only list. When you write a week's OPORD, its events come from here.</p>`) +
+    el.innerHTML = H(`Editing ${esc(v.name)}${multiDet() ? ` · ${esc(detName(det))}` : ""}: ${plural(n, "event")} across ${plural(gs.filter((g) => g.opord != null).length, "OPORD")}. Type straight into it; changes save as you go.`,
+      `${picker}${menu("More", (isAdmin() && !ts.some((t) => t.start > today()) ? mi('id="plan"', "Plan next semester") : "") + mi('id="upload"', "Upload a schedule file") + "<hr>" + mi('data-export="sched" data-fmt="xlsx"', "Download as Excel") + mi('data-export="sched" data-fmt="csv"', "Download as CSV"))}<button class="btn" id="newOp">${icon("plus")}Add OPORD</button><a class="btn primary" href="#/calendar?view=semester">Done</a>`,
+      `<p>Each block is one OPORD week. Enter adds the next line; an empty line disappears when you leave it. Everyone else sees it read-only, and so do you until you click Edit. When you write a week's OPORD, its events come from here.</p>`) +
       `<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
       <div class="sched">${gs.length ? gs.map((g) => {
         const ws = g.first !== "9999" ? weekStart(g.first) : null;
@@ -59,16 +62,18 @@ export async function render(el) {
       <input type="text" class="nm" value="${esc(x.name)}" placeholder="Event" maxlength="120" aria-label="Event">
       <label class="opn" title="OPORD number">OPORD<input type="number" class="opi" min="0" max="99" value="${x.opord ?? ""}" aria-label="OPORD number"></label>
       <button type="button" class="del" title="Remove" aria-label="Remove">${icon("x")}</button></div>`;
-  // Cadets see the schedule without the editing.
+  // Read-only: everyone's view, and staff's until they click Edit.
   const readOnly = (gs, ts, v, now) => {
     const picker = ts.length > 1 ? `<select id="term" aria-label="Semester">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === v.start ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : "";
-    el.innerHTML = pageHead("Master schedule", `${esc(v.name)}: every event this semester, by OPORD.`, picker) +
-      `<div class="sched">${gs.filter((g) => g.list.some((x) => x.event_date)).map((g) => {
-        const ws = weekStart(g.first);
+    const dated = gs.filter((g) => g.list.some((x) => x.event_date));
+    el.innerHTML = H(`${esc(v.name)}: every event by OPORD week.`, `${picker}<a class="btn" href="#/opord">All OPORDs</a>${isStaff() ? `<a class="btn primary" href="#/calendar?view=semester&amp;edit=1">Edit</a>` : ""}`) +
+      `<div class="sched">${dated.map((g) => {
+        const ws = weekStart(g.first), o = opordFor(det, ws);
         const cls = ws === now ? " now" : ws < now ? " past" : "";
-        return `<section class="op${cls}"><div class="op-n"><small>${g.opord != null ? "OPORD" : "Other"}</small><b>${g.opord != null ? String(g.opord).padStart(2, "0") : "—"}</b><small>${esc(fmtDay(ws))} to ${esc(fmtDay(addDays(ws, 6)))}${cls === " now" ? `<br><span class="op-now">This week</span>` : ""}</small></div>
-          <div class="op-rows">${g.list.filter((x) => x.event_date).map((x) => `<div class="srow ro"><span class="dow">${DOW[parseDay(x.event_date).getDay()]}</span><span class="dt">${esc(fmtDay(x.event_date))}</span><span class="nm">${esc(x.name || "Untitled")}</span></div>`).join("")}</div></section>`;
-      }).join("") || `<div class="panel empty">Nothing on the ${esc(v.name)} schedule yet.</div>`}</div>`;
+        return `<section class="op${cls}"><a class="op-n" href="#/calendar?w=${ws}" title="Open this week"><small>${g.opord != null ? "OPORD" : "Other"}</small><b>${g.opord != null ? String(g.opord).padStart(2, "0") : "—"}</b><small>${esc(fmtDay(ws))} to ${esc(fmtDay(addDays(ws, 6)))}${cls === " now" ? `<br><span class="op-now">This week</span>` : ""}</small></a>
+          <div class="op-rows">${g.list.filter((x) => x.event_date).map((x) => `<div class="srow ro"><span class="dow">${DOW[parseDay(x.event_date).getDay()]}</span><span class="dt">${esc(fmtDay(x.event_date))}</span><span class="nm">${esc(x.name || "Untitled")}</span></div>`).join("")}
+            <p class="op-links"><a href="#/calendar?w=${ws}">Open the week</a>${o ? `<a href="#/opord/${o.id}">Read OPORD ${esc(o.number)}</a>` : ""}</p></div></section>`;
+      }).join("") || `<div class="panel empty">Nothing on the ${esc(v.name)} schedule yet.${isStaff() ? ` Click <b>Edit</b> to add OPORD 1, or upload your master schedule spreadsheet.` : ""}</div>`}</div>`;
     const t = el.querySelector("#term"); if (t) t.onchange = () => { termRef = t.value; draw(); };
   };
   const nextOp = () => Math.max(0, ...items().map((x) => x.opord ?? 0)) + 1;
@@ -179,7 +184,7 @@ async function setupView(el) {
   const ref = new URL(CONFIG.SUPABASE_URL).hostname.split(".")[0];
   let sql = "";
   if (isAdmin()) try { sql = await (await fetch("./supabase/migrations/20261208000000_schedule_away.sql", { cache: "no-store" })).text(); } catch { sql = ""; }
-  el.innerHTML = pageHead("Master schedule", "One-time setup needed.") + (isAdmin()
+  el.innerHTML = pageHead("Calendar", "One-time setup needed.") + (isAdmin()
     ? `<div class="panel"><h2>Finish setting up the schedule</h2><ol class="steps">
         <li>Open the <a href="https://supabase.com/dashboard/project/${esc(ref)}/sql/new" target="_blank" rel="noopener">Supabase SQL Editor</a> (signed in to the Det 355 project).</li>
         <li><button class="btn small" id="copy">Copy the SQL</button>, paste it into the editor and click <b>Run</b>. It adds the schedule table and the "why away" field on the roster. It's safe to run twice.</li>

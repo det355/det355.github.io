@@ -41,7 +41,7 @@ function eventItems() {
         out.push({ ic: "cal", name: e.name || "Untitled event", meta: [dayLabel(e.event_date), e.time_text, e.location].filter(Boolean).join(" · "), href: `#/opord/${o.id}`, date: e.event_date, hay: low(e.name, e.location, e.kind, e.uod) });
     } else {
       for (const x of T("schedule_items")) if (x.detachment_id === det && x.event_date >= now && x.event_date >= ws && x.event_date <= we)
-        out.push({ ic: "cal", name: x.name || "Untitled", meta: dayLabel(x.event_date) + (x.opord != null ? ` · OPORD ${x.opord}` : ""), href: "#/schedule", date: x.event_date, hay: low(x.name) });
+        out.push({ ic: "cal", name: x.name || "Untitled", meta: dayLabel(x.event_date) + (x.opord != null ? ` · OPORD ${x.opord}` : ""), href: `#/calendar?w=${weekStart(x.event_date)}`, date: x.event_date, hay: low(x.name) });
     }
   }
   return out.sort(by((x) => x.date));
