@@ -1,11 +1,11 @@
 import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet, detName, termsFor, termOf, sameTerm, statusTag } from "../lib/data.js";
-import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural, parseDay } from "../lib/util.js";
+import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, menu, mi } from "../lib/ui.js";
-import { ATT, ATT_ORDER, ATTENDED, attendanceStats, attKey, eventApplies, ladderAction } from "../lib/calc.js";
+import { ATT, ATT_ORDER, ATTENDED, attendanceStats, attKey, eventApplies, ladderAction, belowGoal } from "../lib/calc.js";
 import { icon } from "../lib/icons.js";
 
-const st = { q: "", as: "", tier: "", school: "" };
-let tab = "events", asOf = today(), termRef = null; // termRef: a date inside the semester being viewed (null = the current one)
+// termRef: a date inside the semester being viewed; asOf: the ladder's date (null for both = today, whatever day that is now)
+let tab = "events", asOf = null, termRef = null;
 
 // Semester picker, shown once a detachment has more than one semester.
 const termDate = (t) => t.start || t.first || "0001-01-01";
@@ -87,14 +87,15 @@ function nextCard(evs, A) {
 }
 
 function nextWeekNumber() {
-  // Counts within the current semester, so a new semester starts again at week 1.
-  const nums = sameTerm(events(), today()).map((e) => (e.name.match(/(\d+)(?:\.\d)?\s*$/) || [])[1]).filter(Boolean).map(Number);
+  // Counts within the current semester, so a new semester starts again at week 1. Only PT and LLAB names count
+  // ("PT 9.1", "LLAB 9"), so "Dining Out 2026" isn't week 2026.
+  const nums = sameTerm(events(), today()).filter((e) => e.kind === "PT" || e.kind === "LLAB").map((e) => (e.name.match(/\b(\d{1,2})(?:\.\d)?\s*$/) || [])[1]).filter(Boolean).map(Number);
   return nums.length ? Math.max(...nums) + 1 : 1;
 }
 
 async function addWeekDialog() {
   const n = nextWeekNumber();
-  const mon = weekStart(addDays(today(), 0));
+  const mon = weekStart(addDays(today(), 2)); // on a Saturday or Sunday, next week
   const rows = [[`PT ${n}.1`, "PT", addDays(mon, 1)], [`LLAB ${n}`, "LLAB", addDays(mon, 2)], [`PT ${n}.2`, "PT", addDays(mon, 4)]];
   const body = `<p class="note">One row per event. Untick any you don't need. Names and dates can be changed.</p>
     <div class="form" style="grid-template-columns:auto 1fr 110px 160px;align-items:end">${rows.map(([nm, k, d], i) => `
@@ -136,7 +137,7 @@ async function eventDialog(ev) {
     onOpen: (d) => {
       const del = d.querySelector("#delEv");
       if (del) del.onclick = async () => {
-        d.close(); d.remove();
+        d.querySelector("[data-cancel]").click();
         if (await confirmDialog(`Delete ${ev.name}?`, "Every attendance mark for this event is deleted too.")) {
           try { ok(await sb.from("events").delete().eq("id", ev.id)); changed = true; toast("Event deleted."); } catch (e) { toast(e.message, "err"); }
           stale("events", "attendance"); await need("events", "attendance");
@@ -155,7 +156,7 @@ function eventView(el, id) {
   const ev = T("events").find((e) => e.id === id);
   if (!ev) { el.innerHTML = `<div class="panel empty">That event was not found. <a href="#/attendance">Back to attendance</a></div>`; return; }
   const draw = () => {
-    const A = attKey(T("attendance"));
+    const A = attKey(T("attendance").filter((a) => a.event_id === ev.id));
     const base = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
     const list = applyFilter(base, fst).sort(by((c) => (c.school || "~") + "|" + c.last_name));
     const counts = {}; base.forEach((c) => { const a = A[ev.id + "|" + c.id]; const k = a ? a.status : "unmarked"; counts[k] = (counts[k] || 0) + 1; });
@@ -200,7 +201,7 @@ function checkinView(el, id) {
   const ev = T("events").find((e) => e.id === id);
   if (!ev) { el.innerHTML = `<div class="panel empty">That event was not found. <a href="#/attendance">Back to attendance</a></div>`; return; }
   const draw = () => {
-    const A = attKey(T("attendance"));
+    const A = attKey(T("attendance").filter((a) => a.event_id === ev.id));
     const base = applicable(ev).filter((c) => c.status === "active").sort(by((c) => c.last_name + "|" + c.first_name));
     const q = cst.q.trim().toLowerCase();
     const mark = (c) => A[ev.id + "|" + c.id];
@@ -252,7 +253,7 @@ function trackerView(el) {
       const a = A[ev.id + "|" + c.id];
       return `<td>${a ? `<span class="chip ${ATT[a.status].cls}" title="${esc(ev.name)}: ${ATT[a.status].label}${a.note ? " (" + esc(a.note) + ")" : ""}">${ATT[a.status].short}</span>` : ""}</td>`;
     };
-    const pc = (v) => v == null ? `<td class="num mut">n/a</td>` : `<td class="num"><b class="${v < goal ? "neg" : ""}">${pct(v)}</b></td>`;
+    const pc = (v) => v == null ? `<td class="num mut">n/a</td>` : `<td class="num"><b class="${belowGoal(v, goal) ? "neg" : ""}">${pct(v)}</b></td>`;
     el.innerHTML = filterBar(cadetsAll(), tst, `<span class="sp"></span>${termPicker()}${exportButtons("tracker")}`) +
       `<div class="panel tablewrap" style="max-height:75vh;overflow:auto">${evs.length && cad.length ? `<table class="matrix"><thead><tr><th></th>${evs.map((e) => `<th class="ev" title="${esc(e.name)} ${esc(fmtDay(e.event_date))}"><a href="#/attendance/event/${e.id}">${esc(e.name)}</a></th>`).join("")}<th>PT %</th><th>LLAB %</th><th>Unx</th></tr>
         <tr><th></th>${evs.map((e) => `<th style="font-size:10px">${esc(fmtDay(e.event_date).replace(" ", " "))}</th>`).join("")}<th></th><th></th><th></th></tr></thead><tbody>
@@ -286,18 +287,19 @@ function ladderView(el) {
   const det = defaultDet();
   const s = settingsFor(det);
   const draw = () => {
-    const rows = ladderData(asOf);
+    const when = asOf || today(), rows = ladderData(when);
     const col = (key, ladder, label) => {
       const max = Math.max(...ladder.map((r) => r.n));
       return `<div class="panel"><h2>${label}</h2><table class="t"><tbody>${[...ladder].sort((a, b) => b.n - a.n).map((r) => {
-        const hit = rows.filter((x) => (r.n === max ? x[key] >= r.n : x[key] === r.n));
+        // Each cadet on the highest rung their count reaches, so a count between rungs (2 on a 1, 3, 5 ladder) shows too.
+        const hit = rows.filter((x) => ladderAction(ladder, x[key])?.n === r.n);
         return `<tr><td style="width:46%"><b>${r.n}${r.n === max ? "+" : ""}</b> <span class="mut">${esc(r.action)}</span></td><td>${hit.length ? hit.map((x) => `<a href="#/cadet/${x.c.id}" class="${x[key + "New"] ? "tag warn" : ""}" style="margin-right:8px">C/${esc(x.c.last_name)}</a>`).join("") : '<span class="mut">None</span>'}</td></tr>`;
       }).join("")}</tbody></table></div>`;
     };
-    el.innerHTML = `<div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Counts as of <input type="date" id="asOf" value="${asOf}"></label><span class="mut small">${esc(termOf(defaultDet(), asOf).name)} only. Highlighted names moved up in the 7 days before this date. Rungs and actions are set on the Admin page.</span><span class="sp"></span>${exportButtons("ladder")}</div>
+    el.innerHTML = `<div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Counts as of <input type="date" id="asOf" value="${when}"></label><span class="mut small">${esc(termOf(defaultDet(), when).name)} only. Highlighted names moved up in the 7 days before this date. Rungs and actions are set on the Admin page.</span><span class="sp"></span>${exportButtons("ladder")}</div>
       <div class="grid2">${col("pt", s.ladder_pt, "Unexcused PT absences")}${col("llab", s.ladder_llab, "Unexcused LLAB absences")}</div>`;
-    el.querySelector("#asOf").onchange = (e) => { asOf = e.target.value || today(); draw(); };
-    el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows(`Unexcused ladder ${asOf}`, [["Last name", "First name", "AS level", "Unexcused PT", "PT action", "Unexcused LLAB", "LLAB action"],
+    el.querySelector("#asOf").onchange = (e) => { asOf = e.target.value && e.target.value !== today() ? e.target.value : null; draw(); };
+    el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows(`Unexcused ladder ${when}`, [["Last name", "First name", "AS level", "Unexcused PT", "PT action", "Unexcused LLAB", "LLAB action"],
       ...rows.filter((x) => x.pt || x.llab).map((x) => [x.c.last_name, x.c.first_name, x.c.as_level || "", x.pt, (ladderAction(s.ladder_pt, x.pt) || {}).action || "", x.llab, (ladderAction(s.ladder_llab, x.llab) || {}).action || ""])], b.dataset.fmt, "Ladder")));
   };
   draw();

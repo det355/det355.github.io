@@ -1045,10 +1045,18 @@ Point `js/config.js` at `http://127.0.0.1:54321` with the local anon key from `s
 SB_KEY=<local anon key> node tests/rls-test.mjs
 ```
 
+That one resets the local accounts. The second set of rule tests runs inside one transaction that is rolled back, so it keeps nothing:
+
+```bash
+docker exec -i supabase_db_tiger-hq psql -X -q -U postgres -d postgres < tests/rules-test.sql
+```
+
 After changing any file under `js/` or `css/`, run `python3 scripts/bump-version.py` so browsers pick up the new version.
 
 ### Database changes
 
 New migrations go in `supabase/migrations/`. On the hosted project, run them in the Supabase SQL Editor. New tables need explicit grants to `authenticated` as well as row-level security policies.
+
+`20261212000000_audit_fixes.sql` tightens the rules after the December 2026 audit: only an admin renames an account, records and posts are filed under whoever saved them, admins manage only the detachments they cover, hidden ranking cycles hide who wrote each list, and staff to-dos stay with staff.
 
 The Jobs workflow lives in the database (`20261211000000_jobs.sql`). Every accept, submit, greenlight and send-back goes through `tasking_act()`, which checks it's that person's turn and writes the activity log, and a trigger stops a plain update from changing a tasking's status or greenlights. The org chart is saved whole through `save_org_chart()`. The outline format is parsed in `js/lib/orgtext.js`, which has no page or database code in it, so it can be tested on its own.

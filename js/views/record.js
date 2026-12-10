@@ -1,17 +1,17 @@
 // My record: a cadet's own attendance, PFRA scores, inspections and discipline. Nothing about anyone else, and no evaluations.
 import { need, T, myCadet, settingsFor, sameTerm, termOf, termsFor, statusTag } from "../lib/data.js";
 import { esc, today, fmtDay, fs, pct, plural, by } from "../lib/util.js";
-import { attendanceStats, attKey, ATT, eventApplies, pfaSummary } from "../lib/calc.js";
+import { attendanceStats, attKey, ATT, eventApplies, pfaSummary, belowGoal } from "../lib/calc.js";
 import { resultPill, uniformName, marksText } from "../lib/inspect.js";
 
-let termRef = null;
+const termRef = {}; // the semester picked on this page, per cadet
 
 export async function render(el) {
   await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "det_settings", "flight_roles", "inspections", "discipline");
   const c = myCadet();
   if (!c) { el.innerHTML = `<div class="panel empty" style="margin-top:30px">Your account isn't linked to a roster row yet. Ask an admin to link it (Admin &rsaquo; Accounts). Until then, <a href="#/calendar">the Calendar</a> and <a href="#/todo">your to-do</a> work as usual.</div>`; return; }
   const det = c.detachment_id, s = settingsFor(det);
-  const ref = termRef || today(), term = termOf(det, ref), ts = termsFor(det);
+  const ref = termRef[c.id] || today(), term = termOf(det, ref), ts = termsFor(det);
   const evs = sameTerm(T("events").filter((e) => e.detachment_id === det), ref).filter((e) => eventApplies(e, c)).sort(by((e) => e.event_date));
   const A = attKey(T("attendance").filter((a) => a.cadet_id === c.id));
   const st = attendanceStats(c, evs, A, today());
@@ -20,7 +20,7 @@ export async function render(el) {
   const rows = P.tests.map((t, i) => ({ t, r: p.recs[i], v: p.sc[i] })).filter((x) => x.r).reverse();
   const past = evs.filter((e) => e.event_date <= today()).reverse();
   const roles = T("flight_roles").filter((r) => r.cadet_id === c.id).sort(by((r) => r.week_start)).reverse().slice(0, 8);
-  const cls = (v) => (v != null && v < s.attendance_goal ? "neg" : "");
+  const cls = (v) => (belowGoal(v, s.attendance_goal) ? "neg" : "");
   const nextT = ts[ts.findIndex((t) => t.start === term.start) + 1];
   const inT = (d) => d >= (term.start || "") && (!nextT || d < nextT.start);
   const insp = T("inspections").filter((i) => i.cadet_id === c.id && inT(i.inspection_date)).sort(by((i) => i.inspection_date + i.created_at)).reverse();
@@ -43,9 +43,9 @@ export async function render(el) {
           <td class="num"><b class="${v != null && v < s.pfa_pass ? "neg" : ""}">${v == null ? esc(r.status || "") : fs(v)}</b></td></tr>`).join("")}</tbody></table>` : `<p class="mut">No PFRA scores yet.</p>`}</section>
       <section class="panel"><h2>Inspections · ${esc(term.name)}</h2>${insp.length ? `<table class="t"><thead><tr><th>Date</th><th>Uniform</th><th class="num">Result</th></tr></thead><tbody>
         ${insp.map((i) => `<tr><td class="nowrap"><b>${esc(fmtDay(i.inspection_date))}</b><div class="mut small">${esc(i.event_label || "")}</div></td><td>${esc(uniformName(i.uniform))}<div class="mut small">${esc(marksText(i))}</div>${i.comments ? `<div class="small">${esc(i.comments)}</div>` : ""}<div class="mut small">Inspected by ${esc(i.inspector_label)}</div></td><td class="num">${resultPill(i)}</td></tr>`).join("")}</tbody></table>
-        <p class="note" style="margin:10px 0 0">Appearance is ${80} points and each knowledge question is 10. Pass is ${fs(s.insp_pass)} or better with at least one knowledge question right.</p>` : `<p class="mut">No inspections yet this semester.</p>`}</section>
+        <p class="note" style="margin:10px 0 0">Appearance is 80 points and each knowledge question is 10. Pass is ${fs(s.insp_pass)} or better with at least one knowledge question right.</p>` : `<p class="mut">No inspections yet this semester.</p>`}</section>
       <section class="panel"><h2>Discipline</h2>${disc.length ? `<table class="t"><thead><tr><th>Date</th><th>Reason</th><th>Action</th></tr></thead><tbody>${disc.map((d) => `<tr><td class="nowrap">${esc(fmtDay(d.incident_date))}${d.opord ? `<div class="mut small">OPORD ${esc(d.opord)}</div>` : ""}</td><td>${esc(d.reason)}</td><td>${esc(d.action)}</td></tr>`).join("")}</tbody></table>` : `<p class="mut">Nothing on file.</p>`}</section>
       ${roles.length ? `<section class="panel"><h2>Flight positions</h2><table class="t"><tbody>${roles.map((r) => `<tr><td class="nowrap">${esc(fmtDay(r.week_start))}</td><td><b>${esc(r.position)}</b></td><td class="mut">${esc(r.flight)}</td></tr>`).join("")}</tbody></table></section>` : ""}
     </div></div>`;
-  el.querySelector("#term")?.addEventListener("change", (e) => { termRef = e.target.value; render(el); });
+  el.querySelector("#term")?.addEventListener("change", (e) => { termRef[c.id] = e.target.value; render(el); });
 }

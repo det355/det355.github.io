@@ -1,6 +1,7 @@
 // Supabase connection, sign-in, and a small cache of the tables each page needs.
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 import { CONFIG } from "../config.js";
+import { esc } from "./util.js";
 
 export const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: "tigerhq-auth" },
@@ -23,9 +24,11 @@ export async function signIn(username, password) {
   if (error) throw new Error(error.message === "Invalid login credentials" ? "Wrong username or password." : error.message);
   return loadMe();
 }
+// A failed sign-out call (offline) would keep the session for the next reload, so drop it on this device anyway.
 export async function signOut() {
-  await sb.auth.signOut();
-  S.me = null; S.t = {}; S.at = {};
+  const { error } = await sb.auth.signOut();
+  if (error) await sb.auth.signOut({ scope: "local" });
+  resetCache();
 }
 export async function loadMe() {
   const { data: { session } } = await sb.auth.getSession();
@@ -45,7 +48,8 @@ export async function changePassword(pw) {
 }
 
 // ---------- roles ----------
-export const role = () => (S.me ? S.me.role : "pending");
+// A turned-off account ("Can sign in" unticked) has no role, the same as app.my_role() in the database.
+export const role = () => (S.me && S.me.active !== false ? S.me.role : "pending");
 export const isStaff = () => ["poc", "cadre", "admin"].includes(role());
 export const isCadre = () => ["cadre", "admin"].includes(role());
 export const isAdmin = () => role() === "admin";
@@ -57,11 +61,12 @@ export const ROLE_LABEL = { admin: "Admin", cadre: "Cadre", poc: "POC", gmc: "GM
 export const myCadet = () => (S.me && S.me.cadet_id ? T("cadets").find((c) => c.id === S.me.cadet_id) || null : null);
 // Same groups as app.my_tokens() in the database: posts and links are aimed at these.
 export function tokensOf(p, c) {
-  if (!p) return [];
+  if (!p || p.active === false) return [];
   const t = ["all", "user:" + p.id];
   if (p.role === "cadre" || p.role === "admin") t.push("cadre");
   if (c) t.push(String(c.tier).toLowerCase()); else if (p.role === "gmc" || p.role === "poc") t.push(p.role);
   if (c && c.as_level) t.push("as:" + c.as_level);
+  if (c && c.squadron) t.push("sq:" + c.squadron);
   if (c && c.flight) t.push("flt:" + c.flight);
   if (c && c.directorate) t.push("dir:" + c.directorate);
   return t;
@@ -89,19 +94,27 @@ export const defaultDet = () => (S.det !== "all" ? Number(S.det) : S.me.detachme
 export const detName = (id) => { const d = S.dets.find((x) => x.id === id); return d ? `Det ${d.code}` : ""; };
 
 // ---------- loading ----------
-async function selectAll(table, order, build) {
-  const out = []; const size = 1000;
-  for (let from = 0; ; from += size) {
-    let q = sb.from(table).select("*");
-    if (build) q = build(q);
+// The database sends at most 1000 rows at a time. A longer table (attendance grows every week) is read
+// in pages, all at once after the first says how many rows there are.
+async function selectAll(table, order) {
+  const size = 1000;
+  const page = (i, count) => {
+    let q = sb.from(table).select("*", count ? { count: "exact" } : {});
     for (const o of order) q = q.order(o, { ascending: true });
-    const { data, error } = await q.range(from, from + size - 1);
-    if (error) throw error;
-    out.push(...data);
-    if (data.length < size) break;
-  }
+    return q.range(i * size, i * size + size - 1).then((r) => { if (r.error) throw r.error; return r; });
+  };
+  const first = await page(0, true), out = first.data;
+  if (out.length < size) return out;
+  let n = Math.max(2, Math.ceil((first.count || 0) / size));
+  for (const r of await Promise.all(Array.from({ length: n - 1 }, (_, i) => page(i + 1)))) out.push(...r.data);
+  while (out.length === n * size) out.push(...(await page(n++)).data); // rows added since the count
   return out;
 }
+// A table added by a later SQL update: until that runs, pages get an empty list (and S.missing[flag]) instead of an error.
+const optional = (name, order, flag = name) => () => selectAll(name, order).then((r) => { S.missing[flag] = false; return r; }, (e) => {
+  if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes(`'public.${name}'`)) { S.missing[flag] = true; return []; }
+  throw e;
+});
 
 const TABLES = {
   // Cadets without staff access get only their own row (without the staff notes on it).
@@ -119,57 +132,47 @@ const TABLES = {
   ranking_submissions: () => selectAll("ranking_submissions", ["updated_at", "id"]),
   profiles: () => selectAll("profiles", ["display_name", "id"]),
   det_settings: () => selectAll("det_settings", ["detachment_id"]),
-  // Added by the 2026-12-08 SQL update; until that runs, pages get an empty list instead of an error.
-  schedule_items: () => selectAll("schedule_items", ["event_date", "opord", "created_at"]).then((r) => { S.missing.schedule_items = false; return r; }, (e) => {
-    if (e.code === "PGRST205" || e.code === "42P01" || /schedule_items/.test(e.message || "")) { S.missing.schedule_items = true; return []; }
-    throw e;
-  }),
-  // Added by the portal SQL update (opords, tasks, resources, sign-ups, flight roles).
-  opords: soft("opords", ["week_start", "id"]),
-  opord_events: soft("opord_events", ["opord_id", "sort", "created_at"]),
-  signups: soft("signups", ["opord_event_id", "created_at"]),
-  tasks: soft("tasks", ["created_at", "id"]),
-  task_done: soft("task_done", ["task_id", "profile_id"]),
-  resources: soft("resources", ["category", "sort", "title"]),
-  flight_roles: soft("flight_roles", ["week_start", "flight", "position", "slot"]),
-  // Added by the flights SQL update (each flight's commander and positions).
-  // Added by the inspections SQL update.
-  inspections: () => selectAll("inspections", ["inspection_date", "created_at", "id"]).then((r) => { S.missing.inspections = false; return r; }, (e) => {
-    if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes("'public.inspections'")) { S.missing.inspections = true; return []; }
-    throw e;
-  }),
-  flights: () => selectAll("flights", ["detachment_id", "name"]).then((r) => { S.missing.flights = false; return r; }, (e) => {
-    if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes("'public.flights'")) { S.missing.flights = true; return []; }
-    throw e;
-  }),
-  // Added by the Jobs SQL update (org chart, taskings).
-  org_positions: jobsTable("org_positions", ["detachment_id", "sort", "id"]),
-  taskings: jobsTable("taskings", ["created_at", "id"]),
-  tasking_log: jobsTable("tasking_log", ["at", "id"]),
+  // Added by later SQL updates: the master schedule; the portal (OPORDs, tasks, resources, sign-ups, flight roles);
+  // inspections; flights (each flight's commander and positions); Jobs (org chart, taskings).
+  schedule_items: optional("schedule_items", ["event_date", "opord", "created_at"]),
+  opords: optional("opords", ["week_start", "id"], "portal"),
+  opord_events: optional("opord_events", ["opord_id", "sort", "created_at"], "portal"),
+  signups: optional("signups", ["opord_event_id", "created_at"], "portal"),
+  tasks: optional("tasks", ["created_at", "id"], "portal"),
+  task_done: optional("task_done", ["task_id", "profile_id"], "portal"),
+  resources: optional("resources", ["category", "sort", "title"], "portal"),
+  flight_roles: optional("flight_roles", ["week_start", "flight", "position", "slot"], "portal"),
+  inspections: optional("inspections", ["inspection_date", "created_at", "id"]),
+  flights: optional("flights", ["detachment_id", "name"]),
+  org_positions: optional("org_positions", ["detachment_id", "sort", "id"], "jobs"),
+  taskings: optional("taskings", ["created_at", "id"], "jobs"),
+  tasking_log: optional("tasking_log", ["at", "id"], "jobs"),
 };
-function jobsTable(name, order) {
-  return () => selectAll(name, order).then((r) => { S.missing.jobs = false; return r; }, (e) => {
-    if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes(`'public.${name}'`)) { S.missing.jobs = true; return []; }
-    throw e;
-  });
-}
-function soft(name, order) {
-  return () => selectAll(name, order).then((r) => { S.missing.portal = false; return r; }, (e) => {
-    if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes(`'public.${name}'`)) { S.missing.portal = true; return []; }
-    throw e;
-  });
-}
 
+// Each table is read once and kept for 45 seconds. stale() after a save makes the next need() read it again, and
+// a read that started before the save doesn't overwrite the newer one. Signing out drops everything, reads
+// still on their way included, so the next person never sees the last one's rows.
 const inflight = {};
+let epoch = 0;
 export async function need(...names) {
   const now = Date.now();
-  await Promise.all(names.map(async (n) => {
-    if (S.t[n] && now - (S.at[n] || 0) < 45000) return;
-    if (!inflight[n]) inflight[n] = TABLES[n]().then((rows) => { S.t[n] = rows; S.at[n] = Date.now(); }).finally(() => delete inflight[n]);
-    await inflight[n];
-  }));
+  await Promise.all(names.map((n) => (S.t[n] && now - (S.at[n] || 0) < 45000 ? null : (inflight[n] ||= read(n)))));
 }
-export const stale = (...names) => names.forEach((n) => delete S.at[n]);
+function read(n) {
+  const e = epoch;
+  const p = TABLES[n]().then((rows) => {
+    if (e !== epoch) return;
+    const current = inflight[n] === p;
+    if (current || !S.t[n]) { S.t[n] = rows; S.at[n] = current ? Date.now() : 0; }
+  }).finally(() => { if (inflight[n] === p) delete inflight[n]; });
+  return p;
+}
+export const stale = (...names) => names.forEach((n) => { delete S.at[n]; delete inflight[n]; });
+export function resetCache() {
+  epoch++;
+  S.me = null; S.t = {}; S.at = {};
+  for (const n in inflight) delete inflight[n];
+}
 export const T = (n) => S.t[n] || [];
 
 // Shortcuts most pages use
@@ -206,11 +209,17 @@ export const DEFAULT_SETTINGS = {
   attendance_goal: 0.9,
   insp_pass: 80,    // inspection pass mark (out of 100); both knowledge questions wrong also fails
 };
+// Detachment settings are one stored block: read it fresh, change it and write it back, so a save here
+// doesn't undo one made meanwhile in another tab or by another admin.
+export async function saveSettings(det, change) {
+  const row = ok(await sb.from("det_settings").select("data").eq("detachment_id", det).maybeSingle());
+  ok(await sb.from("det_settings").upsert({ detachment_id: det, data: change(row?.data || {}) }, { onConflict: "detachment_id" }));
+  stale("det_settings"); await need("det_settings");
+}
 export function settingsFor(detId) {
   const row = T("det_settings").find((s) => s.detachment_id === detId);
   return { ...DEFAULT_SETTINGS, ...(row ? row.data : {}) };
 }
-export const curSettings = () => settingsFor(defaultDet());
 
 // Flights and directorates come from the org chart: a flight is a box marked as one ("Alpha Flight/CC" or #flight),
 // a directorate is a box at the directorate level (the first level where two or more boxes have boxes under them).
@@ -219,11 +228,15 @@ export const curSettings = () => settingsFor(defaultDet());
 export const DEFAULT_POSITIONS = [["Flt/PTL", 2], ["Flt/CC", 1], ["Flt/CD", 1], ["AO", 1], ["Guidon Bearer", 1], ["ACCO", 1], ["DACCO", 1], ["Lead STANDO", 1], ["STANDO", 3], ["CHANT-O", 1]].map(([name, slots]) => ({ name, slots }));
 export function chartUnits(detId) {
   const boxes = T("org_positions").filter((p) => p.detachment_id === detId).sort((a, b) => a.sort - b.sort);
-  const byId = new Map(boxes.map((b) => [b.id, b]));
-  const depth = (b) => { let d = 0; for (let x = b; x && x.parent_id && byId.has(x.parent_id) && d < 20; x = byId.get(x.parent_id)) d++; return d; };
-  const kids = new Set(boxes.map((b) => b.parent_id).filter(Boolean));
+  const byId = new Map(boxes.map((b) => [b.id, b])), dep = new Map();
+  const depth = (b) => {
+    if (!dep.has(b.id)) { let d = 0; for (let x = b; x.parent_id && byId.has(x.parent_id) && d < 20; x = byId.get(x.parent_id)) d++; dep.set(b.id, d); }
+    return dep.get(b.id);
+  };
+  const kids = new Set(boxes.map((b) => b.parent_id).filter(Boolean)), parents = {};
+  boxes.forEach((b) => { if (kids.has(b.id)) parents[depth(b)] = (parents[depth(b)] || 0) + 1; });
   let lvl = 1;
-  for (let d = 0; d < 10; d++) if (boxes.filter((b) => depth(b) === d && kids.has(b.id)).length >= 2) { lvl = d; break; }
+  for (let d = 0; d < 10; d++) if (parents[d] >= 2) { lvl = d; break; }
   return {
     flights: [...new Set(boxes.map((b) => b.flight).filter(Boolean))],
     directorates: boxes.filter((b) => depth(b) === lvl).map((b) => b.title),
@@ -250,24 +263,33 @@ export function unitsFor(detId) {
 // Before the flights SQL update runs, any staff account may, as before.
 export const flightRow = (detId, name) => T("flights").find((f) => f.detachment_id === detId && f.name === name) || null;
 export const flightPositions = (detId, name) => { const r = flightRow(detId, name); return r && Array.isArray(r.positions) && r.positions.length ? r.positions : unitsFor(detId).positions; };
-export const canRunFlight = (detId, name) => isCadre() || (S.missing.flights ? isStaff() : isStaff() && !!flightRow(detId, name) && flightRow(detId, name).commander_id === S.me.id);
+export const canRunFlight = (detId, name) => isCadre() || (S.missing.flights ? isStaff() : isStaff() && flightRow(detId, name)?.commander_id === S.me.id);
 
 // Cadet status as people read it. "inactive" means away for the semester (study abroad, co-op, ...).
 export const STATUS_LABEL = { active: "Active", inactive: "Away this semester", dropped: "Dropped" };
 export const AWAY_REASONS = ["Study abroad", "Co-op", "Medical", "Leave of absence", "Internship", "Other"];
-export const statusTag = (c) => (c.status === "active" ? "" : `<span class="tag ${c.status === "dropped" ? "bad" : "away"}" title="${c.status === "inactive" ? "Away this semester" : "Dropped"}">${c.status === "inactive" ? `Away${c.away_reason ? ": " + escTag(c.away_reason) : ""}` : "Dropped"}</span>`);
-const escTag = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+export const statusTag = (c) => (c.status === "active" ? "" : `<span class="tag ${c.status === "dropped" ? "bad" : "away"}" title="${c.status === "inactive" ? "Away this semester" : "Dropped"}">${c.status === "inactive" ? `Away${c.away_reason ? ": " + esc(c.away_reason) : ""}` : "Dropped"}</span>`);
 
 // ---------- semesters ----------
 // det_settings.data.terms = [{ name, start: "YYYY-MM-DD" }]. A date belongs to the last semester that started on
 // or before it. Attendance percentages, the unexcused ladder and week numbers count within one semester only.
 export const guessTerm = (d) => { const m = +d.slice(5, 7), y = d.slice(0, 4); return (m >= 8 ? "Fall " : m >= 6 ? "Summer " : "Spring ") + y; };
+// Pages ask for a detachment's semesters once per event or cadet, so the answer is kept until the events or
+// the semester list change.
+const termMemo = new WeakMap();
 export function termsFor(detId) {
-  const ts = [...(settingsFor(detId).terms || [])].filter((t) => t && t.start).sort((a, b) => (a.start < b.start ? -1 : 1));
-  const first = T("events").filter((e) => e.detachment_id === detId).reduce((m, e) => (!m || e.event_date < m ? e.event_date : m), "");
-  // Events from before the first recorded semester count as one earlier semester, named from its first event.
-  if (!ts.length || (first && first < ts[0].start)) ts.unshift({ name: first ? guessTerm(first) : "This semester", start: "", first, implicit: true });
-  return ts;
+  const evs = T("events"), raw = settingsFor(detId).terms || [];
+  const key = `${detId}|${evs.length}|${JSON.stringify(raw)}`;
+  let m = termMemo.get(evs);
+  if (!m) termMemo.set(evs, (m = new Map()));
+  if (!m.has(key)) {
+    const ts = raw.filter((t) => t && t.start).sort((a, b) => (a.start < b.start ? -1 : 1));
+    const first = evs.reduce((f, e) => (e.detachment_id === detId && (!f || e.event_date < f) ? e.event_date : f), "");
+    // Events from before the first recorded semester count as one earlier semester, named from its first event.
+    if (!ts.length || (first && first < ts[0].start)) ts.unshift({ name: first ? guessTerm(first) : "This semester", start: "", first, implicit: true });
+    m.set(key, ts);
+  }
+  return m.get(key);
 }
 export function termOf(detId, date) {
   const ts = termsFor(detId);

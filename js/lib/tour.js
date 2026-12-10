@@ -12,7 +12,8 @@ const seen = () => { if (shown.has(KEY())) return true; try { return !!localStor
 const mark = () => { shown.add(KEY()); try { localStorage.setItem(KEY(), new Date().toISOString()); } catch {} };
 
 // Where each stop points: the sidebar on a laptop, the bottom bar (or Me, which opens the rest) on a phone.
-const at = (href, phone) => `#side a[href="#/${href}"], ${phone || `#tabbar a[href="#/${href}"]`}`;
+// (Only the menu's own links: the logo links to Today too.)
+const at = (href, phone) => `#side nav a[href="#/${href}"], ${phone || `#tabbar a[href="#/${href}"]`}`;
 const SEARCH = { ic: "search", t: "Search & go", b: "Press / (or tap the magnifier) to jump to any page, person, event or term. A word with a dotted underline explains itself when you tap it.", hl: "#findBtn, #findTop" };
 
 export const TOURS = {

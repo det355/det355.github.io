@@ -58,6 +58,7 @@ const ids = {
   poc2: await mk("poc2", "poc", D2, false, "A3/A1"),
   pend: await mk("pend1", "pending", D1),
   cc: await mk("commander", "cadre", D1, true, "Cadre"),
+  adm2: await mk("admin2", "admin", D2),
 };
 t("admin creates accounts", Object.values(ids).every(Boolean));
 const dup = await A.rpc("admin_create_user", { p_username: "poc1", p_display_name: "x", p_password: "whatever123", p_role: "poc", p_detachment: D1 });
@@ -71,6 +72,7 @@ const P1b = client(await login("poc1b", "poc1bpass1"));
 const P2 = client(await login("poc2", "poc2pass1"));
 const PEND = client(await login("pend1", "pend1pass1"));
 const CC = client(await login("commander", "commanderpass1"));
+const A2 = client(await login("admin2", "admin2pass1"));
 
 const mkc = async (cl, last, tier, det) => (await cl.post("cadets", { last_name: last, first_name: "T", tier, as_level: tier === "POC" ? "AS300" : "AS200", detachment_id: det }));
 const g1 = (await mkc(A, "Gmcone", "GMC", D1)).data[0].id;
@@ -96,9 +98,13 @@ const pdel = await P1.del(`cadets?id=eq.${g1b}`);
 t("POC cannot delete cadets", !pdel.ok || (pdel.data || []).length === 0);
 
 console.log("Profiles");
-t("user cannot make themselves admin", !(await P1.patch(`profiles?id=eq.${ids.poc1}`, { role: "admin" })).ok);
-t("user cannot switch detachment", !(await P1.patch(`profiles?id=eq.${ids.poc1}`, { all_detachments: true })).ok);
-t("user can change their display name", (await P1.patch(`profiles?id=eq.${ids.poc1}`, { display_name: "Poc One" })).data?.length === 1);
+// Refused, or nothing changed.
+const none = (r) => !r.ok || !(r.data || []).length;
+t("user cannot make themselves admin", none(await P1.patch(`profiles?id=eq.${ids.poc1}`, { role: "admin" })));
+t("user cannot switch detachment", none(await P1.patch(`profiles?id=eq.${ids.poc1}`, { all_detachments: true })));
+t("user cannot rename themselves", none(await P1.patch(`profiles?id=eq.${ids.poc1}`, { display_name: "Lt Col Rivera" })));
+t("admin renames an account", (await A.patch(`profiles?id=eq.${ids.poc1}`, { display_name: "Poc One" })).data?.length === 1);
+await A.patch(`profiles?id=eq.${ids.cadre1}`, { display_name: "Cadre One" });
 t("POC cannot create accounts", !(await P1.rpc("admin_create_user", { p_username: "evil1", p_display_name: "x", p_password: "evilpass1", p_role: "admin", p_detachment: D1 })).ok);
 t("POC cannot reset passwords", !(await P1.rpc("admin_set_password", { p_user: ids.cadre1, p_password: "hijacked123" })).ok);
 t("admin can change a role", (await A.patch(`profiles?id=eq.${ids.pend}`, { role: "poc" })).data?.length === 1);
@@ -106,6 +112,11 @@ await A.patch(`profiles?id=eq.${ids.pend}`, { role: "pending" });
 t("admin resets a password", (await A.rpc("admin_set_password", { p_user: ids.poc1b, p_password: "newpass123" })).ok);
 let relog = false; try { await login("poc1b", "newpass123"); relog = true; } catch {}
 t("new password works", relog);
+t("one-detachment admin cannot reset an account elsewhere", !(await A2.rpc("admin_set_password", { p_user: ids.poc1, p_password: "hijacked123" })).ok);
+t("one-detachment admin cannot make accounts elsewhere", !(await A2.rpc("admin_create_user", { p_username: "evil2", p_display_name: "x", p_password: "evilpass1", p_role: "admin", p_detachment: D1 })).ok);
+t("one-detachment admin cannot make an all-detachments account", !(await A2.rpc("admin_create_user", { p_username: "evil3", p_display_name: "x", p_password: "evilpass1", p_role: "admin", p_detachment: D2, p_all_detachments: true })).ok);
+t("one-detachment admin cannot edit accounts elsewhere", none(await A2.patch(`profiles?id=eq.${ids.poc1}`, { display_name: "Hijacked" })));
+t("one-detachment admin resets a password at home", (await A2.rpc("admin_set_password", { p_user: ids.poc2, p_password: "newpass456" })).ok);
 
 console.log("Sensitive data (evaluations, notes, discipline)");
 const ev = (cid, extra = {}) => ({ cadet_id: cid, evaluator_label: "t", eval_date: "2026-10-01", scores: { "7.1": "green" }, ...extra });
@@ -118,6 +129,7 @@ const ce = (await C1.get("evaluations?select=cadet_id")).data.map((r) => r.cadet
 t("cadre sees all evaluations", ce.includes(g1) && ce.includes(p1));
 t("POC cannot write discipline on a POC cadet", !(await P1.post("discipline", { cadet_id: p1, reason: "x", action: "y" })).ok);
 t("POC writes discipline on a GMC cadet", (await P1.post("discipline", { cadet_id: g1, reason: "Failed knowledge", action: "Verbal" })).ok);
+t("POC cannot file discipline under someone else", !(await P1.post("discipline", { cadet_id: g1, reason: "x", action: "y", entered_by: ids.cadre1 })).ok);
 t("POC cannot read POC notes", (await C1.post("cadet_notes", { cadet_id: p1, source: "cadre", body: "secret" })).ok && (await P1.get(`cadet_notes?cadet_id=eq.${p1}`)).data.length === 0);
 t("other-detachment POC sees none of it", (await P2.get("evaluations?select=id")).data.length === 0 && (await P2.get("discipline?select=id")).data.length === 0);
 
@@ -143,8 +155,9 @@ const sub = async (cl, uid, label, group, order) => {
   const r = await cl.post("ranking_entries", order.map((cid, i) => ({ submission_id: s.id, cadet_id: cid, position: i + 1, note: "note by " + label })));
   return { s, ok: r.ok, err: r.data };
 };
-const s1 = await sub(P1, ids.poc1, "Poc One", "A3/A1", [g1, g1b]);
+const s1 = await sub(P1, ids.poc1, "Fake Name", "Z", [g1, g1b]);
 t("POC submits a GMC ranking", s1.ok, JSON.stringify(s1.err));
+t("a list is named and grouped from its ranker's account", s1.s.ranker_label === "Poc One" && s1.s.group_label === "A3/A1", JSON.stringify(s1.s));
 const s2 = await sub(C1, ids.cadre1, "Cadre One", "Cadre", [g1b, g1]);
 t("cadre submits a GMC ranking", s2.ok);
 t("POC cannot submit as someone else", !(await P1b.post("ranking_submissions", { cycle_id: gmcCy, ranker_id: ids.cadre1, ranker_label: "x", group_label: "x" })).ok);
@@ -154,12 +167,14 @@ t("POC cannot edit another person's list", ((await P1b.patch(`ranking_entries?su
 const rP = (await P1b.rpc("cycle_results", { p_cycle: gmcCy })).data;
 t("hidden cycle: POC sees combined data", Array.isArray(rP) && rP.length === 4);
 t("hidden cycle: POC sees 'Ranker n' instead of names", rP.every((r) => /^Ranker \d+$/.test(r.ranker_label)), JSON.stringify(rP.map((r) => r.ranker_label)));
+t("hidden cycle: no list ids or notes from other people", rP.every((r) => r.note === null && r.submission_id !== s1.s.id && r.submission_id !== s2.s.id));
 const rOwn = (await P1.rpc("cycle_results", { p_cycle: gmcCy })).data;
 t("hidden cycle: you still see your own name", rOwn.some((r) => r.ranker_label === "Poc One" && r.is_me));
 const rC = (await C1.rpc("cycle_results", { p_cycle: gmcCy })).data;
 t("cadre sees real names", rC.some((r) => r.ranker_label === "Cadre One") && rC.some((r) => r.ranker_label === "Poc One"));
 await C1.patch(`ranking_cycles?id=eq.${gmcCy}`, { status: "closed" });
 t("closed cycle: lists are locked", ((await P1.patch(`ranking_entries?submission_id=eq.${s1.s.id}`, { position: 5 })).data || []).length === 0);
+t("closed cycle: a list can't be deleted", none(await P1.del(`ranking_submissions?id=eq.${s1.s.id}`)));
 t("other detachment cannot see the cycle", (await P2.get("ranking_cycles?select=id")).data.length === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -120,7 +120,6 @@ export const ATT = {
 export const ATT_ORDER = ["present", "late", "excused", "pending", "unexcused"];
 // Late still counts as there.
 export const ATTENDED = new Set(["present", "late", "alt_pt"]);
-export const isAttended = (a) => !!a && ATTENDED.has(a.status);
 
 export function eventApplies(ev, cadet) {
   return !ev.required_levels || !ev.required_levels.length || ev.required_levels.includes(cadet.as_level);
@@ -144,6 +143,9 @@ export function attendanceStats(cadet, events, attByKey, upTo) {
   return out;
 }
 export const attKey = (rows) => Object.fromEntries(rows.map((a) => [a.event_id + "|" + a.cadet_id, a]));
+
+// Below the attendance goal, as the percentage shows it: 89.6% shows as 90% and meets a 90% goal.
+export const belowGoal = (v, goal) => v != null && Math.round(v * 100) < Math.round(goal * 100);
 
 // Ladder: the action for a count of unexcused absences (highest rung at or below the count).
 export function ladderAction(ladder, n) {

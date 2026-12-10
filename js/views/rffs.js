@@ -2,9 +2,9 @@
 // named accepts their part; then it goes up for approval (the top of the org chart, unless routed otherwise).
 import { CONFIG } from "../config.js";
 import { sb, S, T, need, stale, ok, isStaff, isCadre, defaultDet, termOf, myCadet } from "../lib/data.js";
-import { esc, toast, today, addDays, weekStart, fmtDay, parseDay, by, plural } from "../lib/util.js";
+import { esc, toast, today, addDays, weekStart, fmtDay, parseDay, by, plural, DOW, localDay } from "../lib/util.js";
 import { pageHead, confirmDialog } from "../lib/ui.js";
-import { DOW, opordFor, eventsOf, opordOf } from "../lib/portal.js";
+import { opordFor, eventsOf, opordOf } from "../lib/portal.js";
 import { taskingsOf, isOpen, isMine, statusPill, dueText, waitingOn, myTurn, TURN_LABEL, meCid, myLabel, orgTree, orgOf, holdsCadet, peopleOptions, picker, routeEditor, rffRoute, act, changed, jobsSetup } from "../lib/jobs.js";
 import { rffAssignees, termCode } from "../lib/rff.js";
 import { icon } from "../lib/icons.js";
@@ -34,7 +34,7 @@ export async function render(el, r) {
 // ---------- the list ----------
 function list(el) {
   const det = defaultDet();
-  const all = taskingsOf(det).filter((t) => t.kind === "rff" && (t.status !== "draft" || isMine(t))).sort(by((t) => (t.rff && t.rff.ws) || t.created_at.slice(0, 10))).reverse();
+  const all = taskingsOf(det).filter((t) => t.kind === "rff" && (t.status !== "draft" || isMine(t))).sort(by((t) => (t.rff && t.rff.ws) || localDay(t.created_at))).reverse();
   const shown = showAll ? all : all.filter(isOpen);
   el.innerHTML = pageHead("RFFs", "Requests for forces: who each event needs. Everyone named accepts their part, then it goes up for approval.",
     `<span class="seg" role="group" aria-label="Show"><button data-all="0" aria-pressed="${!showAll}">Open</button><button data-all="1" aria-pressed="${showAll}">All</button></span>${isStaff() ? `<a class="btn primary" href="#/rff/new">New RFF</a>` : ""}`)
@@ -81,7 +81,8 @@ const asOpt = (people) => (p) => (p.cadet_id ? people.find((o) => o.cadet_id ===
 const fromOpt = (o) => (o.cadet_id ? { cadet_id: o.cadet_id, label: o.label } : { label: o.label });
 
 function builder(el, t, r) {
-  const det = defaultDet();
+  const det = t ? t.detachment_id : defaultDet();
+  let savedId = t && t.id;
   const tree = orgTree(orgOf(det)), boxes = tree.flat.filter((n) => holdsCadet(n, meCid()));
   const people = peopleOptions(det);
   const f0 = t ? JSON.parse(JSON.stringify(t.rff || {})) : {};
@@ -135,7 +136,7 @@ function builder(el, t, r) {
     </div>`;
 
   const evBox = el.querySelector("#rbevs"), who = el.querySelector("#rbwho");
-  const rt = routeEditor(el.querySelector("#rbroute"), t ? t.route : rffRoute(det).route, det, rffRoute(det).more, { onChange: () => { dirty = true; } });
+  const top = rffRoute(det), rt = routeEditor(el.querySelector("#rbroute"), t ? t.route : top.route, det, top.more, { onChange: () => { dirty = true; } });
   const status = () => {
     const as = rffAssignees({ events: st.events });
     el.querySelector("#rbn").textContent = as.length;
@@ -218,15 +219,15 @@ function builder(el, t, r) {
     const row = { title, due: el.querySelector("#rbdue").value || null, rff, assignees, route };
     el.querySelectorAll("[data-save]").forEach((x) => (x.disabled = true));
     try {
-      let id = t && t.id;
-      if (t) ok(await sb.from("taskings").update(row).eq("id", t.id));
+      // Set once the RFF exists, so trying again after a failure further on updates it, never adds a second.
+      if (savedId) ok(await sb.from("taskings").update(row).eq("id", savedId));
       else {
         const box = (el.querySelector("#rbas") && tree.nodes.get(el.querySelector("#rbas").value)) || boxes[0];
-        id = ok(await sb.from("taskings").insert({ ...row, detachment_id: det, kind: "rff", status: "draft", from_cadet: meCid(), from_name: myLabel(), from_title: box ? box.title : isCadre() ? "Cadre" : "" }).select("id").single()).id;
+        savedId = ok(await sb.from("taskings").insert({ ...row, detachment_id: det, kind: "rff", status: "draft", from_cadet: meCid(), from_name: myLabel(), from_title: box ? box.title : isCadre() ? "Cadre" : "" }).select("id").single()).id;
       }
       stale("taskings", "tasking_log");
       await need("taskings", "tasking_log");
-      const now = T("taskings").find((x) => x.id === id);
+      const id = savedId, now = T("taskings").find((x) => x.id === id);
       // Sending, or an RFF out for acceptance where everyone has now accepted: move it along.
       if (now && (send || (now.status === "assigned" && now.assignees.every((x) => x.accepted_at)))) await act(now, "submit");
       dirty = false; window.onbeforeunload = null;

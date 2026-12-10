@@ -4,10 +4,10 @@
 // People on the chart and on taskings carry their own labels ("C/Maj Sheridan"), because GMC accounts can't
 // read the roster. Permissions use the ids; the labels are only for showing.
 import { sb, S, T, need, stale, ok, isStaff, defaultDet, cadetsActive, settingsFor, chartUnits, flightRow } from "./data.js";
-import { esc, today, fmtDay } from "./util.js";
+import { esc, by, today, fmtDay } from "./util.js";
 import { COLORS, NAMED_COLORS, isOpenLabel } from "./orgtext.js";
 import { icon } from "./icons.js";
-export { COLORS, NAMED_COLORS, isOpenLabel };
+export { isOpenLabel };
 
 // ---------- the org chart ----------
 export const orgOf = (det = defaultDet()) => T("org_positions").filter((p) => p.detachment_id === det);
@@ -38,7 +38,7 @@ export function orgTree(list) {
   for (let d = 0; d < 10; d++) if (flat.filter((n) => n.depth === d && n.kids.length).length >= 2) { lvl = d; break; }
   let ci = 0;
   flat.forEach((n) => {
-    if (n.color) n.cc = n.color;
+    if (NAMED_COLORS.includes(n.color)) n.cc = n.color;
     else if (n.depth < lvl) n.cc = "navy";
     else if (n.depth === lvl || !n.parent) n.cc = COLORS[ci++ % COLORS.length];
     else n.cc = n.parent.cc;
@@ -50,21 +50,27 @@ export function orgTree(list) {
 // Returns the flights whose commander has no staff account linked, so the admin can be told.
 export async function syncFromChart(det) {
   await need("profiles", "cadets", "flights");
-  const ch = chartUnits(det), noAcct = [];
+  const ch = chartUnits(det), noAcct = [], rows = [], seen = new Set();
   const acctOf = (cid) => T("profiles").find((p) => p.cadet_id === cid && p.active !== false && ["poc", "cadre", "admin"].includes(p.role));
   for (const b of ch.boxes.filter((x) => x.flight)) {
-    if (ch.boxes.find((x) => x.flight === b.flight) !== b) continue;
+    const k = b.flight.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
     const people = (b.holders || []).filter((h) => h.cadet_id), acct = people.map((h) => acctOf(h.cadet_id)).find(Boolean);
     if (people.length && !acct) noAcct.push(b.flight);
     const row = flightRow(det, b.flight), cmd = acct ? acct.id : null;
-    if (!S.missing.flights && (!row || row.commander_id !== cmd)) ok(await sb.from("flights").upsert({ detachment_id: det, name: b.flight, commander_id: cmd }, { onConflict: "detachment_id,name" }));
+    if (!row || row.commander_id !== cmd) rows.push({ detachment_id: det, name: b.flight, commander_id: cmd });
   }
-  const dir = new Map();
+  // A flight taken off the chart (or renamed) keeps no commander, so its old one can't change its rotation.
+  T("flights").forEach((f) => { if (f.detachment_id === det && f.commander_id && !seen.has(f.name.toLowerCase())) rows.push({ detachment_id: det, name: f.name, commander_id: null }); });
+  if (rows.length && !S.missing.flights) ok(await sb.from("flights").upsert(rows, { onConflict: "detachment_id,name" }));
+  const dir = new Map(), moves = {};
   ch.boxes.forEach((b) => (b.holders || []).forEach((h) => { if (h.cadet_id && !dir.get(h.cadet_id)) dir.set(h.cadet_id, ch.dirOf(b)); }));
-  for (const c of T("cadets").filter((x) => x.detachment_id === det && x.status !== "dropped")) {
+  T("cadets").forEach((c) => {
     const want = dir.get(c.id) || null;
-    if ((c.directorate || null) !== want && (want || c.tier === "POC" || c.directorate)) ok(await sb.from("cadets").update({ directorate: want }).eq("id", c.id));
-  }
+    if (c.detachment_id === det && c.status !== "dropped" && (c.directorate || null) !== want) (moves[want ?? ""] ||= []).push(c.id);
+  });
+  for (const [want, ids] of Object.entries(moves)) ok(await sb.from("cadets").update({ directorate: want || null }).in("id", ids));
   stale("flights", "cadets"); await need("flights", "cadets");
   return { noAcct };
 }
@@ -124,10 +130,9 @@ export const stepWho = (s) => (s.people && s.people.length ? s.people.map((p) =>
 export const sameStep = (a, b) => a.label === b.label && stepWho(a) === stepWho(b);
 
 // Where a new tasking starts: greenlit by whoever sends it, with their chain of command offered as extra steps.
-export function defaultRoute(det = defaultDet(), asBox = null) {
+export function defaultRoute(det = defaultDet()) {
   const tree = orgTree(orgOf(det));
-  const mine = tree.flat.filter((n) => holdsCadet(n, meCid()));
-  const box = (asBox && tree.nodes.get(asBox)) || mine[0];
+  const box = tree.flat.find((n) => holdsCadet(n, meCid()));
   if (box) return { route: [stepFromBox(box)], more: routeMore(box) };
   return { route: S.me ? [{ label: isStaff() && S.me.role !== "poc" ? "Cadre" : "Tasker", name: S.me.display_name, profile_id: S.me.id, people: [] }] : [], more: tree.roots.slice(0, 1).map(stepFromBox).filter((s) => s.people.length) };
 }
@@ -142,6 +147,11 @@ export function rffRoute(det = defaultDet()) {
 export const taskingsOf = (det = defaultDet()) => T("taskings").filter((t) => t.detachment_id === det);
 export const logOf = (id) => T("tasking_log").filter((l) => l.tasking_id === id);
 export const curStep = (t) => (t.status === "in_review" && t.route[t.step]) || null;
+// When it's due next: the greenlight it's waiting on, if that has its own date, else the suspense.
+export const dueOf = (t) => (curStep(t) && curStep(t).due) || t.due || null;
+// The latest send-back or decline, and its note as one line.
+export const lastBack = (t) => logOf(t.id).filter((l) => l.action === "returned" || l.action === "declined").sort(by((l) => l.at)).pop() || null;
+export const backNote = (l) => (l && l.note ? `<b>${esc(l.who || "")}${l.step_label ? ` (${esc(l.step_label)})` : ""}:</b> ${esc(l.note)}` : "");
 export const onStep = (s) => !!s && !!S.me && (s.profile_id === S.me.id || (!!meCid() && (s.people || []).some((p) => p.cadet_id === meCid())));
 export const myAssignment = (t) => (meCid() ? t.assignees.find((a) => a.cadet_id === meCid()) : null) || null;
 export const isMine = (t) => !!S.me && t.from_profile === S.me.id;
@@ -156,7 +166,7 @@ export function myTurn(t) {
   if (!S.me) return null;
   if (onStep(curStep(t))) return "approve";
   const a = myAssignment(t);
-  if (a && !a.accepted_at && t.status === "assigned") return "accept";
+  if (a && !a.accepted_at && (t.status === "assigned" || t.status === "in_progress")) return "accept";
   if (t.status === "returned" && ((t.kind === "task" && a) || (t.kind === "rff" && isMine(t)))) return "fix";
   return null;
 }
@@ -197,7 +207,7 @@ export function lateBy(t) {
   return null;
 }
 export const dueText = (t) => {
-  const cur = curStep(t), d = (cur && cur.due) || t.due;
+  const d = dueOf(t);
   if (!d || !isOpen(t)) return "";
   const late = lateBy(t);
   return `<span class="jb-due${late ? " late" : ""}" title="${late ? "Past due" : "Due"}">${late ? "Late · " : ""}${esc(fmtDay(d))}</span>`;
@@ -238,12 +248,12 @@ export function sig(obj) {
 // ---------- picker: chips for what's picked, a box that suggests matches as you type ----------
 // opts: [{key, label, sub}]. allowText: Enter on text that matches nothing adds it as a plain label (key t:...).
 export function picker(root, opts, picked = [], { multiple = true, allowText = false, placeholder = "Type a name or an office", onChange = () => {} } = {}) {
-  let sel = picked.filter(Boolean), q = "", hi = 0, open = false;
+  let sel = picked.filter(Boolean), q = "", hi = 0, open = false, caret = null;
+  // Names that start with what's typed first, then names that contain it, then matches on the line under the name.
   const matches = () => {
     const s = q.trim().toLowerCase(), have = new Set(sel.map((o) => o.key));
-    const list = opts.filter((o) => !have.has(o.key) && (!s || (o.label + " " + (o.sub || "")).toLowerCase().includes(s)));
-    list.sort((a, b) => (b.label.toLowerCase().includes(s) && a.label.toLowerCase().startsWith(s) ? -1 : 0) - (a.label.toLowerCase().includes(s) && b.label.toLowerCase().startsWith(s) ? -1 : 0));
-    return list.slice(0, 8);
+    const rank = (o) => { const l = o.label.toLowerCase(); return l.startsWith(s) ? 0 : l.includes(s) ? 1 : 2; };
+    return opts.filter((o) => !have.has(o.key) && (!s || (o.label + " " + (o.sub || "")).toLowerCase().includes(s))).sort((a, b) => rank(a) - rank(b)).slice(0, 8);
   };
   const draw = (focus) => {
     const m = open ? matches() : [];
@@ -252,7 +262,9 @@ export function picker(root, opts, picked = [], { multiple = true, allowText = f
       <input type="text" class="ppk-in" value="${esc(q)}" placeholder="${esc(sel.length && multiple ? "Add another" : placeholder)}" aria-label="${esc(placeholder)}" autocomplete="off"${!multiple && sel.length ? " hidden" : ""}>
       ${open && (m.length || add) ? `<div class="ppk-l" role="listbox">${m.map((o, i) => `<button type="button" role="option" data-k="${esc(o.key)}" class="${i === hi ? "on" : ""}"><b>${esc(o.label)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ""}</button>`).join("")}${add ? `<button type="button" role="option" data-t="1" class="${m.length === hi ? "on" : ""}"><b>${esc(q.trim())}</b><span>Add as written</span></button>` : ""}</div>` : ""}</div>`;
     const inp = root.querySelector(".ppk-in");
-    if (focus && inp && !inp.hidden) { inp.focus(); inp.setSelectionRange(q.length, q.length); }
+    // The box is rebuilt as you type, so the caret goes back where it was.
+    if (focus && inp && !inp.hidden) { const p = caret ?? q.length; inp.focus(); inp.setSelectionRange(p, p); }
+    caret = null;
   };
   const pick = (o) => { sel = multiple ? [...sel, o] : [o]; q = ""; hi = 0; open = multiple; draw(true); onChange(sel); };
   root.addEventListener("mousedown", (e) => { if (e.target.closest(".ppk-l button")) e.preventDefault(); });
@@ -264,7 +276,7 @@ export function picker(root, opts, picked = [], { multiple = true, allowText = f
     if (e.target.closest("[data-t]")) return pick({ key: "t:" + q.trim(), label: q.trim() });
     if (e.target.closest(".ppk")) root.querySelector(".ppk-in")?.focus();
   });
-  root.addEventListener("input", (e) => { if (e.target.matches(".ppk-in")) { q = e.target.value; hi = 0; open = true; draw(true); } });
+  root.addEventListener("input", (e) => { if (e.target.matches(".ppk-in")) { q = e.target.value; caret = e.target.selectionStart; hi = 0; open = true; draw(true); } });
   root.addEventListener("focusin", (e) => { if (e.target.matches(".ppk-in") && !open) { open = true; draw(true); } });
   root.addEventListener("focusout", () => setTimeout(() => { if (!root.contains(document.activeElement) && open) { open = false; draw(false); } }, 120));
   root.addEventListener("keydown", (e) => {
@@ -318,10 +330,10 @@ export function routeEditor(root, steps, det, suggest = [], { onChange = () => {
 export function slip(t) {
   const people = t.assignees;
   const boxes = [];
-  boxes.push({ cls: "done", k: "From", who: t.from_name || "", sub: t.from_title || "", when: t.created_at && fmtDay(t.created_at.slice(0, 10)) });
+  boxes.push({ cls: "done", k: "From", who: t.from_name || "", sub: t.from_title || "", when: t.created_at && fmtDay(t.created_at) });
   if (t.kind === "rff") {
-    const n = people.length, acc = people.filter((a) => a.accepted_at).length;
-    boxes.push({ cls: t.status === "draft" ? "" : acc === n ? "done" : "now", k: n ? "Accept" : "Staff", who: n ? `${acc} of ${n} accepted` : "No named people", sub: n ? people.filter((a) => !a.accepted_at).map((a) => a.label).slice(0, 3).join(", ") + (pendingAccept(t).length > 3 ? "…" : "") : "" });
+    const wait = pendingAccept(t), n = people.length, acc = n - wait.length;
+    boxes.push({ cls: t.status === "draft" ? "" : acc === n ? "done" : "now", k: n ? "Accept" : "Staff", who: n ? `${acc} of ${n} accepted` : "No named people", sub: wait.slice(0, 3).map((a) => a.label).join(", ") + (wait.length > 3 ? "…" : "") });
   } else {
     const acc = people.some((a) => a.accepted_at), sent = ["in_review", "approved"].includes(t.status);
     boxes.push({ cls: sent ? "done" : ["assigned", "in_progress", "returned"].includes(t.status) ? "now" : "", k: t.status === "returned" ? "Fix" : sent ? "Done by" : acc ? "Working" : "Assigned", who: whoText(t), sub: t.status === "returned" ? "Sent back" : sent ? "Submitted" : acc ? "Accepted" : "Not accepted yet" });
@@ -329,9 +341,9 @@ export function slip(t) {
   t.route.forEach((s, i) => boxes.push({
     cls: s.state === "approved" ? "done" : s.state === "returned" ? "back" : t.status === "in_review" && i === t.step ? "now" : "",
     k: s.state === "approved" ? "Greenlit" : s.state === "returned" ? "Sent back" : t.status === "in_review" && i === t.step ? "Waiting" : "Then",
-    who: s.label, sub: stepWho(s) !== s.label ? stepWho(s) : "", when: s.at ? fmtDay(s.at.slice(0, 10)) : s.due ? "Due " + fmtDay(s.due) : "",
+    who: s.label, sub: stepWho(s) !== s.label ? stepWho(s) : "", when: s.at ? fmtDay(s.at) : s.due ? "Due " + fmtDay(s.due) : "",
   }));
-  boxes.push({ cls: t.status === "approved" ? "fin" : "", k: t.status === "approved" ? "Approved" : t.status === "cancelled" ? "Cancelled" : t.status === "declined" ? "Declined" : "Final", who: t.status === "approved" ? "Done" : "", sub: t.closed_at ? fmtDay(t.closed_at.slice(0, 10)) : "" });
+  boxes.push({ cls: t.status === "approved" ? "fin" : "", k: t.status === "approved" ? "Approved" : t.status === "cancelled" ? "Cancelled" : t.status === "declined" ? "Declined" : "Final", who: t.status === "approved" ? "Done" : "", sub: t.closed_at ? fmtDay(t.closed_at) : "" });
   return `<ol class="rs">${boxes.map((b) => `<li class="${b.cls}"><span class="rs-k">${esc(b.k)}</span><b>${esc(b.who || "")}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ""}${b.when ? `<small class="rs-t">${esc(b.when)}</small>` : ""}</li>`).join("")}</ol>`;
 }
 

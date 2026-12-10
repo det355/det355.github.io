@@ -16,6 +16,7 @@ export function rffLinesFor(t, cid) {
   }));
   return out;
 }
+export const rffLinesHTML = (lines) => `<ul class="wt-l">${lines.map((l) => `<li><b>${esc(l.event)}</b><span>${esc(l.task || "No task written")}${l.dur ? ` <i>${esc(l.dur)}</i>` : ""}</span></li>`).join("")}</ul>`;
 
 // Everyone an RFF names, each with a fingerprint of their part: change someone's part and they're asked to accept again.
 export function rffAssignees(rff) {

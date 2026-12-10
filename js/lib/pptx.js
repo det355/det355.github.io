@@ -71,7 +71,7 @@ export function buildDeck(PptxGenJS, specs, { unit, motto, title }) {
         const tall = Math.max(...p.boxes.map((b) => 1.3 + b.groups.reduce((t, g) => t + 1 + g.names.length, 0)));
         let f = Math.floor(((bh - 0.2) * 72) / (tall * 1.2));
         const inline = f < 9; // too many names for one per line: list them comma-separated under each color
-        if (inline) f = fit(p.boxes.map((b) => [[b.h, ...b.groups.flatMap((g) => [g.label, g.names.join(", ")])].join("\n")]), [bw], bh - 0.2, 14, 7, 0);
+        if (inline) f = Math.min(...p.boxes.map((b) => fit([[[b.h, ...b.groups.flatMap((g) => [g.label, g.names.join(", ")])].join("\n")]], [bw], bh - 0.2, 14, 7, 0)));
         f = clamp(f, 7, 18);
         p.boxes.forEach((b, i) => {
           const runs = [{ text: b.h, options: { fontSize: Math.round(f * 1.25) } }];
@@ -88,7 +88,7 @@ export function buildDeck(PptxGenJS, specs, { unit, motto, title }) {
       const kw = (BW - 0.3 * 3) / 4;
       p.kpis.forEach(([v, l], i) => s.addText(para([{ text: String(v), options: { fontSize: 28, bold: true, color: NAVY } }, { text: l, options: { fontSize: 12, color: "555555" } }]), { ...base, x: X + i * (kw + 0.3), y: TOP, w: kw, h: 1.05, valign: "middle", line: { color: "CCCCCC", width: 1 } }));
       const cw = (BW - 0.4) / 2, y = TOP + 1.3, h = BOT - y;
-      const f = fit(p.cols.map((c) => [`${c.h}\n${c.text}`]), [cw], h, 18, 8, 0);
+      const f = fit([p.cols.map((c) => `${c.h}\n${c.text}`)], p.cols.map(() => cw), h, 18, 8, 0);
       p.cols.forEach((c, i) => s.addText(para([{ text: c.h, options: { bold: true } }, { text: c.text, options: { paraSpaceBefore: 4 } }]), { ...base, x: X + i * (cw + 0.4), y, w: cw, h, fontSize: f, valign: "top" }));
     } else if (p.k === "cols") {
       const cw = (BW - 0.5) / p.cols.length;

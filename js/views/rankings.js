@@ -1,6 +1,5 @@
-import { sb, S, need, stale, T, ok, isCadre, isStaff, inDet, multiDet, detName, defaultDet, cadetById, settingsFor } from "../lib/data.js";
-import { esc, toast, fs, f1, f2, ord, plural, listAnd, by, fmtWhen, AS_LEVELS, debounce, mean } from "../lib/util.js";
-import { lastNames } from "../lib/util.js";
+import { sb, S, need, stale, T, ok, isCadre, inDet, multiDet, detName, defaultDet, cadetById, settingsFor } from "../lib/data.js";
+import { esc, toast, fs, f1, f2, ord, plural, listAnd, by, fmtWhen, AS_LEVELS, debounce, lastNames } from "../lib/util.js";
 import { pageHead, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, gcol } from "../lib/ui.js";
 import { aggregate, THIRDS, pfaSummary } from "../lib/calc.js";
 import { icon } from "../lib/icons.js";
@@ -74,7 +73,7 @@ async function cycleDialog(cy) {
       pop.onchange = sync; sync();
       const del = d.querySelector("#delCy");
       if (del) del.onclick = async () => {
-        d.close(); d.remove();
+        d.querySelector("[data-cancel]").click();
         if (await confirmDialog(`Delete ${cy.name}?`, "Every list submitted to this cycle is deleted too. This cannot be undone.")) {
           try { ok(await sb.from("ranking_cycles").delete().eq("id", cy.id)); toast("Deleted."); } catch (e) { toast(e.message, "err"); }
           stale("ranking_cycles", "ranking_submissions"); await need("ranking_cycles", "ranking_submissions");
@@ -102,8 +101,12 @@ async function editorView(el, cy) {
   let q = "", status = "saved", openNote = new Set(Object.keys(notes)), dragId = null;
   const locked = cy.status !== "open";
 
-  const save = async (submit) => {
-    if (locked) return;
+  // One save at a time: an autosave still on its way and a Submit would otherwise both create the list, or
+  // write their entries over each other. Resolves true when saved.
+  let saving = Promise.resolve();
+  const save = (submit) => (saving = saving.then(() => saveNow(submit)));
+  const saveNow = async (submit) => {
+    if (locked) return false;
     status = "saving"; paintStatus();
     try {
       const group = S.me.staff_group || (isCadre() ? "Cadre" : S.me.display_name);
@@ -119,10 +122,11 @@ async function editorView(el, cy) {
       ok(await del);
       const i = S.t.ranking_submissions.findIndex((s) => s.id === sub.id);
       if (i >= 0) S.t.ranking_submissions[i] = sub; else S.t.ranking_submissions.push(sub);
-      status = "saved";
+      status = "saved"; placed.clear();
     } catch (e) { status = "error"; toast(e.message, "err"); }
     paintStatus();
     if (submit) draw();
+    return status === "saved";
   };
   const autosave = debounce(() => save(false), 1200);
   const changed = () => { status = "unsaved"; paintStatus(); autosave(); };
@@ -166,8 +170,8 @@ async function editorView(el, cy) {
       li.addEventListener("dragleave", () => li.classList.remove("over"));
       li.addEventListener("drop", (e) => { e.preventDefault(); li.classList.remove("over"); if (dragId && dragId !== li.dataset.id) { const to = order.indexOf(li.dataset.id); order.splice(order.indexOf(dragId), 1); order.splice(to, 0, dragId); changed(); draw(); } });
     });
-    const sb2 = el.querySelector("#submit"); if (sb2) sb2.onclick = () => save(true).then(() => toast("Ranking submitted. Thank you."));
-    const ub = el.querySelector("#unsub"); if (ub) ub.onclick = () => save("draft").then(() => toast("Back to draft. It no longer counts until you submit again."));
+    const sb2 = el.querySelector("#submit"); if (sb2) sb2.onclick = () => save(true).then((ok1) => ok1 && toast("Ranking submitted. Thank you."));
+    const ub = el.querySelector("#unsub"); if (ub) ub.onclick = () => save("draft").then((ok1) => ok1 && toast("Back to draft. It no longer counts until you submit again."));
   };
   draw();
 }
@@ -179,10 +183,12 @@ async function boardView(el, cy, tab) {
   const rows = ok(await sb.rpc("cycle_results", { p_cycle: cy.id }));
   const elig = eligible(cy);
   const C = cadetById();
+  // The combined ranking (400 re-rankings) is worked out once per weighting, not on every redraw.
+  const agg = {};
+  const pfa = pfaSummary(elig, T("pfa_tests").filter((t) => inDet(t.detachment_id)), T("pfa_results"));
+  const st = settingsFor(cy.detachment_id || defaultDet());
   const draw = () => {
-    const R = aggregate(rows, elig.map((c) => c.id), { weight: bst.weight });
-    const pfa = pfaSummary(elig, T("pfa_tests").filter((t) => inDet(t.detachment_id)), T("pfa_results"));
-    const st = settingsFor(cy.detachment_id || defaultDet());
+    const R = (agg[bst.weight] ||= aggregate(rows, elig.map((c) => c.id), { weight: bst.weight }));
     const tabs = [["board", "Combined ranking"], ["stats", "Agreement and outliers"], ["lists", "Every list"], ["subs", "Who has submitted"]];
     el.innerHTML = `<div class="ph"><div><p style="margin:0"><a href="#/rankings">Rankings</a></p><h1>${esc(cy.name)}</h1><p>${esc([cy.term, popLabel(cy), who(cy)].filter(Boolean).join(" · "))}. ${R.rankers.length ? `${plural(R.rankers.length, "submitted list")} from ${plural(R.groups.length, "group")}, ${R.N} cadets ranked.` : "No lists submitted yet."}</p></div>
       <div class="toolbar" style="margin:0">${cy.status === "open" ? `<a class="btn primary" href="#/rankings/${cy.id}/mine">${mySub(cy) ? "Edit my ranking" : "Start my ranking"}</a>` : '<span class="pill">Closed</span>'}</div></div>
@@ -244,7 +250,10 @@ function statsTab(el, R, C, redraw) {
   el.innerHTML = `<div class="grid2"><div class="panel"><h2>Agreement</h2><p class="note">How closely each list's order matches the average of everyone else (Spearman correlation; 1.00 is the same order).</p>${svg}</div>
     <div class="panel"><h2>Outliers</h2><div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:10px">Placements at least <input type="range" id="thr" min="3" max="20" value="${bst.thr}"> <b>${bst.thr}</b> spots from the rest</label></div>
     ${out.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>Ranker</th><th>Cadet</th><th class="num">Their #</th><th class="num">Rest avg</th><th>Direction</th></tr></thead><tbody>${out.map((d) => { const r = R.RK[d.rk]; return `<tr data-href="#/cadet/${d.cid}"><td><span class="${gcol(R.groups, r.group)}"><span class="sw"></span></span>${esc(r.name)}</td><td><b>${esc(C[d.cid].last_name)}</b> <span class="mut">wing ${R.M[d.cid].rank}</span></td><td class="num">${fs(d.raw)}</td><td class="num">${f1(d.rest)}</td><td class="${d.diff < 0 ? "pos" : "neg"}">${fs(Math.round(Math.abs(d.diff)))} ${d.diff < 0 ? "higher" : "lower"}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="mut">No placements are ${bst.thr} or more spots from the rest.</p>`}</div></div>`;
-  el.querySelector("#thr").oninput = (e) => { bst.thr = +e.target.value; redraw(); };
+  // The number follows the slider as it moves; the table when it's let go.
+  const thr = el.querySelector("#thr");
+  thr.oninput = () => { thr.nextElementSibling.textContent = thr.value; };
+  thr.onchange = () => { bst.thr = +thr.value; redraw(); };
 }
 
 function listsTab(el, R, C) {
@@ -283,22 +292,27 @@ function subsTab(el, cy, R) {
   el.querySelectorAll("[data-delsub]").forEach((b) => (b.onclick = async () => {
     const s = imported.find((x) => x.id === b.dataset.delsub);
     if (!(await confirmDialog(`Remove ${s.ranker_label}'s imported list?`, "It stops counting toward the combined ranking."))) return;
-    try { ok(await sb.from("ranking_submissions").delete().eq("id", s.id)); stale("ranking_submissions"); await need("ranking_submissions"); toast("Removed."); location.reload(); } catch (e) { toast(e.message, "err"); }
+    try { ok(await sb.from("ranking_submissions").delete().eq("id", s.id)); stale("ranking_submissions"); await need("ranking_submissions"); toast("Removed."); window.dispatchEvent(new HashChangeEvent("hashchange")); } catch (e) { toast(e.message, "err"); }
   }));
 }
 
 // For profiles: a cadet's place in each cycle the viewer can see.
+// A cycle's results are the same on every cadet's profile, so stepping through cadets reuses them for a minute.
+// Saving a list clears them; the key holds the account, so a different sign-in never sees another's results.
+const placed = new Map();
 export async function placementsFor(cid) {
   await need("ranking_cycles", "cadets");
-  const out = [];
-  for (const cy of cyclesHere()) {
+  const found = await Promise.all(cyclesHere().map((cy) => {
     const elig = eligible(cy);
-    if (!elig.some((c) => c.id === cid)) continue;
-    const { data, error } = await sb.rpc("cycle_results", { p_cycle: cy.id });
-    if (error) continue;
-    const R = aggregate(data, elig.map((c) => c.id), { boot: 200 });
-    out.push({ cy, R });
-  }
-  return out;
+    if (!elig.some((c) => c.id === cid)) return null;
+    const key = [S.me.id, cy.updated_at, ...elig.map((c) => c.id)].join("|");
+    let hit = placed.get(cy.id);
+    if (!hit || hit.key !== key || Date.now() - hit.at > 60000) {
+      hit = { key, at: Date.now(), R: sb.rpc("cycle_results", { p_cycle: cy.id }).then(({ data, error }) => (error ? null : aggregate(data, elig.map((c) => c.id), { boot: 200 }))) };
+      placed.set(cy.id, hit);
+    }
+    return hit.R.then((R) => R && { cy, R });
+  }));
+  return found.filter(Boolean);
 }
 export { strip, rangeTxt };

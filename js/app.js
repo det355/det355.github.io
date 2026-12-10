@@ -1,7 +1,7 @@
 // App shell: sign-in, the menu (a sidebar on laptops; a tab bar and a drawer on phones), and routing.
 import { CONFIG } from "./config.js";
-import { sb, S, T, need, loadMe, signIn, signOut, isStaff, isAdmin, isMember, multiDet, setDet, defaultDet, ROLE_LABEL } from "./lib/data.js";
-import { esc, $ } from "./lib/util.js";
+import { sb, S, T, need, loadMe, signIn, signOut, resetCache, isStaff, isAdmin, isMember, multiDet, setDet, defaultDet, ROLE_LABEL } from "./lib/data.js";
+import { esc, $, today } from "./lib/util.js";
 import { openFinder, setPages } from "./lib/finder.js";
 import { jobsAccess } from "./lib/jobs.js";
 import { needsMe } from "./lib/needs.js";
@@ -67,13 +67,13 @@ const BRAND = `<a class="brand" href="#/"><span class="mk">${MARK}</span><span><
 document.title = CONFIG.SITE_NAME;
 $("#footUnit").innerHTML = `<b>${esc(CONFIG.SITE_NAME)}</b> · ${esc(CONFIG.UNIT_LINE)}`;
 
-export function route() {
-  const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
-  const [path, qs] = h.split("?");
-  const parts = path.split("/").filter(Boolean);
-  return { name: parts[0] || "", args: parts.slice(1), query: new URLSearchParams(qs || "") };
+// "#/flights?f=A%26B" is the flights page with f = "A&B": the query is split before anything is decoded.
+function route() {
+  const h = location.hash.replace(/^#\/?/, ""), i = h.indexOf("?");
+  const dec = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
+  const parts = (i < 0 ? h : h.slice(0, i)).split("/").filter(Boolean).map(dec);
+  return { name: parts[0] || "", args: parts.slice(1), query: new URLSearchParams(i < 0 ? "" : h.slice(i + 1)) };
 }
-export const go = (h) => { if (location.hash !== h) location.hash = h; else render(); };
 
 function allowed(p) {
   switch (p.who) {
@@ -100,15 +100,18 @@ setPages(() => Object.entries(ROUTES)
 
 // ---------- the To-do count: the same list as "Waiting on you" on Today ----------
 // (taskings waiting on you, suspenses and staff to-dos due within a week, and for staff attendance not taken yet)
-const badgeCount = () => (S.me && isMember() ? needsMe(defaultDet()).length : 0);
-export function refreshBadge() {
-  const n = badgeCount();
+// It's worked out again only when a table it might read has been loaded since, or a page says it changed.
+let badge = { key: "", n: 0 };
+function refreshBadge(force) {
+  const key = S.me && isMember() ? [S.me.id, defaultDet(), today(), ...Object.entries(S.at).flat()].join("|") : "";
+  if (force === true || key !== badge.key) badge = { key, n: key ? needsMe(defaultDet()).length : 0 };
+  const n = badge.n;
   document.querySelectorAll("[data-badge]").forEach((a) => {
     a.querySelector(".bd")?.remove();
     if (n) a.insertAdjacentHTML("beforeend", `<i class="bd" aria-label="${n} need${n === 1 ? "s" : ""} you">${n > 99 ? "99+" : n}</i>`);
   });
 }
-document.addEventListener("jobs-changed", refreshBadge);
+document.addEventListener("jobs-changed", () => refreshBadge(true));
 
 // ---------- the menu ----------
 const roleLine = () => {
@@ -261,18 +264,23 @@ function loginView() {
 }
 
 function noAccessView() {
-  view.innerHTML = `<div class="login"><h1>Almost there</h1><p class="sub">You're signed in as <b>${esc(S.me.username)}</b>, but your account doesn't have a role yet. Ask a ${esc(CONFIG.SITE_NAME)} admin to give you access.</p><button class="btn" id="so">Sign out</button></div>`;
+  view.innerHTML = `<div class="login"><h1>Almost there</h1><p class="sub">You're signed in as <b>${esc(S.me.username)}</b>, but your account ${S.me.active === false ? "is turned off" : "doesn't have a role yet"}. Ask a ${esc(CONFIG.SITE_NAME)} admin to give you access.</p><button class="btn" id="so">Sign out</button></div>`;
   view.querySelector("#so").onclick = () => signOut().then(render);
 }
 
 let renderSeq = 0;
-export async function render() {
+async function render() {
   const seq = ++renderSeq;
   closeMenu();
   if (!S.me) {
     try { await loadMe(); } catch (e) { console.error(e); }
   }
-  if (S.me && isMember()) await need("org_positions").catch((e) => console.error(e));
+  // The org chart decides who sees Taskings. Read it before the first page; after that, refresh it in the background.
+  if (S.me && isMember()) {
+    const was = S.at.org_positions;
+    if (!S.t.org_positions) await need("org_positions").catch((e) => console.error(e));
+    else need("org_positions").then(() => { if (seq === renderSeq && S.at.org_positions !== was) shell(); }, (e) => console.error(e));
+  }
   if (seq !== renderSeq) return;
   const r = route();
   const def = ROUTES[r.name];
@@ -280,27 +288,37 @@ export async function render() {
   shell();
   // The To-do count needs the taskings and suspenses (and, for staff, which events still need attendance);
   // load them without holding up the page. Once loaded they stay, so the count doesn't change from page to page.
-  if (S.me && isMember()) need("taskings", "tasks", "task_done", ...(S.me.cadet_id ? ["cadets"] : []), ...(isStaff() ? DUTY_TABLES.filter((n) => !S.t[n]) : [])).then(refreshBadge, () => {});
+  if (S.me && isMember()) need("taskings", "tasks", "task_done", ...(S.me.cadet_id ? ["cadets"] : []), ...(isStaff() ? DUTY_TABLES.filter((n) => !S.t[n]) : [])).then(() => refreshBadge(), () => {});
   if (!S.me) { document.title = `Sign in · ${CONFIG.SITE_NAME}`; return loginView(); }
-  if (r.name === "account") { const m = await import("./views/account.js"); return m.render(view, r); }
+  // Each page draws into an element of its own. One still loading when someone moves on draws into an element
+  // that's no longer on screen, instead of over the page they moved to.
+  const page = document.createElement("div");
+  page.className = "pg";
+  if (r.name === "account") {
+    const m = await import("./views/account.js");
+    if (seq === renderSeq) { view.replaceChildren(page); await m.render(page, r); }
+    return;
+  }
   if (!isMember()) return noAccessView();
   if (!def || !allowed(def)) { location.hash = "#/"; return; }
-  view.innerHTML = SKELETON;
+  page.innerHTML = SKELETON;
+  view.replaceChildren(page);
   try {
     const m = await import(`./views/${def.mod}.js`);
     if (seq !== renderSeq) return;
-    await m.render(view, r);
-    if (seq === renderSeq) refreshBadge(); // the page may have loaded what the count needs
+    await m.render(page, r);
+    if (seq !== renderSeq) return;
+    refreshBadge(); // the page may have loaded what the count needs
     // A page whose place in the menu depends on its data (an RFF opens under Taskings) knows it only now.
-    if (typeof def.parent === "function" && seq === renderSeq) shell();
+    if (typeof def.parent === "function") shell();
     // One cadet, tasking or event: the tab and the history list show its name, not the section's.
-    const h1 = (r.args.length || !labelOf(def)) && seq === renderSeq && view.querySelector("h1");
+    const h1 = (r.args.length || !labelOf(def)) && page.querySelector("h1");
     if (h1) document.title = `${h1.textContent.replace(/\s+/g, " ").trim()} · ${CONFIG.SITE_NAME}`;
-    if (seq === renderSeq) maybeTour();
+    maybeTour();
   } catch (e) {
     console.error(e);
     if (seq !== renderSeq) return;
-    view.innerHTML = `<div class="panel" style="margin-top:30px"><h2>Something went wrong</h2><p class="err">${esc(e.message || e)}</p><p class="note">Try reloading the page. If it keeps happening, tell your ${esc(CONFIG.SITE_NAME)} admin what you clicked.</p></div>`;
+    page.innerHTML = `<div class="panel" style="margin-top:30px"><h2>Something went wrong</h2><p class="err">${esc(e.message || e)}</p><p class="note">Try reloading the page. If it keeps happening, tell your ${esc(CONFIG.SITE_NAME)} admin what you clicked.</p></div>`;
   }
 }
 
@@ -314,6 +332,6 @@ window.addEventListener("hashchange", () => {
   render();
 });
 sb.auth.onAuthStateChange((event) => {
-  if (event === "SIGNED_OUT") { S.me = null; closeTour(); render(); }
+  if (event === "SIGNED_OUT") { resetCache(); closeTour(); render(); }
 });
 render();

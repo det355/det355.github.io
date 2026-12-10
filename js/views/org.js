@@ -4,7 +4,7 @@ import { sb, S, T, need, stale, ok, isStaff, isAdmin, defaultDet, } from "../lib
 import { esc, toast, debounce, plural, fmtWhen } from "../lib/util.js";
 import { pageHead, confirmDialog } from "../lib/ui.js";
 import { orgOf, orgTitle, orgTree, chainUp, meCid, holdsCadet, positionsOf, jobsAccess, taskingsOf, isOpen, isMine, isOpenLabel, jobsSetup, syncFromChart } from "../lib/jobs.js";
-import { parseOutline, toOutline, SAMPLE, NAMED_COLORS } from "../lib/orgtext.js";
+import { parseOutline, toOutline, keepIds, SAMPLE, NAMED_COLORS } from "../lib/orgtext.js";
 import { taskDialog } from "../lib/taskform.js";
 import { icon } from "../lib/icons.js";
 
@@ -49,7 +49,7 @@ export function chartHTML(tree, { live = true } = {}) {
     return `<div class="oc-st${n.kids.every(side) ? " end" : ""}"><div class="st-l">${col(0)}</div><div class="st-r">${col(1)}</div></div>`;
   };
   const li = (n) => `<li${cls(n)}>${boxHTML(n, live)}${staff(n)}${kids(n)}</li>`;
-  const spine = (list) => `<ul class="sp">${list.map((k) => `<li${cls(k)}>${boxHTML(k, live)}</li>`).join("")}</ul>`;
+  const spine = (list) => `<ul class="sp">${list.map((k) => `<li>${boxHTML(k, live)}</li>`).join("")}</ul>`;
   const kids = (n) => {
     const main = n.kids.filter((k) => !side(k));
     if (!main.length) return "";
@@ -187,7 +187,7 @@ function show(el, r) {
     return;
   }
   const people = new Set(tree.flat.flatMap((b) => b.holders.filter((h) => h.cadet_id).map((h) => h.cadet_id))).size;
-  const open = tree.flat.filter(openBox).length, me = tree.flat.some((b) => holdsCadet(b, meCid()));
+  const open = tree.flat.filter(openBox).length, me = tree.flat.some((b) => holdsCadet(b, meCid())), links = linkPairs(tree);
   el.innerHTML = pageHead(title || "Org chart", `${plural(n, "position")} · ${plural(people, "cadet")}${open ? ` · ${open} open` : ""}. ${isStaff() ? "Click a name to task them or put them on an RFF." : "Click a name to see their positions."}`,
     `<input type="search" id="ocq" placeholder="Find a name or position" value="${esc(q)}" aria-label="Find a name or position">
      <span class="seg" role="group" aria-label="Show as"><button data-m="chart" aria-pressed="${mode === "chart"}">Chart</button><button data-m="list" aria-pressed="${mode === "list"}">List</button></span>
@@ -195,13 +195,13 @@ function show(el, r) {
     + (mode === "chart" ? `<div class="oc-wrap">
         <div class="oc-ctl no-print" role="group" aria-label="Zoom"><button type="button" data-z="out" aria-label="Zoom out">&minus;</button><button type="button" data-z="fit" aria-pressed="${zoom == null}">Fit</button><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="print">Print</button></div>
         <div class="oc-scroll"><div class="oc oc-c">${chartHTML(tree)}</div></div>
-        <div class="oc-leg"><span><i class="lg-s"></i>Reports to</span><span><i class="lg-d"></i>OPCON</span>${linkPairs(tree).length ? `<span><i class="lg-c"></i>Communication line</span>` : ""}<span><i class="lg-o"></i>Open position</span>${me ? `<span><i class="lg-m"></i>You</span>` : ""}</div></div>`
+        <div class="oc-leg"><span><i class="lg-s"></i>Reports to</span><span><i class="lg-d"></i>OPCON</span>${links.length ? `<span><i class="lg-c"></i>Communication line</span>` : ""}<span><i class="lg-o"></i>Open position</span>${me ? `<span><i class="lg-m"></i>You</span>` : ""}</div></div>`
       : listHTML(tree));
 
   el.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { mode = b.dataset.m; show(el, r); }));
   const sc = el.querySelector(".oc-scroll"), c = el.querySelector(".oc-c, .ocl");
   if (sc) {
-    sc._links = linkPairs(tree);
+    sc._links = links;
     fit(sc);
     el.querySelectorAll("[data-z]").forEach((b) => (b.onclick = () => {
       const z = b.dataset.z, cur = parseFloat(el.querySelector(".oc-c").style.zoom) || 1;
@@ -412,7 +412,7 @@ function editor(el) {
     if (!p.nodes.length && !(await confirmDialog("Take the org chart down?", "The outline is empty, so saving removes the whole chart.", "Take it down"))) return;
     e.target.disabled = true;
     try {
-      ok(await sb.rpc("save_org_chart", { p_det: det, p_title: ti.value.trim(), p_nodes: p.nodes.map(({ id, parent_id, sort, title, holders, line, color, flight, links }) => ({ id, parent_id, sort, title, holders, line, color, flight, links })) }));
+      ok(await sb.rpc("save_org_chart", { p_det: det, p_title: ti.value.trim(), p_nodes: keepIds(p.nodes, orgOf(det)).map(({ id, parent_id, sort, title, holders, line, color, flight, links }) => ({ id, parent_id, sort, title, holders, line, color, flight, links })) }));
       localStorage.removeItem(key);
       stale("org_positions", "det_settings");
       await need("org_positions", "det_settings");

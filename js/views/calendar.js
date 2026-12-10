@@ -2,31 +2,31 @@
 // Week opens on this week: the OPORD's week brief, every day with its events and sign-ups, then next week.
 // Semester is the master schedule by OPORD; staff flip on Edit there to change it.
 import { S, need, T, isStaff, defaultDet, termOf, guessTerm, myCadet } from "../lib/data.js";
-import { esc, today, addDays, weekStart, fmtDay, fmtWeek, by, parseDay, plural } from "../lib/util.js";
-import { DOW, MON, opordFor, opordOf, eventsOf, signupCounts, signupBox, wireSignups, linkify } from "../lib/portal.js";
+import { esc, today, addDays, weekStart, fmtDay, fmtWeek, by, parseDay, plural, DOW, MON } from "../lib/util.js";
+import { opordFor, opordOf, eventsOf, kindOf, signupCounts, signupBox, wireSignups, linkify } from "../lib/portal.js";
 import { pageHead } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
 import { term } from "../lib/terms.js";
 
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
 
-// The page heading with the Week / Semester switch; the semester view (schedule.js) uses it too.
-export function calHead(view, sub, right = "", help = "") {
+// The page heading with the Week / Semester switch; the semester view (schedule.js) gets it through opts.head.
+function calHead(view, sub, right = "", help = "") {
   const sw = `<span class="seg" role="group" aria-label="View">${[["week", "Week"], ["semester", "Semester"]].map(([k, l]) => `<button type="button" data-view="${k}" aria-pressed="${view === k}">${l}</button>`).join("")}</span>`;
   return pageHead("Calendar", sub, sw + right, help);
 }
-function wireHead(el) {
-  el.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { location.hash = b.dataset.view === "semester" ? "#/calendar?view=semester" : "#/calendar"; }));
-}
 
 export async function render(el, r) {
+  // One listener on the page: both views redraw their heading (and with it the switch) after edits and sign-ups.
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-view]");
+    if (b) location.hash = b.dataset.view === "semester" ? "#/calendar?view=semester" : "#/calendar";
+  });
   if (r.query.get("view") === "semester") {
     const m = await import("./schedule.js");
-    await m.render(el, { head: (sub, right, help) => calHead("semester", sub, right, help), edit: r.query.get("edit") === "1" && isStaff() });
-    return wireHead(el);
+    return m.render(el, { head: (sub, right, help) => calHead("semester", sub, right, help), edit: r.query.get("edit") === "1" && isStaff() });
   }
   await week(el, r);
-  wireHead(el);
 }
 
 async function week(el, r) {
@@ -57,8 +57,7 @@ async function week(el, r) {
       ${extra.length ? `<details class="evc-d"><summary>Details</summary><dl>${extra.map(([k, v]) => `<dt>${k}</dt><dd>${k === "Address" ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v)}" target="_blank" rel="noopener">${esc(v)}</a>` : linkify(v)}</dd>`).join("")}</dl></details>` : ""}
     </article>`;
   };
-  const kindOfName = (n) => (/^\s*pt\b/i.test(n) ? "PT" : /llab/i.test(n) ? "LLAB" : "Other");
-  const schedCard = (x) => `<article class="evc k-${kindOfName(x.name || "")}"><div class="evc-h"><h3>${esc(x.name || "Untitled")}</h3>${kindOfName(x.name || "") !== "Other" ? `<span class="evc-k">${term(kindOfName(x.name))}</span>` : ""}</div></article>`;
+  const schedCard = (x) => { const k = kindOf(x.name || ""); return `<article class="evc k-${k}"><div class="evc-h"><h3>${esc(x.name || "Untitled")}</h3>${k !== "Other" ? `<span class="evc-k">${term(k)}</span>` : ""}</div></article>`; };
 
   // Every day of the week, empty ones included, so the week reads as a week.
   const days = [];
@@ -77,7 +76,8 @@ async function week(el, r) {
   };
 
   // The week brief: the OPORD's own words, and the way into the OPORD itself.
-  const unmarked = isStaff() ? T("events").filter((e) => e.detachment_id === det && e.event_date >= ws && e.event_date <= we && e.event_date <= td && !T("attendance").some((a) => a.event_id === e.id)).sort(by((e) => e.event_date)) : [];
+  const marked = isStaff() ? new Set(T("attendance").map((a) => a.event_id)) : null;
+  const unmarked = isStaff() ? T("events").filter((e) => e.detachment_id === det && e.event_date >= ws && e.event_date <= we && e.event_date <= td && !marked.has(e.id)).sort(by((e) => e.event_date)) : [];
   const brief = o
     ? `<section class="panel cw-brief"><div class="cw-bh">${icon("book")}<h2>Week brief</h2>${!o.published ? `<span class="tag warn">Draft: only staff see it</span>` : ""}</div>
         <div class="cw-bt">${o.notes ? linkify(o.notes) : `<p class="mut">${esc(o.title || `OPORD ${o.number} is out.`)}</p>`}</div>
@@ -118,5 +118,5 @@ async function week(el, r) {
   el.querySelector("#wkPrev").onclick = () => go(addDays(ws, -7));
   el.querySelector("#wkNext").onclick = () => go(nws);
   el.querySelector("#wkNow")?.addEventListener("click", () => go(now));
-  wireSignups(el, () => week(el, r).then(() => wireHead(el)));
+  wireSignups(el, () => week(el, r));
 }

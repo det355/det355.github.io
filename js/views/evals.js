@@ -1,6 +1,5 @@
 import { sb, S, need, stale, T, cadetsAll, ok, isCadre, canSeeSensitive, cadetById, termOf, defaultDet } from "../lib/data.js";
-import { esc, toast, today, fmtDay, by, groupBy, plural, AS_LEVELS, addDays } from "../lib/util.js";
-import { lastNames } from "../lib/util.js";
+import { esc, toast, today, fmtDay, by, groupBy, AS_LEVELS, addDays, lastNames } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, asTag, confirmDialog, exportRows, exportButtons, mi } from "../lib/ui.js";
 import { RATING, FOLLOW, overallOf, suggestOverall, latestColors } from "../lib/calc.js";
 import { icon } from "../lib/icons.js";
@@ -53,11 +52,12 @@ export async function render(el, r) {
 
 function board(cad, evs, items) {
   const col = latestColors(evs, items);
-  const lv = AS_LEVELS.filter((a) => cad.some((c) => c.as_level === a && col[c.id]));
+  // Cadets without a standard AS level get their own panel instead of dropping off the board.
+  const lv = groupBy(cad.filter((c) => col[c.id]), (c) => (AS_LEVELS.includes(c.as_level) ? c.as_level : ""));
   const none = cad.filter((c) => !col[c.id]);
-  return `<div class="grid3">${lv.map((a) => {
-    const g = groupBy(cad.filter((c) => c.as_level === a && col[c.id]), (c) => col[c.id].color);
-    return `<div class="panel"><h2>${a}s</h2>${["green", "yellow", "red"].map((k) => g[k] ? `<h3 style="margin-top:10px"><span class="chip ${RATING[k].cls}">${RATING[k].label}</span> ${g[k].length}</h3>${g[k].sort(by((c) => c.last_name)).map((c) => `<a href="#/cadet/${c.id}" style="display:block;padding:2px 0">C/${esc(c.last_name)}${col[c.id].ev.follow_up !== "none" ? ' <span class="tag warn">follow-up</span>' : ""}</a>`).join("")}` : "").join("")}</div>`;
+  return `<div class="grid3">${[...AS_LEVELS, ""].filter((a) => lv[a]).map((a) => {
+    const g = groupBy(lv[a], (c) => col[c.id].color);
+    return `<div class="panel"><h2>${a ? a + "s" : "Other cadets"}</h2>${["green", "yellow", "red"].map((k) => g[k] ? `<h3 style="margin-top:10px"><span class="chip ${RATING[k].cls}">${RATING[k].label}</span> ${g[k].length}</h3>${g[k].sort(by((c) => c.last_name)).map((c) => `<a href="#/cadet/${c.id}" style="display:block;padding:2px 0">C/${esc(c.last_name)}${col[c.id].ev.follow_up !== "none" ? ' <span class="tag warn">follow-up</span>' : ""}</a>`).join("")}` : "").join("")}</div>`;
   }).join("")}</div>${none.length ? `<p class="note">No evaluation in this range: ${esc(lastNames(none).join("; "))}.</p>` : ""}`;
 }
 
@@ -87,13 +87,14 @@ function whoTab(evs) {
 // ------------------------------------------------------------------ form
 function formView(el, ev, preCadet) {
   const items = T("eval_items").filter((i) => i.active || (ev && ev.scores[i.code]));
-  const cad = cadetsAll().filter((c) => c.status === "active" && canSeeSensitive(c)).sort(by((c) => c.last_name + c.first_name));
+  const pick = ev ? ev.cadet_id : preCadet;
+  const cad = cadetsAll().filter((c) => (c.status === "active" || c.id === pick) && canSeeSensitive(c)).sort(by((c) => c.last_name + c.first_name));
   const mine = !ev || ev.evaluator_id === S.me.id || isCadre();
   const v = (k) => esc(ev ? ev[k] || "" : "");
   const rate = (code) => `<span class="stat-row" role="radiogroup" aria-label="${esc(code)}">${Object.entries(RATING).map(([k, r]) => `<label class="check" style="gap:4px;margin-right:6px"><input type="radio" name="s_${esc(code)}" value="${k}"${ev && ev.scores[code] === k ? " checked" : ""}${!ev && k === "not_observed" ? " checked" : ""}><span class="chip ${r.cls}">${r.label}</span></label>`).join("")}</span>`;
   el.innerHTML = `<div class="ph"><div><h1>${ev ? "Evaluation" : "New evaluation"}</h1><p>${ev ? `By ${esc(ev.evaluator_label)}, ${esc(fmtDay(ev.eval_date))}.` : `Evaluator: ${esc(S.me.display_name)}.`} Green meets standard, Yellow is developing, Red does not meet standard.</p></div><div class="toolbar" style="margin:0"><span id="profLink"></span><a class="btn" href="#/evals">${icon("back")}Evaluations</a></div></div>
     <form id="evf" class="panel"><div class="form">
-      <label class="f">Cadet<select name="cadet_id" required><option value="">Choose a cadet</option>${cad.map((c) => `<option value="${c.id}"${(ev ? ev.cadet_id : preCadet) === c.id ? " selected" : ""}>${esc(c.last_name)}, ${esc(c.first_name)} (${esc(c.as_level || "")})</option>`).join("")}</select></label>
+      <label class="f">Cadet<select name="cadet_id" required><option value="">Choose a cadet</option>${cad.map((c) => `<option value="${c.id}"${pick === c.id ? " selected" : ""}>${esc(c.last_name)}, ${esc(c.first_name)} (${esc(c.as_level || "")})</option>`).join("")}</select></label>
       <label class="f">Date<input type="date" name="eval_date" required value="${ev ? ev.eval_date : today()}"></label>
       <label class="f">LLAB or training event<input type="text" name="event_label" value="${v("event_label")}" placeholder="LLAB 9"></label>
       <label class="f wide">Primary SOBs for this LLAB<input type="text" name="sob_focus" value="${v("sob_focus")}" placeholder="7.1-7.6, 8.1-8.2"></label>
@@ -122,18 +123,25 @@ function formView(el, ev, preCadet) {
   const prof = () => { const c = T("cadets").find((x) => x.id === f.cadet_id.value); el.querySelector("#profLink").innerHTML = c ? `<a class="btn" href="#/cadet/${c.id}">C/${esc(c.last_name)}'s profile</a>` : ""; };
   f.cadet_id.addEventListener("change", prof); prof();
   if (!mine) { f.querySelectorAll("input,select,textarea").forEach((i) => (i.disabled = true)); return; }
+  f.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); });
+  const btn = f.querySelector("[type=submit]");
   f.onsubmit = async (e) => {
     e.preventDefault();
     const row = collect();
     if (!row.cadet_id) return toast("Choose a cadet.", "err");
+    btn.disabled = true;
     try {
       if (ev) ok(await sb.from("evaluations").update(row).eq("id", ev.id));
       else ok(await sb.from("evaluations").insert({ ...row, evaluator_id: S.me.id, evaluator_label: S.me.display_name }));
       stale("evaluations"); await need("evaluations");
       toast(ev ? "Saved." : "Evaluation submitted.");
-      location.hash = ev ? "#/evals" : `#/evals/new`;
-      if (!ev) formView(el, null);
-    } catch (x) { toast(x.message, "err"); }
+      if (ev) location.hash = "#/evals";
+      else {
+        // A fresh form for the next cadet.
+        if (location.hash === "#/evals/new") formView(el, null); else location.hash = "#/evals/new";
+        scrollTo(0, 0);
+      }
+    } catch (x) { toast(x.message, "err"); btn.disabled = false; }
   };
   const del = el.querySelector("#del");
   if (del) del.onclick = async () => { if (await confirmDialog("Delete this evaluation?", "This cannot be undone.")) { try { ok(await sb.from("evaluations").delete().eq("id", ev.id)); stale("evaluations"); location.hash = "#/evals"; } catch (x) { toast(x.message, "err"); } } };

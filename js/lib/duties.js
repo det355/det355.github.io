@@ -3,8 +3,8 @@
 // det_settings.data.duty_owners, so only the people in that office see it on To-do, Today and the Overview.
 // Anyone on staff can still do the work; this only decides whose list it lands on.
 //
-// An owner is { box: org position id, under: true to include the offices under it }, { fltcc: true } for each
-// flight's own commander, or { box: null } for all staff. An office nobody holds yet falls back to all staff,
+// An owner is { box: org position id, title, under: true to include the offices under it }, { fltcc: true } for
+// each flight's own commander, or { box: null } for all staff. An office nobody holds yet falls back to all staff,
 // so nothing goes unseen.
 import { S, T, isStaff, defaultDet, settingsFor, unitsFor, flightRow, flightPositions, cadetsActive } from "./data.js";
 import { esc, by, today, addDays, weekStart, fmtDay, parseDay, plural } from "./util.js";
@@ -25,14 +25,29 @@ const DUTY = Object.fromEntries(DUTIES.map((d) => [d.key, d]));
 
 // "A1/3 Operations" is A1 and A3; "A4/7 Support" is A4 and A7; "A33 Current Ops" is A33.
 const codesOf = (title) => { const m = String(title).match(/^([A-Z]+)(\d+(?:\/\d+)*)\b/); return m ? m[2].split("/").map((n) => m[1] + n) : []; };
-const tree = (det) => orgTree(orgOf(det));
+// One tree per detachment until the chart reloads: owners are looked up many times on every page change.
+const trees = new WeakMap();
+const tree = (det) => {
+  const all = T("org_positions");
+  let m = trees.get(all);
+  if (!m) trees.set(all, (m = new Map()));
+  if (!m.has(det)) m.set(det, orgTree(orgOf(det)));
+  return m.get(det);
+};
 
 export function ownerOf(det, key) {
   const saved = (settingsFor(det).duty_owners || {})[key];
-  if (saved) return saved;
+  if (saved && (saved.fltcc || !saved.box)) return saved;
+  const t = tree(det);
+  if (saved) {
+    // A box that's gone (charts saved before boxes kept their ids) is found again by its title, else the default.
+    if (t.nodes.has(saved.box)) return saved;
+    const b = saved.title && t.flat.find((n) => n.title.toLowerCase() === saved.title.toLowerCase());
+    if (b) return { ...saved, box: b.id };
+  }
   const d = DUTY[key].def;
   if (d.fltcc) return { fltcc: true };
-  const list = [...tree(det).flat].sort((a, b) => a.depth - b.depth);
+  const list = [...t.flat].sort((a, b) => a.depth - b.depth);
   const hit = list.find((n) => (d.code && codesOf(n.title).includes(d.code)) || (d.word && n.title.toLowerCase().includes(d.word.toLowerCase())));
   return { box: hit ? hit.id : null, under: true };
 }
@@ -104,8 +119,8 @@ export function myDuties(det = defaultDet()) {
   }
 
   if (!S.missing.inspections && has("events", "inspections") && mine(det, "inspections")) {
-    const ws = weekStart(now);
-    for (const e of T("events").filter((x) => x.detachment_id === det && x.kind === "LLAB" && x.event_date >= ws && x.event_date <= now && !T("inspections").some((i) => i.event_id === x.id))) {
+    const ws = weekStart(now), done = new Set(T("inspections").map((i) => i.event_id || i.inspection_date));
+    for (const e of T("events").filter((x) => x.detachment_id === det && x.kind === "LLAB" && x.event_date >= ws && x.event_date <= now && !done.has(x.id) && !done.has(x.event_date))) {
       add("inspections", { due: e.event_date, text: `Score inspections for ${e.name}`, href: "#/inspections", html: row("insp", "#/inspections", `Score inspections: ${esc(e.name)}`, `${esc(fmtDay(e.event_date))} · none scored yet${forWho(det, "inspections")}`, "Score") });
     }
   }
@@ -125,7 +140,7 @@ export function myDuties(det = defaultDet()) {
 
   if (fromWed()) {
     const next = addDays(weekStart(now), 7);
-    if (has("flight_roles", "flights")) for (const f of unitsFor(det).flights) {
+    if (!S.missing.portal && has("flight_roles", "flights")) for (const f of unitsFor(det).flights) {
       if (!mine(det, "rotations", f)) continue;
       const slots = flightPositions(det, f).reduce((a, p) => a + Math.max(1, p.slots || 1), 0);
       const filled = T("flight_roles").filter((x) => x.detachment_id === det && x.week_start === next && x.flight === f && x.cadet_id).length;
@@ -133,7 +148,7 @@ export function myDuties(det = defaultDet()) {
       const href = `#/flights?view=grid&f=${encodeURIComponent(f)}`;
       add("rotations", { due: next, text: `Fill ${f} Flight's rotation`, href, html: row("wing", href, `Fill ${esc(f)} Flight's rotation`, `Week of ${esc(fmtDay(next))} · ${slots - filled} of ${slots} open`, "Fill it") });
     }
-    if (has("opords") && !opordFor(det, next) && mine(det, "opord")) {
+    if (!S.missing.portal && has("opords") && !opordFor(det, next) && mine(det, "opord")) {
       const href = `#/opord/new?week=${next}`;
       add("opord", { due: next, text: `Write the OPORD for ${fmtDay(next)}`, href, html: row("cal", href, `Write the OPORD for the week of ${esc(fmtDay(next))}`, `No OPORD for next week yet${forWho(det, "opord")}`, "Write it") });
     }

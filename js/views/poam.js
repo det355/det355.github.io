@@ -1,9 +1,9 @@
 // POAMs: the work in motion, office by office. An office's POAM is every tasking someone in it gave out or is
 // doing (an office includes the offices under it). Built from the taskings, so there's nothing to keep up by hand.
-import { S, need, defaultDet } from "../lib/data.js";
-import { esc, by, fmtDay, plural } from "../lib/util.js";
+import { S, T, need, defaultDet } from "../lib/data.js";
+import { esc, fmtDay, plural, debounce } from "../lib/util.js";
 import { pageHead, exportRows, menu, mi } from "../lib/ui.js";
-import { orgTree, orgOf, taskingsOf, logOf, isOpen, statusOf, statusPill, finalDue, whoText, waitingOn, curStep, stepWho, lateBy, pendingAccept, personLabel, meCid, holdsCadet, chainUp, KIND_LABEL, jobsSetup } from "../lib/jobs.js";
+import { orgTree, orgOf, taskingsOf, isOpen, statusOf, statusPill, finalDue, dueOf, whoText, waitingOn, curStep, stepWho, lateBy, pendingAccept, personLabel, meCid, holdsCadet, chainUp, KIND_LABEL, jobsSetup } from "../lib/jobs.js";
 
 let office, show = "open", q = "";
 
@@ -11,6 +11,8 @@ export async function render(el, r) {
   await need("org_positions", "det_settings", "taskings", "tasking_log");
   if (S.missing.jobs) return jobsSetup(el, "POAMs");
   const det = defaultDet(), tree = orgTree(orgOf(det)), who = r.query.get("who");
+  notes = new Map();
+  T("tasking_log").forEach((x) => { if (x.note && !(notes.get(x.tasking_id)?.at > x.at)) notes.set(x.tasking_id, x); });
   // First visit: start on your own directorate.
   if (office === undefined) {
     const mine = tree.flat.find((n) => holdsCadet(n, meCid()));
@@ -33,8 +35,8 @@ export async function render(el, r) {
   const s = q.trim().toLowerCase();
   const rows = scope.filter((t) => (show === "all" || (show === "open" ? isOpen(t) : !isOpen(t)))
       && (!s || [t.title, whoText(t), t.from_name, t.from_title, waitingOn(t)].join(" ").toLowerCase().includes(s)))
-    .sort((a, b) => (isOpen(b) - isOpen(a)) || (isOpen(a) ? (dueOf(a) || "9999").localeCompare(dueOf(b) || "9999") : (b.closed_at || "").localeCompare(a.closed_at || "")));
-  const openN = (id) => base.filter((t) => isOpen(t) && inSet(t, members.get(id))).length;
+    .sort((a, b) => (isOpen(b) - isOpen(a)) || (isOpen(a) ? (dueOf(a) || finalDue(a) || "9999").localeCompare(dueOf(b) || finalDue(b) || "9999") : (b.closed_at || "").localeCompare(a.closed_at || "")));
+  const nOpen = new Map(), openN = (id) => { if (!nOpen.has(id)) nOpen.set(id, base.filter((t) => isOpen(t) && inSet(t, members.get(id))).length); return nOpen.get(id); };
   const node = off && tree.nodes.get(off);
   const name = who ? personLabel(who, det) : node ? node.title : "Whole wing";
   const late = scope.filter((t) => isOpen(t) && lateBy(t)).length;
@@ -67,17 +69,16 @@ export async function render(el, r) {
   el.querySelector("#po").onchange = (e) => { office = e.target.value || null; if (who) location.hash = "#/poam"; else render(el, r); };
   el.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { show = b.dataset.show; render(el, r); }));
   const qi = el.querySelector("#pq");
-  qi.addEventListener("input", () => { q = qi.value; const pos = qi.selectionStart; render(el, r).then(() => { const n = el.querySelector("#pq"); n.focus(); n.setSelectionRange(pos, pos); }); });
+  qi.addEventListener("input", debounce(() => { q = qi.value; const pos = qi.selectionStart; render(el, r).then(() => { const n = el.querySelector("#pq"); n?.focus(); n?.setSelectionRange(pos, pos); }); }, 150));
   el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows(`POAM ${name}`, [
     ["Task", "Kind", "Suspense", "Final due", "CIC(s)", "Progress", "Waiting on", "Latest note", "From", "From position"],
     ...rows.map((t) => [t.title, KIND_LABEL[t.kind], t.due || "", finalDue(t) || "", whoText(t), statusOf(t).label + (lateBy(t) ? " (late)" : ""), waitingOn(t), noteOf(t), t.from_name || "", t.from_title || ""]),
   ], b.dataset.export, "POAM")));
 }
 
-const dueOf = (t) => (curStep(t) && curStep(t).due) || t.due || finalDue(t);
-// The latest thing anyone wrote on it, else the start of its details.
-// The latest note anyone left on it (a greenlight, a send-back or a plain note).
-const lastNote = (t) => logOf(t.id).filter((x) => x.note).sort(by((x) => x.at)).pop() || null;
+// The latest note anyone left on each tasking (a greenlight, a send-back or a plain note), from one pass over the log.
+let notes = new Map();
+const lastNote = (t) => notes.get(t.id) || null;
 const clip = (s, n = 110) => (s.length > n ? s.slice(0, n) + "…" : s);
 function noteOf(t) { const l = lastNote(t); return l ? `${l.who ? l.who + ": " : ""}${l.note}` : ""; }
 function noteHTML(t) { const l = lastNote(t); return l ? `${l.who ? `<b>${esc(l.who)}:</b> ` : ""}${esc(clip(l.note))}` : ""; }
@@ -100,7 +101,7 @@ function dots(t) {
   const acc = t.kind === "rff" ? t.assignees.length > 0 && !pendingAccept(t).length : t.assignees.some((a) => a.accepted_at);
   const past = ["in_review", "approved"].includes(t.status);
   d.push(acc || past ? "y" : t.status === "assigned" ? "now" : "");
-  if (t.kind === "task") d.push(past ? "y" : ["in_progress", "returned"].includes(t.status) ? (t.status === "returned" ? "x" : "now") : "");
+  if (t.kind === "task") d.push(past ? "y" : t.status === "returned" ? "x" : t.status === "in_progress" ? "now" : "");
   t.route.forEach((s, i) => d.push(s.state === "approved" ? "y" : s.state === "returned" ? "x" : t.status === "in_review" && i === t.step ? "now" : ""));
   return `<span class="pd" aria-hidden="true">${d.map((c) => `<i class="${c}"></i>`).join("")}</span>`;
 }

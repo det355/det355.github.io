@@ -1,15 +1,14 @@
 // What needs the signed-in person: taskings waiting on them, suspenses coming due, and for staff the
 // attendance nobody has taken yet. Today shows the first few; To-do shows all of them.
 import { S, T, defaultDet } from "./data.js";
-import { esc, by, fmtDay, today, addDays, parseDay } from "./util.js";
-import { DOW, tasksFor, isDone, taskLine, wireTasks, safeUrl } from "./portal.js";
-import { taskingsOf, logOf, myTurn, isMine, curStep, dueText, whoText, lateBy, meCid } from "./jobs.js";
+import { esc, by, fmtDay, today, addDays, parseDay, DOW, DAY } from "./util.js";
+import { tasksFor, isDone, taskLine, wireTasks, safeUrl } from "./portal.js";
+import { taskingsOf, logOf, myTurn, isMine, curStep, dueOf, dueText, whoText, lateBy, meCid, lastBack, backNote } from "./jobs.js";
 import { doAction } from "./taskform.js";
-import { rffLinesFor } from "./rff.js";
+import { rffLinesFor, rffLinesHTML } from "./rff.js";
 import { icon } from "./icons.js";
 import { myDuties } from "./duties.js";
 
-const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 // "today", "tomorrow", "Thursday" (this week), or "Thu 17 Dec"
 export function whenDay(d) {
   const n = Math.round((parseDay(d) - parseDay(today())) / 864e5);
@@ -32,7 +31,7 @@ function meta(t, tn) {
   else if (tn === "accept" && t.from_title) parts.push(esc(t.from_title));
   parts.push(dueText(t));
   const at = tn === "accept" && ((sent && sent.at) || t.created_at);
-  if (at) parts.push(`sent ${esc(fmtDay(at.slice(0, 10)))}`);
+  if (at) parts.push(`sent ${esc(fmtDay(at))}`);
   return parts.filter(Boolean).join(" · ");
 }
 
@@ -40,15 +39,15 @@ function meta(t, tn) {
 export function turnRow(t) {
   const tn = myTurn(t);
   const lines = tn === "accept" && t.kind === "rff" ? rffLinesFor(t, meCid()) : [];
-  const back = tn === "fix" ? logOf(t.id).filter((l) => l.action === "returned" || l.action === "declined").sort(by((l) => l.at)).pop() : null;
+  const back = tn === "fix" ? backNote(lastBack(t)) : "";
   return `<div class="wo-r ${lateBy(t) || tn === "fix" ? "late" : "hot"}" data-id="${t.id}">
     <span class="wo-i">${icon(tn === "approve" ? "check" : tn === "fix" ? "alert" : "clip")}</span>
     <div class="wo-b"><a class="wo-t" href="#/tasking/${t.id}">${t.kind === "rff" ? `<span class="tag rff">RFF</span> ` : ""}${esc(t.title)}</a>
       <span class="wo-m">${meta(t, tn)}</span>
-      ${lines.length ? `<ul class="wt-l">${lines.map((l) => `<li><b>${esc(l.event)}</b><span>${esc(l.task || "No task written")}${l.dur ? ` <i>${esc(l.dur)}</i>` : ""}</span></li>`).join("")}</ul>` : ""}
+      ${lines.length ? rffLinesHTML(lines) : ""}
       ${tn === "accept" && t.kind === "task" && t.details ? `<p class="wo-d">${esc(t.details.length > 220 ? t.details.slice(0, 220) + "…" : t.details)}</p>` : ""}
       ${tn === "approve" && t.link ? `<a class="wt-doc" href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">Open their work ${icon("ext")}</a>` : ""}
-      ${back && back.note ? `<p class="wo-n"><b>${esc(back.who || "")}${back.step_label ? ` (${esc(back.step_label)})` : ""}:</b> ${esc(back.note)}</p>` : ""}
+      ${back ? `<p class="wo-n">${back}</p>` : ""}
     </div>
     <div class="wo-a">${tn === "approve" ? `<button class="btn small primary" data-do="approve">Greenlight</button><button class="btn small" data-do="return">Send back</button>`
       : tn === "accept" ? `<button class="btn small primary" data-do="accept">Accept</button><button class="btn small" data-do="decline">Decline</button>`
@@ -65,7 +64,7 @@ export function needsMe(det = defaultDet(), { soon = 7, suspenses = true } = {})
   const now = today(), horizon = soon == null ? null : addDays(now, soon);
   const out = [];
   if (!S.missing.jobs) for (const t of taskingsOf(det).filter((x) => myTurn(x))) {
-    out.push({ late: !!lateBy(t) || myTurn(t) === "fix", rank: 0, due: (curStep(t) && curStep(t).due) || t.due || "", html: turnRow(t) });
+    out.push({ late: !!lateBy(t) || myTurn(t) === "fix", rank: 0, due: dueOf(t) || "", html: turnRow(t) });
   }
   for (const d of myDuties(det)) out.push(d);
   if (suspenses && !S.missing.portal) for (const t of tasksFor(det).filter((x) => x.kind !== "announcement" && !isDone(x) && (horizon == null || (x.due && x.due <= horizon)))) {

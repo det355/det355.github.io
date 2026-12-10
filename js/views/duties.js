@@ -1,13 +1,13 @@
 // Settings > To-do owners: which office on the org chart gets each standing duty (attendance to take, inspections
 // to score, the roster, flight rotations, next week's OPORD). Admins change it; the rest of the staff can see it.
-import { sb, S, T, need, stale, ok, isAdmin, defaultDet } from "../lib/data.js";
+import { need, isAdmin, defaultDet, saveSettings } from "../lib/data.js";
 import { esc, toast, uniq } from "../lib/util.js";
 import { pageHead } from "../lib/ui.js";
 import { orgTree, orgOf } from "../lib/jobs.js";
-import { DUTIES, ownerOf, ownerLabel, ownerPeople, ownerBoxes, DUTY_TABLES } from "../lib/duties.js";
+import { DUTIES, ownerOf, ownerLabel, ownerPeople, ownerBoxes } from "../lib/duties.js";
 
 export async function render(el) {
-  await need("org_positions", "profiles", ...DUTY_TABLES);
+  await need("org_positions", "det_settings");
   const det = defaultDet(), admin = isAdmin();
   const flat = orgTree(orgOf(det)).flat;
   const who = (n) => n.holders.map((h) => h.label).filter(Boolean).join(", ");
@@ -23,6 +23,7 @@ export async function render(el) {
     const ppl = uniq(ownerPeople(det, d.key).map((h) => h.label));
     return ppl.length ? esc(ppl.join(", ")) : `<span class="neg">Nobody holds ${esc(ownerBoxes(det, { ...o, under: false })[0]?.title || "it")} yet, so all staff see it.</span>`;
   };
+  let saving = Promise.resolve();
   const draw = () => {
     el.innerHTML = pageHead("To-do owners", "Some to-dos come from the site itself: attendance nobody has taken, a flight with open positions, no OPORD for next week. Each one goes only to the office picked here, on their To-do, Today and the staff Overview. Anyone on staff can still do the work.",
       "", "<p>Pick an office from the org chart. With <b>and the offices under it</b> ticked, everyone in that directorate gets it; untick it to send it to that one office (one POC, or the two sharing it).</p><p>An office nobody holds yet sends the to-do to all staff, so nothing is missed. Cadre and admins get these only if they hold the office.</p>")
@@ -37,18 +38,16 @@ export async function render(el) {
       ${flat.length ? "" : `<p class="note">There's no org chart yet, so everything goes to all staff. An admin builds it from <a href="#/org">Wing › Org chart</a>.</p>`}</div>`;
     if (!admin) return;
     el.querySelectorAll("tr[data-k]").forEach((tr) => {
-      const save = async () => {
+      // One save at a time, each on a fresh read, so a quick second change can't undo the first.
+      const save = () => (saving = saving.then(async () => {
         const v = tr.querySelector("select").value, u = tr.querySelector("[data-under]");
-        const o = v === "fltcc" ? { fltcc: true } : { box: v || null, under: u ? u.checked : true };
-        const raw = (T("det_settings").find((x) => x.detachment_id === det) || {}).data || {};
-        const data = { ...raw, duty_owners: { ...(raw.duty_owners || {}), [tr.dataset.k]: o } };
+        const o = v === "fltcc" ? { fltcc: true } : { box: v || null, title: flat.find((n) => n.id === v)?.title, under: u ? u.checked : true };
         try {
-          ok(await sb.from("det_settings").upsert({ detachment_id: det, data }, { onConflict: "detachment_id" }));
-          stale("det_settings"); await need("det_settings");
+          await saveSettings(det, (raw) => ({ ...raw, duty_owners: { ...(raw.duty_owners || {}), [tr.dataset.k]: o } }));
           toast(`${DUTIES.find((d) => d.key === tr.dataset.k).label}: ${ownerLabel(det, tr.dataset.k)}.`);
           document.dispatchEvent(new Event("jobs-changed")); draw();
         } catch (e) { toast(e.message || String(e), "err"); draw(); }
-      };
+      }));
       tr.querySelector("select").onchange = save;
       tr.querySelector("[data-under]")?.addEventListener("change", save);
     });

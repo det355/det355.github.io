@@ -37,8 +37,12 @@ export function parseHolder(raw, cadets) {
   if (!cadets) return { cadet_id: null, label: text };
   const res = matchCadet(s, cadets);
   if (res.cadet) {
-    const c = res.cadet, shared = cadets.filter((x) => x.last_name.toLowerCase() === c.last_name.toLowerCase()).length > 1;
-    const label = `C/${rank ? rank + " " : ""}${c.last_name}${shared && c.first_name ? ", " + c.first_name[0] + "." : ""}`;
+    // Two cadets with one last name get a first initial; if that's shared too, the whole first name, so the label
+    // reads back as the same cadet on the next save.
+    const c = res.cadet, fn = c.first_name || "", i0 = (x) => (x.first_name || "").slice(0, 1).toLowerCase();
+    const same = cadets.filter((x) => x.id !== c.id && x.last_name.toLowerCase() === c.last_name.toLowerCase());
+    const tag = !same.length || !fn ? "" : same.some((x) => i0(x) === i0(c)) ? ", " + fn : ", " + fn[0] + ".";
+    const label = `C/${rank ? rank + " " : ""}${c.last_name}${tag}`;
     return { cadet_id: c.id, label, info: res.how !== "exact" ? `“${text}” was read as ${c.first_name ? c.first_name + " " : ""}${c.last_name} (${res.how}).` : null };
   }
   const warn = res.candidates && res.candidates.length
@@ -56,14 +60,7 @@ export function parseOutline(text, { cadets = null, newId = () => crypto.randomU
   String(text || "").replace(/\t/g, "  ").split(/\r?\n/).forEach((raw, i) => {
     const ln = i + 1;
     if (!raw.trim() || /^\s*\/\//.test(raw)) return;
-    if (LINK_RX.test(raw)) {
-      // "A <-> B <-> C" links each pair; "A <-> B, C, D" links A to each of B, C and D.
-      const parts = raw.split(LINK_RX).map((x) => x.trim());
-      const pairs = parts.length === 2 && /[,;]/.test(parts[1]) ? parts[1].split(/\s*[,;]\s*/).map((b) => [parts[0], b])
-        : parts.slice(1).map((b, j) => [parts[j], b]);
-      linkLines.push({ ln, pairs });
-      return;
-    }
+    if (LINK_RX.test(raw)) { linkLines.push({ ln, parts: raw.split(LINK_RX).map((x) => x.trim()) }); return; }
     const indent = raw.match(/^\s*/)[0].length;
     let line = raw.trim().replace(/^(?:[-*•▪◦·]|\d+[.)])\s+/, "");
     let kind = "solid", color = null, isFlight = false;
@@ -91,7 +88,8 @@ export function parseOutline(text, { cadets = null, newId = () => crypto.randomU
       if (p.cadet_id) seen.add(p.cadet_id);
       return { cadet_id: p.cadet_id, label: p.label.slice(0, 60) };
     }).filter(Boolean);
-    const flight = isFlight ? flightName(title).slice(0, 60) : flightIn(title);
+    let flight = isFlight ? flightName(title) : flightIn(title);
+    if (flight && flight.length > 40) { problems.push({ line: ln, level: "warn", msg: "Flight names are cut to 40 characters." }); flight = flight.slice(0, 40).trim(); }
     if (flight && nodes.some((n) => n.flight && n.flight.toLowerCase() === flight.toLowerCase())) problems.push({ line: ln, level: "warn", msg: `${flight} Flight is on the chart twice. Its commander is the first one.` });
     const node = { id: newId(), parent_id: parent ? parent.id : null, sort: nodes.length, title, holders, line: kind, color, flight, links: [], ln };
     nodes.push(node);
@@ -108,7 +106,9 @@ export function parseOutline(text, { cadets = null, newId = () => crypto.randomU
     else if (hits.length > 1) problems.push({ line: ln, level: "info", msg: `There are ${hits.length} boxes called “${t}”. The line goes to the first one.` });
     return hits[0] || null;
   };
-  linkLines.forEach(({ ln, pairs }) => pairs.forEach(([ta, tb]) => {
+  // "A <-> B <-> C" links each pair; "A <-> B, C, D" links A to each of B, C and D, unless "B, C, D" is one title.
+  const pairsOf = (p) => (p.length === 2 && /[,;]/.test(p[1]) && !byTitle.has(squash(p[1])) ? p[1].split(/\s*[,;]\s*/).map((b) => [p[0], b]) : p.slice(1).map((b, j) => [p[j], b]));
+  linkLines.forEach(({ ln, parts }) => pairsOf(parts).forEach(([ta, tb]) => {
     const a = find(ta, ln), b = find(tb, ln);
     if (!a || !b) return;
     if (a === b) problems.push({ line: ln, level: "warn", msg: `“${a.title}” can't have a line to itself.` });
@@ -124,9 +124,28 @@ export function toOutline(flat) {
     + (n.holders.length ? ": " + n.holders.map((h) => h.label).join("; ") : "")
     + (n.line === "opcon" ? " #opcon" : "") + (n.color ? " #" + n.color : "") + (n.flight && flightIn(n.title) !== n.flight ? " #flight" : ""));
   const ids = new Map(flat.map((n) => [n.id, n]));
-  const links = flat.filter((n) => (n.links || []).some((id) => ids.has(id)))
-    .map((n) => `${n.title} <-> ${n.links.filter((id) => ids.has(id)).map((id) => ids.get(id).title).join(", ")}`);
+  // One line per box, "A <-> B, C"; an office whose title has a comma gets a line of its own.
+  const links = flat.flatMap((n) => {
+    const ts = (n.links || []).filter((id) => ids.has(id)).map((id) => ids.get(id).title), plain = ts.filter((t) => !/[,;]/.test(t));
+    return [...(plain.length ? [`${n.title} <-> ${plain.join(", ")}`] : []), ...ts.filter((t) => /[,;]/.test(t)).map((t) => `${n.title} <-> ${t}`)];
+  });
   return [...boxes, ...(links.length ? ["", ...links] : [])].join("\n");
+}
+
+// Saving replaces every box, so new boxes take the ids of the old ones they stand for: the same title under the
+// same parent title first, then the same title anywhere. To-do owners and task routes point at box ids.
+export function keepIds(nodes, old) {
+  const oldBy = new Map(old.map((n) => [n.id, n])), newBy = new Map(nodes.map((n) => [n.id, n]));
+  const map = new Map(), used = new Set();
+  const pass = (same) => nodes.forEach((n) => {
+    if (map.has(n.id)) return;
+    const o = old.find((x) => !used.has(x.id) && squash(x.title) === squash(n.title) && same(n, x));
+    if (o) { map.set(n.id, o.id); used.add(o.id); }
+  });
+  pass((n, o) => squash(newBy.get(n.parent_id)?.title || "") === squash(oldBy.get(o.parent_id)?.title || ""));
+  pass(() => true);
+  const id = (x) => map.get(x) || x;
+  return nodes.map((n) => ({ ...n, id: id(n.id), parent_id: n.parent_id && id(n.parent_id), links: n.links.map(id) }));
 }
 
 // A starting point for a new chart: the usual cadet wing, every job open.

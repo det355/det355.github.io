@@ -3,7 +3,7 @@ import { sb, need, stale, ok, isCadre } from "./data.js";
 import { esc, toast, plural } from "./util.js";
 import { editDialog, confirmDialog } from "./ui.js";
 import { safeUrl } from "./portal.js";
-import { orgOf, orgTree, holdsCadet, meCid, myLabel, peopleOptions, picker, routeEditor, defaultRoute, chainUp, routeMore, stepFromBox, act, curStep, whoText, changed, submitPlan } from "./jobs.js";
+import { orgOf, orgTree, holdsCadet, meCid, myLabel, peopleOptions, picker, routeEditor, defaultRoute, chainUp, routeMore, stepFromBox, act, curStep, onStep, whoText, changed, submitPlan } from "./jobs.js";
 
 // Resolves to the tasking's id once saved, or null if cancelled.
 export async function taskDialog(det, t = null, { to = [] } = {}) {
@@ -46,11 +46,11 @@ export async function taskDialog(det, t = null, { to = [] } = {}) {
     const asBox = (f.as && tree.nodes.get(f.as)) || mine[0];
     const assignees = sel.map((o) => (editing && t.assignees.find((a) => a.cadet_id === o.cadet_id)) || { cadet_id: o.cadet_id, label: o.label });
     const row = { title: f.title.trim(), details: (f.details || "").trim() || null, link: link || null, due: f.due || null, assignees, route: rt.get() };
-    if (editing) ok(await sb.from("taskings").update(row).eq("id", t.id));
-    else {
-      const r = ok(await sb.from("taskings").insert({ ...row, detachment_id: det, kind: "task", status: "assigned", from_cadet: meCid(), from_name: myLabel(), from_title: asBox ? asBox.title : isCadre() ? "Cadre" : "" }).select("id").single());
-      id = r.id;
-    }
+    // In review it's waiting on one greenlight; taking that one away would leave it waiting on nobody.
+    if (editing && t.status === "in_review" && row.route.length <= t.step) throw new Error(`It's waiting on greenlight ${t.step + 1}, so keep at least ${t.step + 1}. To start the greenlights over, cancel it, then reopen it.`);
+    // id is set once the tasking exists, so trying again after a failure further on updates it, never sends a second.
+    if (id) ok(await sb.from("taskings").update(row).eq("id", id));
+    else id = ok(await sb.from("taskings").insert({ ...row, detachment_id: det, kind: "task", status: "assigned", from_cadet: meCid(), from_name: myLabel(), from_title: asBox ? asBox.title : isCadre() ? "Cadre" : "" }).select("id").single()).id;
     stale("taskings", "tasking_log");
     await need("taskings", "tasking_log");
     toast(editing ? "Saved." : `Sent to ${plural(assignees.length, "person", "people")}.`);
@@ -100,7 +100,7 @@ export function noteDialog(title, { required = false, okText = "Send", placehold
 // a: accept | decline | approve | return | submit | send | cancel | reopen. Resolves true when something changed.
 export async function doAction(t, a) {
   const doc = t.link ? `<p class="nd-l">Review it first: <a href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">${esc(t.link)}</a></p>` : "";
-  const cur = curStep(t), next = t.route[t.step + 1];
+  const cur = curStep(t), next = t.route.slice(t.step + 1).find((s) => !onStep(s));
   try {
     let n = null;
     if (a === "accept") {

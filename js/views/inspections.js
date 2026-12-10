@@ -41,7 +41,7 @@ export async function render(el, r) {
   const det = defaultDet(), s = settingsFor(det), now = today();
   const evs = T("events").filter((e) => e.detachment_id === det && e.event_date >= addDays(now, -42) && e.event_date <= addDays(now, 7))
     .sort((a, b) => b.event_date.localeCompare(a.event_date) || (a.kind === "LLAB" ? -1 : b.kind === "LLAB" ? 1 : a.name.localeCompare(b.name)));
-  if (st.ev == null || (st.ev && !T("events").some((e) => e.id === st.ev))) st.ev = pickEvent(evs, now);
+  if (st.ev == null || (st.ev && !evs.some((e) => e.id === st.ev))) st.ev = pickEvent(evs, now);
   if (!st.who) st.who = S.me.display_name;
 
   const ctx = () => {
@@ -71,7 +71,7 @@ export async function render(el, r) {
       <label class="f">Inspector<input type="text" id="who" value="${esc(st.who)}" maxlength="60"></label>
     </div>
     <div id="last"></div>
-    <div class="insp"><aside class="panel insp-q" id="queue"></aside><section class="panel insp-card" id="card"></section></div>
+    <div class="insp"><aside class="panel insp-q" id="queue"></aside><section class="panel insp-card" id="card" tabindex="-1"></section></div>
     <section class="panel section" id="log"></section></div>`;
 
   // Handlers go on this page's own wrapper, so they leave with it when you open another page.
@@ -170,21 +170,21 @@ export async function render(el, r) {
     if (!cur) return;
     const btn = $("#save"); if (btn) btn.disabled = true;
     const x = result(), c = T("cadets").find((y) => y.id === cur.cadetId);
-    const row = { cadet_id: c.id, inspection_date: st.date || now, event_id: X.ev ? X.ev.id : null, event_label: X.ev ? X.ev.name : null, uniform: cur.uniform,
-      marks: itemsOf(cur.uniform).filter((k) => cur.marks.has(k)), missed: cur.wrong.filter(Boolean).length, score: x.score, passed: x.passed,
-      comments: ($("#cm").value || "").trim() || null, inspector_label: (st.who || "").trim() || S.me.display_name };
+    const score = { uniform: cur.uniform, marks: itemsOf(cur.uniform).filter((k) => cur.marks.has(k)), missed: cur.wrong.filter(Boolean).length, score: x.score, passed: x.passed, comments: ($("#cm").value || "").trim() || null };
+    // The next cadet in line, worked out while this one is still in it.
+    const nx = advance ? nextAfter(c.id) : null;
     try {
       let saved;
-      if (cur.editId) saved = ok(await sb.from("inspections").update(row).eq("id", cur.editId).select().single());
-      else saved = ok(await sb.from("inspections").insert(row).select().single());
+      // A fix changes the scoring only: the inspection keeps its own event, date and inspector.
+      if (cur.editId) saved = ok(await sb.from("inspections").update(score).eq("id", cur.editId).select().single());
+      else saved = ok(await sb.from("inspections").insert({ ...score, cadet_id: c.id, inspection_date: st.date || now, event_id: X.ev ? X.ev.id : null, event_label: X.ev ? X.ev.name : null, inspector_label: (st.who || "").trim() || S.me.display_name }).select().single());
       stale("inspections"); await need("inspections");
-      const wasEdit = !!cur.editId;
-      last = wasEdit ? null : saved;
+      last = cur.editId ? null : saved;
       toast(`${cname(c)}: ${x.passed ? "Pass" : "Fail"} ${fs(x.score)}`);
-      const nx = advance ? nextAfter(c.id) : null;
       cur = nx ? fresh(nx.id) : null;
       drawAll();
-      if (nx) $("#card .insp-i")?.focus({ preventScroll: true });
+      // Focus the scoresheet itself, so Enter saves the next cadet instead of pressing its first item.
+      if (nx) $("#card").focus({ preventScroll: true });
     } catch (e) { toast(e.message, "err"); if (btn) btn.disabled = false; }
   };
 

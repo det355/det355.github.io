@@ -1,30 +1,31 @@
 // Today: the first page after signing in. What's next, what needs you, this week at a glance, and where you stand.
 import { S, need, T, isStaff, defaultDet, termOf, myCadet, settingsFor, sameTerm } from "../lib/data.js";
-import { esc, today, addDays, weekStart, fmtDay, by, parseDay, pct } from "../lib/util.js";
-import { attendanceStats, attKey, ATTENDED, eventApplies } from "../lib/calc.js";
-import { DOW, opordFor, opordOf, eventsOf, signupCounts, wireSignups, tasksFor } from "../lib/portal.js";
+import { esc, today, addDays, weekStart, fmtDay, by, parseDay, pct, localDay, DOW, DAY } from "../lib/util.js";
+import { attendanceStats, attKey, ATTENDED, eventApplies, belowGoal } from "../lib/calc.js";
+import { opordFor, opordOf, eventsOf, signupCounts, wireSignups, tasksFor } from "../lib/portal.js";
 import { taskingsOf, isOpen, myLabel } from "../lib/jobs.js";
 import { needsMe, wireNeeds, unmarked, whenDay } from "../lib/needs.js";
 import { icon } from "../lib/icons.js";
 import { term } from "../lib/terms.js";
 import { SHARK, tally } from "../lib/art.js";
 
-const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 // Start and end, in minutes after midnight, of free-text times like "0600-0730", "6:00 AM" or "6-7pm".
 // No end written: an hour after the start. Nothing readable: null.
-function times(s) {
+export function times(s) {
   const parts = String(s || "").split(/\s*(?:-|–|—|\bto\b)\s*/i);
   const one = (p, ap) => {
     const m = /(\d{1,2})(?::?(\d{2}))?\s*([ap])?\.?\s*m?\b/i.exec(p || "");
     if (!m) return null;
     let h = +m[1];
-    const min = +(m[2] || 0), x = (m[3] || ap || "").toLowerCase();
+    const own = (m[3] || "").toLowerCase(), min = +(m[2] || 0), x = own || ap || "";
     if (x === "p" && h < 12) h += 12;
     if (x === "a" && h === 12) h = 0;
-    return h > 23 || min > 59 ? null : { at: h * 60 + min, ap: m[3] || ap };
+    return h > 23 || min > 59 ? null : { at: h * 60 + min, ap: own };
   };
-  const a = one(parts[0]);
+  // "6-7pm" starts at 6 pm: the start takes the end's am/pm, unless that puts it after the end ("11-1pm").
+  const e = parts[1] ? one(parts[1]) : null;
+  let a = one(parts[0], e && e.ap);
+  if (a && e && a.at > e.at) a = one(parts[0]);
   if (!a) return null;
   const b = parts[1] ? one(parts[1], a.ap) : null;
   return { start: a.at, end: b && b.at > a.at ? b.at : a.at + 60 };
@@ -129,9 +130,9 @@ function side(det, me, sem, ws, we, staff) {
   }
   if (!S.missing.portal) {
     const now = today();
-    const anns = tasksFor(det).filter((t) => t.kind === "announcement" && (t.due ? t.due >= now : t.created_at.slice(0, 10) >= addDays(now, -21)))
+    const anns = tasksFor(det).filter((t) => t.kind === "announcement" && (t.due ? t.due >= now : localDay(t.created_at) >= addDays(now, -21)))
       .sort(by((t) => t.created_at)).reverse().slice(0, 3);
-    if (anns.length) out.push(`<section class="panel"><div class="ph2"><h2>Announcements</h2><a href="#/todo">All</a></div><div class="news">${anns.map((t) => `<div><b>${esc(t.title)}</b>${t.body ? `<small>${esc(t.body.length > 140 ? t.body.slice(0, 140).trim() + "…" : t.body)}</small>` : ""}<small>${[t.author_name, fmtDay(t.created_at.slice(0, 10))].filter(Boolean).map(esc).join(" · ")}</small></div>`).join("")}</div></section>`);
+    if (anns.length) out.push(`<section class="panel"><div class="ph2"><h2>Announcements</h2><a href="#/todo">All</a></div><div class="news">${anns.map((t) => `<div><b>${esc(t.title)}</b>${t.body ? `<small>${esc(t.body.length > 140 ? t.body.slice(0, 140).trim() + "…" : t.body)}</small>` : ""}<small>${[t.author_name, fmtDay(t.created_at)].filter(Boolean).map(esc).join(" · ")}</small></div>`).join("")}</div></section>`);
   }
   if (staff) {
     const evs = T("events").filter((e) => e.detachment_id === det && e.event_date >= ws && e.event_date <= we).length;
@@ -156,7 +157,7 @@ function attPanel(me, sem) {
       .map((e) => byKey[e.id + "|" + me.id]).filter((a) => a && (ATTENDED.has(a.status) || a.status === "unexcused"))
       .map((a) => (ATTENDED.has(a.status) ? "y" : "n"));
     const p = st[k].pct;
-    return `<div class="at-r"><span>${term(k)}</span>${marks.length ? tally(marks) : `<small class="mut">None marked yet</small>`}<b class="${p != null && p < s.attendance_goal ? "neg" : ""}">${pct(p)}</b><span class="sr">${st[k].att} attended, ${st[k].unx} unexcused</span></div>`;
+    return `<div class="at-r"><span>${term(k)}</span>${marks.length ? tally(marks) : `<small class="mut">None marked yet</small>`}<b class="${belowGoal(p, s.attendance_goal) ? "neg" : ""}">${pct(p)}</b><span class="sr">${st[k].att} attended, ${st[k].unx} unexcused</span></div>`;
   };
   return `<section class="panel"><h2>Attendance</h2>${row("PT")}${row("LLAB")}
     <p class="at-f">${esc(sem.name)} · goal ${pct(s.attendance_goal)} · <a href="#/me">My record</a></p></section>`;

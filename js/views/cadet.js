@@ -2,9 +2,9 @@
 // attendance, PFRA, every evaluation with a trait-by-evaluation grid, rankings, flight positions,
 // suspenses, inspections, and one feed of comments, observations, ranking notes, inspections and discipline.
 import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, settingsFor, detName, multiDet, termsFor, termOf, statusTag, tokensOf, aimedAt } from "../lib/data.js";
-import { esc, toast, fs, f1, signed, fmtDay, fmtDayY, by, pct, plural, today } from "../lib/util.js";
+import { esc, toast, fs, f1, signed, fmtDay, fmtDayY, by, pct, plural, today, localDay } from "../lib/util.js";
 import { editDialog, confirmDialog, menu, mi } from "../lib/ui.js";
-import { attendanceStats, attKey, ATT, pfaSummary, RATING, FOLLOW, overallOf, eventApplies, THIRDS, ladderAction } from "../lib/calc.js";
+import { attendanceStats, attKey, ATT, pfaSummary, RATING, FOLLOW, overallOf, eventApplies, THIRDS, ladderAction, belowGoal } from "../lib/calc.js";
 import { cadetDialog, deleteCadet } from "./roster.js";
 import { placementsFor, rangeTxt } from "./rankings.js";
 import { discDialog } from "./discipline.js";
@@ -15,9 +15,10 @@ import { icon } from "../lib/icons.js";
 
 const COLOR = { green: "var(--green)", yellow: "#E2A400", red: "var(--red)" };
 const FEED = { all: "All", eval: "Evaluations", note: "Observations", insp: "Inspections", rank: "Rankings", disc: "Discipline" };
-let feedKind = "all", showAllItems = false;
+let feedKind = "all", showAllItems = false, gen = 0;
 
 export async function render(el, r) {
+  const my = ++gen;
   await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "evaluations", "eval_items", "cadet_notes", "discipline", "det_settings", "profiles", "tasks", "task_done", "flight_roles", "inspections");
   const c = T("cadets").find((x) => x.id === r.args[0]);
   if (!c) { el.innerHTML = `<div class="panel empty">Cadet not found. <a href="#/roster">People</a></div>`; return; }
@@ -58,7 +59,7 @@ export async function render(el, r) {
   const nCol = { green: 0, yellow: 0, red: 0 };
   ev.forEach((e) => { if (col[e.id]) nCol[col[e.id]]++; });
   const follow = ev.filter((e) => e.follow_up !== "none");
-  const notes = sens ? T("cadet_notes").filter((n) => n.cadet_id === c.id && inT(n.created_at.slice(0, 10))) : [];
+  const notes = sens ? T("cadet_notes").filter((n) => n.cadet_id === c.id && inT(localDay(n.created_at))) : [];
   const disc = sens ? T("discipline").filter((d) => d.cadet_id === c.id && inT(d.incident_date)) : [];
   const insp = sens ? T("inspections").filter((i) => i.cadet_id === c.id && inT(i.inspection_date)).sort(by((i) => i.inspection_date + i.created_at)) : [];
   const lastI = insp[insp.length - 1], inspFails = insp.filter((i) => !i.passed).length;
@@ -67,7 +68,7 @@ export async function render(el, r) {
   const roles = T("flight_roles").filter((x) => x.cadet_id === c.id && inT(x.week_start)).sort(by((x) => x.week_start));
   const prof = T("profiles").find((x) => x.cadet_id === c.id);
   const toks = prof ? tokensOf(prof, c) : [];
-  const susp = prof ? T("tasks").filter((t) => t.kind === "suspense" && t.detachment_id === c.detachment_id && inT(t.due || t.created_at.slice(0, 10)) && aimedAt(t.audience, toks)).sort(by((t) => t.due || "")) : [];
+  const susp = prof ? T("tasks").filter((t) => t.kind === "suspense" && t.detachment_id === c.detachment_id && inT(t.due || localDay(t.created_at)) && aimedAt(t.audience, toks)).sort(by((t) => t.due || "")) : [];
   const doneSet = new Set(T("task_done").filter((d) => prof && d.profile_id === prof.id).map((d) => d.task_id));
   const late = susp.filter((t) => !doneSet.has(t.id) && t.due && t.due < now);
 
@@ -78,7 +79,7 @@ export async function render(el, r) {
 
   const tile = (label, big, sub, cls = "", extra = "") => `<div class="pk-t ${cls}"><span>${label}</span><b>${big}</b>${extra}<small>${sub}</small></div>`;
   const meter = (v) => (v == null ? "" : `<i class="pk-m"><i style="width:${Math.round(v * 100)}%"></i><i class="goal" style="left:${Math.round(s.attendance_goal * 100)}%"></i></i>`);
-  const attTile = (k, lab) => { const x = at[k]; return tile(lab, pct(x.pct), x.att + x.unx ? `${x.att} of ${x.att + x.unx} counted${x.exc ? ` · ${x.exc} excused` : ""}` : "Nothing counted yet", x.pct != null && x.pct < s.attendance_goal ? "bad" : "", meter(x.pct)); };
+  const attTile = (k, lab) => { const x = at[k]; return tile(lab, pct(x.pct), x.att + x.unx ? `${x.att} of ${x.att + x.unx} counted${x.exc ? ` · ${x.exc} excused` : ""}` : "Nothing counted yet", belowGoal(x.pct, s.attendance_goal) ? "bad" : "", meter(x.pct)); };
   const evBar = ev.length ? `<i class="pk-bar">${["green", "yellow", "red"].map((k) => (nCol[k] ? `<i style="flex:${nCol[k]};background:${COLOR[k]}" title="${nCol[k]} ${RATING[k].label.toLowerCase()}"></i>` : "")).join("")}</i>` : "";
   const lastF = follow[follow.length - 1];
 
@@ -87,7 +88,7 @@ export async function render(el, r) {
     + (isCadre() || c.tier === "GMC" ? "<hr>" + mi('id="edit"', "Edit details (class, flight, status)") : "") + (isCadre() ? mi('id="del"', "Delete cadet", { danger: true }) : "");
   // Only sections with something in them; the empty ones become one line under the tiles.
   const side = `        ${P.tests.length ? pfraPanel(P, p, s) : ""}
-        ${sens && insp.length ? inspPanel(c, insp, scope) : ""}
+        ${sens && insp.length ? inspPanel(c, insp) : ""}
         ${roles.length ? `<section class="panel"><h2>Flight positions</h2>${`<table class="t"><tbody>${roles.map((x) => `<tr><td class="nowrap mono small">${esc(fmtDay(x.week_start))}</td><td><b>${esc(x.position)}</b></td><td class="mut small">${esc(x.flight)}</td></tr>`).join("")}</tbody></table>`}</section>` : ""}
         ${prof && susp.length ? `<section class="panel"><h2>Suspenses</h2>${`<ul class="pf-sus">${susp.map((t) => { const d = doneSet.has(t.id), o = !d && t.due && t.due < now; return `<li class="${d ? "done" : o ? "late" : ""}"><span>${d ? "Done" : o ? "Overdue" : "Open"}</span>${esc(t.title)}${t.due ? ` <small>due ${esc(fmtDay(t.due))}</small>` : ""}</li>`; }).join("")}</ul>`}<p class="small" style="margin:10px 0 0"><a href="#/tasks">Suspense tracker</a></p></section>` : ""}`;
   const empties = [sens && !ev.length && "evaluations", !P.tests.length && "PFRA tests", sens && !insp.length && "inspections", !roles.length && "flight positions", prof && !susp.length && "suspenses"].filter(Boolean);
@@ -114,7 +115,7 @@ export async function render(el, r) {
     ${empties.length ? `<p class="pf-none">No ${orList(empties)} ${scope}.${c.status === "active" && sens && !insp.length ? ` <a class="no-print" href="#/inspections?cadet=${c.id}">Score an inspection</a>` : ""}</p>` : ""}
     <div class="pf${side.trim() ? "" : " solo"}">
       <div class="pf-main">
-        ${sens && ev.length ? evalPanel(ev, col, items, termName) : ""}
+        ${sens && ev.length ? evalPanel(ev, col, items) : ""}
         ${sens ? `<section class="panel section"><h2>Comments and observations</h2><div class="seg no-print" role="group" aria-label="Show" id="feedSeg"></div><div id="feed" class="feed"></div></section>` : ""}
         ${attPanel(c, counted, A, at, termName)}
       </div>
@@ -124,18 +125,19 @@ export async function render(el, r) {
   // ---- feed (ranking notes join it once they load)
   const feed = [
     ...ev.map((e) => ({ k: "eval", d: e.eval_date, t: e.created_at, e })),
-    ...notes.map((n) => ({ k: "note", d: n.created_at.slice(0, 10), t: n.created_at, n })),
+    ...notes.map((n) => ({ k: "note", d: localDay(n.created_at), t: n.created_at, n })),
     ...disc.map((x) => ({ k: "disc", d: x.incident_date, t: x.incident_date, x })),
     // Inspections that found something: a discrepancy, a missed question, a comment or a fail.
     ...insp.filter((i) => !i.passed || i.missed || (i.marks || []).length || i.comments).map((i) => ({ k: "insp", d: i.inspection_date, t: i.created_at, i })),
   ];
+  const lab = Object.fromEntries(items.map((i) => [i.code, i.kind === "sob" ? i.code : i.label]));
   const drawFeed = () => {
     const box = el.querySelector("#feed"); if (!box) return;
     const cnt = (k) => (k === "all" ? feed.length : feed.filter((f) => f.k === k).length);
     if (feedKind !== "all" && !cnt(feedKind)) feedKind = "all";
     el.querySelector("#feedSeg").innerHTML = Object.entries(FEED).map(([k, l]) => `<button data-fk="${k}" aria-pressed="${k === feedKind}"${cnt(k) || k === "all" ? "" : " disabled"}>${l} <span class="mut">${cnt(k)}</span></button>`).join("");
     const list = feed.filter((f) => feedKind === "all" || f.k === feedKind).sort((a, b) => (b.d + b.t).localeCompare(a.d + a.t));
-    box.innerHTML = list.length ? list.map((f) => feedItem(f, items)).join("") : `<p class="mut" style="margin:0">Nothing ${scope}. Evaluation comments, observations, ranking comments and discipline entries show up here.</p>`;
+    box.innerHTML = list.length ? list.map((f) => feedItem(f, items, lab)).join("") : `<p class="mut" style="margin:0">Nothing ${scope}. Evaluation comments, observations, ranking comments and discipline entries show up here.</p>`;
     box.querySelectorAll("[data-delnote]").forEach((b) => (b.onclick = async () => {
       if (!(await confirmDialog("Delete this observation?", "This cannot be undone."))) return;
       try { ok(await sb.from("cadet_notes").delete().eq("id", b.dataset.delnote)); stale("cadet_notes"); await need("cadet_notes"); render(el, r); } catch (e) { toast(e.message, "err"); }
@@ -161,11 +163,11 @@ export async function render(el, r) {
 
   // ---- rankings load last (one request per cycle)
   if (sens) placementsFor(c.id).then((list) => {
-    if (!el.isConnected || !el.querySelector("#rk") || location.hash.indexOf(c.id) < 0) return;
+    if (my !== gen || !el.isConnected) return;
     const ranked = list.filter((x) => x.R.M[c.id]);
     if (ranked.length) el.querySelector("#rk").innerHTML = `<section class="panel section"><h2>Rankings</h2><div class="pf-rks">${ranked.map(({ cy, R }) => { const m = R.M[c.id]; return `<a class="pf-rki" href="#/rankings/${cy.id}"><span>${esc(cy.name)}</span><b>${m.rank}<small> of ${R.N}</small></b><small>${THIRDS[R.thirdOf[c.id]]} · likely ${rangeTxt(m)} · avg ${f1(m.avg)} over ${plural(m.n, "list")}</small></a>`; }).join("")}</div></section>`;
     list.forEach(({ cy, R }) => (R.notes[c.id] || []).filter((n) => !n.draft).forEach((n) => {
-      const d = (cy.created_at || "").slice(0, 10);
+      const d = localDay(cy.created_at);
       if (all || inT(d) || (cy.term && term && cy.term === term.name)) feed.push({ k: "rank", d, t: cy.created_at || "", n, cy });
     }));
     drawFeed();
@@ -173,8 +175,7 @@ export async function render(el, r) {
 }
 
 // ------------------------------------------------------------------ evaluations
-function evalPanel(ev, col, items, termName) {
-  if (!ev.length) return `<section class="panel section"><h2>Evaluations</h2><p class="mut" style="margin:0">No evaluations in ${esc(termName)}.</p></section>`;
+function evalPanel(ev, col, items) {
   const rated = items.filter((i) => ev.some((e) => e.scores[i.code] && e.scores[i.code] !== "not_observed"));
   const below = (i) => ev.filter((e) => ["yellow", "red"].includes(e.scores[i.code])).length;
   const rows = showAllItems ? rated : rated.filter((i) => below(i));
@@ -189,8 +190,7 @@ function evalPanel(ev, col, items, termName) {
   </section>`;
 }
 
-function feedItem(f, items) {
-  const lab = Object.fromEntries(items.map((i) => [i.code, i.kind === "sob" ? i.code : i.label]));
+function feedItem(f, items, lab) {
   if (f.k === "eval") {
     const e = f.e, o = overallOf(e, items);
     const flagged = Object.entries(e.scores).filter(([, v]) => v === "yellow" || v === "red");
@@ -232,15 +232,13 @@ function attPanel(c, counted, A, at, termName) {
 }
 
 // ------------------------------------------------------------------ inspections
-function inspPanel(c, insp, scope) {
+function inspPanel(c, insp) {
   const act = c.status === "active" ? `<p class="small no-print" style="margin:10px 0 0"><a href="#/inspections?cadet=${c.id}">Score an inspection</a></p>` : "";
-  if (!insp.length) return `<section class="panel"><h2>Inspections</h2><p class="mut small" style="margin:0">None ${scope}.</p>${act}</section>`;
   return `<section class="panel"><h2>Inspections</h2><table class="t"><tbody>${[...insp].reverse().map((i) => `<tr title="${esc(marksText(i) + (i.comments ? " · " + i.comments : ""))}"><td class="nowrap">${esc(fmtDay(i.inspection_date))}<br><small class="mut">${esc(i.event_label || "")}</small></td><td class="small">${esc(UNIFORMS[i.uniform] ? UNIFORMS[i.uniform].short : i.uniform)}${(i.marks || []).length || i.missed ? `<br><small class="mut">${esc(marksText(i))}</small>` : ""}</td><td class="num">${resultPill(i)}</td></tr>`).join("")}</tbody></table>${act}</section>`;
 }
 
 // ------------------------------------------------------------------ PFRA
 function pfraPanel(P, p, s) {
-  if (!P.tests.length) return `<section class="panel"><h2>PFRA</h2><p class="mut small" style="margin:0">No tests on file.</p></section>`;
   const pts = P.tests.map((t, i) => ({ t, v: p.sc[i] })).filter((x) => x.v != null);
   let spark = "";
   if (pts.length > 1) {

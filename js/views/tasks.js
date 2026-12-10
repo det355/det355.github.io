@@ -1,11 +1,10 @@
 // Posts & tracker: the suspenses, announcements and staff to-dos people post, who has checked each suspense off,
 // and the staff to-do list. Every post is aimed at groups (everyone, GMC, a flight, a directorate,
 // a class, or named people). Your own open suspenses are on My to-do.
-import { sb, S, need, stale, T, ok, isStaff, defaultDet, ROLE_LABEL, audLabel } from "../lib/data.js";
+import { sb, S, need, stale, T, ok, isStaff, defaultDet, ROLE_LABEL, audLabel, aimedAt } from "../lib/data.js";
 import { esc, toast, today, addDays, fmtDay, by, plural } from "../lib/util.js";
 import { pageHead, editDialog, confirmDialog, exportRows, exportButtons } from "../lib/ui.js";
-import { KIND, tasksFor, isDone, setDone, taskLine, wireTasks, dueTag, audTags, audiencePicker, wireAudience, readAud, reachOf, accountsWithTokens, portalSetup, linkify, safeUrl } from "../lib/portal.js";
-import { aimedAt } from "../lib/data.js";
+import { KIND, isDone, setDone, dueTag, audTags, audiencePicker, wireAudience, readAud, reachOf, accountsWithTokens, portalSetup, linkify, safeUrl } from "../lib/portal.js";
 import { icon } from "../lib/icons.js";
 
 let tab = "posts", showOld = false, trFilter = "", todoAll = false;
@@ -28,11 +27,13 @@ export async function render(el) {
 function posts(el, det, redraw) {
   const staff = isStaff();
   const list = T("tasks").filter((t) => t.detachment_id === det && (staff || t.created_by === S.me.id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // Every account's groups, worked out once for the whole list.
+  const accs = staff ? accountsWithTokens(det) : [];
   el.innerHTML = list.length ? `<div class="panel tablewrap"><table class="t"><thead><tr><th>Type</th><th>Title</th><th>Due</th><th>For</th>${staff ? `<th class="num">Done</th>` : ""}<th></th></tr></thead><tbody>
     ${list.map((t) => {
-      const reach = staff ? reachOf(t.audience, det) : [], n = T("task_done").filter((d) => d.task_id === t.id && reach.some((p) => p.id === d.profile_id)).length;
-      return `<tr><td><span class="tag${t.kind === "announcement" ? " away" : t.kind === "todo" ? " poc" : ""}">${KIND[t.kind]}</span></td><td><b>${esc(t.title)}</b>${t.author_name ? `<div class="mut small">${esc(t.author_name)} · ${esc(fmtDay(t.created_at.slice(0, 10)))}</div>` : ""}</td>
-        <td class="nowrap">${t.due ? dueTag(t, false) : ""}</td><td>${audTags(t.audience)}</td>
+      const reach = t.kind === "suspense" ? accs.filter((x) => aimedAt(t.audience, x.toks)) : [], n = reach.filter((x) => isDone(t, x.p.id)).length;
+      return `<tr><td><span class="tag${t.kind === "announcement" ? " away" : t.kind === "todo" ? " poc" : ""}">${KIND[t.kind]}</span></td><td><b>${esc(t.title)}</b>${t.author_name ? `<div class="mut small">${esc(t.author_name)} · ${esc(fmtDay(t.created_at))}</div>` : ""}</td>
+        <td class="nowrap">${t.due ? dueTag(t, t.kind === "todo" && isDone(t)) : ""}</td><td>${audTags(t.audience)}</td>
         ${staff ? `<td class="num nowrap">${t.kind === "suspense" ? `${n} / ${reach.length}` : t.kind === "todo" ? (isDone(t) ? '<span class="tag good">Done</span>' : "") : ""}</td>` : ""}
         <td class="num nowrap"><button class="btn small" data-ed="${t.id}">Edit</button> <button class="btn small danger" data-del="${t.id}">Delete</button></td></tr>`;
     }).join("")}</tbody></table></div>` : `<div class="panel empty">${staff ? "Nothing posted yet." : "You haven't posted anything."} Click <b>New post</b> to send a suspense or an announcement.</div>`;
@@ -51,7 +52,7 @@ function tracker(el, det, redraw) {
     .filter((x) => !trFilter || x.toks.includes(trFilter));
   const order = ["gmc", "poc", "cadre", "admin"];
   people.sort((a, b) => order.indexOf(a.p.role) - order.indexOf(b.p.role) || (a.c ? a.c.last_name : a.p.display_name).localeCompare(b.c ? b.c.last_name : b.p.display_name));
-  const groups = [...new Set(accountsWithTokens(det).flatMap((x) => x.toks).filter((t) => /^(gmc|poc|cadre|as:|sq:|flt:|dir:)/.test(t)))].sort();
+  const groups = [...new Set(accountsWithTokens(det).flatMap((x) => x.toks).filter((t) => /^(gmc|poc|cadre|as:|flt:|dir:)/.test(t)))].sort();
   const doneSet = new Set(T("task_done").map((d) => d.task_id + "|" + d.profile_id));
   const label = (x) => (x.c ? `C/${x.c.last_name}` : x.p.display_name);
   el.innerHTML = `<div class="toolbar"><select id="trf" aria-label="Show"><option value="">Everyone</option>${groups.map((g) => `<option value="${esc(g)}"${g === trFilter ? " selected" : ""}>${esc(audLabel(g))}</option>`).join("")}</select>
@@ -117,12 +118,12 @@ export async function postDialog(det, t, kind = "suspense") {
     if (t) ok(await sb.from("tasks").update(row).eq("id", t.id));
     else ok(await sb.from("tasks").insert({ ...row, author_name: S.me.display_name }));
     stale("tasks"); await need("tasks");
-    toast(t ? "Saved." : isStaff() ? `Posted to ${plural(reachOf(row.audience, det).length, "account")}.` : "Posted.");
+    toast(t ? "Saved." : isStaff() ? `Posted to ${plural(reachOf(row.audience, det, row.kind).length, "account")}.` : "Posted.");
   }, { wide: true, okText: t ? "Save" : "Post", onOpen: (d) => {
-    wireAudience(d, det);
+    const reach = wireAudience(d, det, () => d.querySelector("[name=kind]").value);
     const help = { suspense: isStaff() ? "Everyone it's for gets a checkbox. Track who's done on the Suspense tracker tab." : "Everyone it's for gets a checkbox on their To-do and on Today.", announcement: "Shows on Today and To-do. If you give it a due date it comes down after that day; otherwise after three weeks on Today.", todo: "One shared item for the staff. Pick the owner below (a directorate or a person); anyone in it can check it off." };
     const sel = d.querySelector("[name=kind]");
-    const upd = () => { d.querySelector("[data-pri]").hidden = sel.value !== "todo"; d.querySelector(".kind-help").textContent = help[sel.value]; };
+    const upd = () => { d.querySelector("[data-pri]").hidden = sel.value !== "todo"; d.querySelector(".kind-help").textContent = help[sel.value]; reach(); };
     sel.onchange = upd; upd();
   } });
 }

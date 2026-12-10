@@ -3,11 +3,11 @@
 // debrief, AARs, upcoming week, roadblocks, questions), plus PFRA. Every name, event, bar and
 // number opens its details in a side panel, on the page and in full screen, so cadre can dig in
 // while it's being briefed. The same content still exports as an editable PowerPoint and prints as slides.
-import { sb, S, need, stale, T, ok, defaultDet, settingsFor, multiDet, detName, canSeeSensitive, sameTerm, termOf } from "../lib/data.js";
-import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, by, groupBy, pct, fs, signed, plural, AS_LEVELS } from "../lib/util.js";
+import { sb, S, need, T, ok, defaultDet, settingsFor, multiDet, detName, canSeeSensitive, sameTerm, termOf } from "../lib/data.js";
+import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, by, groupBy, pct, fs, signed, plural, AS_LEVELS, lastNames } from "../lib/util.js";
 import { pageHead, menu, mi } from "../lib/ui.js";
 import { CONFIG } from "../config.js";
-import { attKey, ATT, ATTENDED, latestColors, pfaSummary, eventApplies, attendanceStats, ladderAction, overallOf, RATING } from "../lib/calc.js";
+import { attKey, ATT, ATTENDED, latestColors, pfaSummary, eventApplies, attendanceStats, ladderAction, overallOf, RATING, belowGoal } from "../lib/calc.js";
 import { ladderData } from "./attendance.js";
 import { opordOf, opordFor, eventsOf, signupCounts } from "../lib/portal.js";
 import { discDialog } from "./discipline.js";
@@ -40,7 +40,7 @@ const DEBRIEF = [["strengths", "Strengths"], ["weaknesses", "Weaknesses"], ["les
 let ws = null, at = "overview", evMode = "week", attTab = "ladder", choosing = false;
 const logged = []; // observations added during this meeting
 
-const lines = (t) => String(t || "").split(/\n+/).map((s) => s.replace(/^[-•*●]\s*/, "").trim()).filter(Boolean);
+const lines = (t) => String(t || "").split(/\n+/).map((s) => s.trim().replace(/^[-•*●]\s*/, "")).filter(Boolean);
 const footUnit = () => CONFIG.UNIT_LINE.toUpperCase().replace("AFROTC", "AIR FORCE ROTC");
 const cdt = (c) => "C/" + c.last_name;
 const isTyping = (t) => !!(t && t.closest && t.closest("input,textarea,select,[contenteditable]"));
@@ -51,20 +51,31 @@ export async function render(el) {
   const det = defaultDet();
   let X, D, counts = {}, editing = null, stack = [];
 
-  // ---- talking points: typed here, saved per week for every staff member
-  let pend = null, tm = null;
+  // ---- talking points: typed here, saved per week for every staff member. A save sends only the parts changed
+  // here, merged into a fresh copy of the week, so two people typing in different sections keep both. base is the
+  // week as last loaded or saved; saves run one at a time, so switching weeks waits for the one in flight.
+  let pend = null, tm = null, base = {}, saving = Promise.resolve();
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const setSaved = (t) => { const s = el.querySelector("#saved"); if (s) s.textContent = t; };
-  const flush = async () => {
+  const flush = () => (saving = saving.then(async () => {
     clearTimeout(tm); if (!pend) return;
     const p = pend; pend = null;
     try {
-      const row = ok(await sb.from("weekly_reports").upsert({ detachment_id: det, week_start: p.ws, title: p.data.title || null, data: p.data, updated_by: S.me.id }, { onConflict: "detachment_id,week_start" }).select().single());
+      const cur = ok(await sb.from("weekly_reports").select("data").eq("detachment_id", det).eq("week_start", p.ws).maybeSingle());
+      const mine = Object.keys(p.data).filter((k) => !same(p.data[k], p.base[k]));
+      const data = { ...(cur?.data || {}), ...Object.fromEntries(mine.map((k) => [k, p.data[k]])) };
+      const row = ok(await sb.from("weekly_reports").upsert({ detachment_id: det, week_start: p.ws, title: data.title || null, data, updated_by: S.me.id }, { onConflict: "detachment_id,week_start" }).select().single());
       const i = S.t.weekly_reports.findIndex((r) => r.detachment_id === det && r.week_start === p.ws);
       if (i >= 0) S.t.weekly_reports[i] = row; else S.t.weekly_reports.push(row);
+      if (p.ws === ws) {
+        // Take in what others saved, in the parts not touched here since.
+        for (const k of Object.keys(data)) if (!mine.includes(k) && same(D[k], p.base[k])) D[k] = JSON.parse(JSON.stringify(data[k]));
+        base = { ...p.base, ...JSON.parse(JSON.stringify(data)) };
+      }
       setSaved("Saved");
     } catch (e) { setSaved(""); toast(e.message, "err"); }
-  };
-  const queue = () => { pend = { ws, data: JSON.parse(JSON.stringify(D)) }; setSaved("Saving…"); clearTimeout(tm); tm = setTimeout(flush, 800); };
+  }));
+  const queue = () => { pend = { ws, base, data: JSON.parse(JSON.stringify(D)) }; setSaved("Saving…"); clearTimeout(tm); tm = setTimeout(flush, 800); };
 
   const load = () => {
     X = ctx(det);
@@ -73,13 +84,14 @@ export async function render(el) {
     if (!D.aars && D.aar) D.aars = [{ title: "AAR", body: D.aar }];
     D.aars ||= []; D.other ||= []; D.skip ||= [];
     if (D.roadblocks == null) D.roadblocks = ROADBLOCKS;
+    base = JSON.parse(JSON.stringify(D));
     counts = {};
     const w = ws;
     [X.opNow, X.opNext].filter(Boolean).forEach((o) => signupCounts(o.id).then((c) => {
       if (w !== ws || !el.isConnected) return;
       Object.assign(counts, c);
       if (at === "opord") drawStage();
-      if (stack.length) drawDr();
+      if (stack[stack.length - 1]?.k === "oe") drawDr();
     }));
   };
   load();
@@ -152,9 +164,8 @@ export async function render(el) {
       const c = T("cadets").find((x) => x.id === f.dataset.obs);
       f.querySelector("button").disabled = true;
       try {
-        ok(await sb.from("cadet_notes").insert({ cadet_id: c.id, body, source: S.me.display_name }));
+        S.t.cadet_notes.push(ok(await sb.from("cadet_notes").insert({ cadet_id: c.id, body, source: S.me.display_name }).select().single()));
         logged.push({ c, body, ws });
-        stale("cadet_notes"); await need("cadet_notes");
         drawDr(); if (at === "questions") drawStage();
         const msg = root.querySelector("#dr .mt-ok"); if (msg) msg.textContent = "Saved to the profile.";
       } catch (err) { toast(err.message, "err"); f.querySelector("button").disabled = false; }
@@ -191,7 +202,7 @@ export async function render(el) {
     else if (t.dataset.add) { D[t.dataset.add].push({ title: t.dataset.add === "aars" ? "AAR" : "", body: "" }); queue(); drawStage(); const l = root.querySelectorAll(`#stage [data-blk^="${t.dataset.add}:"][data-f="title"]`); l[l.length - 1]?.select(); }
     else if (t.dataset.del) { const [k, i] = t.dataset.del.split(":"); D[k].splice(+i, 1); queue(); drawStage(); }
     else if (t.id === "chooseDone") { choosing = false; await flush(); drawNav(); drawStage(); }
-    else if (t.id === "addDisc") { if (await discDialog(null)) { X = ctx(det); drawNav(); drawStage(); } }
+    else if (t.id === "addDisc") { if (await discDialog(null)) { drawNav(); drawStage(); } }
   });
   // Typing in a section's talking points.
   root.addEventListener("input", (e) => {
@@ -260,8 +271,7 @@ function ctx(det) {
   const nNext = opNext ? opNext.number : opordOf(sch.filter((x) => x.event_date >= nws && x.event_date <= nwe));
   const weekEvs = evs.filter((e) => e.event_date >= ws && e.event_date <= we).sort(by((e) => e.event_date + e.name));
   // C/Wang, E. when two cadets share a last name.
-  const n = {}; all.forEach((c) => (n[c.last_name] = (n[c.last_name] || 0) + 1));
-  const nm = Object.fromEntries(all.map((c) => [c.id, "C/" + c.last_name + (n[c.last_name] > 1 && c.first_name ? `, ${c.first_name[0]}.` : "")]));
+  const nm = Object.fromEntries(lastNames(all).map((l, i) => [all[i].id, "C/" + l]));
   return { det, s, we, nws, nwe, asOf, all, C, cad, evs, termStart, termEvs, A, sch, opNow, opNext, nNow, nNext, weekEvs, nm };
 }
 const nb = (X, c, extra = "", cls = "") => `<button type="button" class="mt-n ${cls}" data-cadet="${c.id}">${esc(X.nm[c.id] || cdt(c))}${extra}</button>`;
@@ -296,6 +306,7 @@ function inspData(X) {
   const rep = Object.entries(groupBy(term.filter((i) => !i.passed), (i) => i.cadet_id)).filter(([, l]) => l.length > 1).map(([id, l]) => ({ c: X.C[id], n: l.length })).sort((a, b) => b.n - a.n || a.c.last_name.localeCompare(b.c.last_name));
   return { all, wk, term, fails, avg, top, rep, scope: wk.length ? "week" : "term" };
 }
+const lad = (X) => (X.lad ||= ladderData(X.we, X.det));
 const pfraTests = (X) => T("pfa_tests").filter((t) => t.detachment_id === X.det && (!t.test_date || t.test_date <= X.we));
 // A week's lines: the OPORD's events if it has any, else attendance events plus master schedule lines.
 function weekLines(X, from, to, op) {
@@ -321,7 +332,7 @@ function heads(X, D) {
   H.opord = op ? { b: `#${op.number}`, t: `${plural(eventsOf(op).length, "event")}${op.published ? "" : " · draft"}` } : X.nNow != null ? { b: `#${X.nNow}`, t: "From the master schedule" } : { b: "", t: "No OPORD this week" };
   let att = 0, unx = 0;
   X.weekEvs.filter((e) => e.counts).forEach((e) => { const s = evStats(X, e); att += s.att; unx += s.unx; });
-  const up = ladderData(X.we, X.det).filter((x) => x.ptNew || x.llabNew).length;
+  const up = lad(X).filter((x) => x.ptNew || x.llabNew).length;
   H.attendance = { b: att + unx ? pct(att / (att + unx)) : "", t: att + unx ? `${pct(att / (att + unx))} attended · ${unx} unexcused${up ? ` · ${up} up the ladder` : ""}` : "Nothing taken this week", bad: unx > 0 };
   const disc = T("discipline").filter((x) => X.C[x.cadet_id] && canSeeSensitive(X.C[x.cadet_id]) && x.incident_date >= ws && x.incident_date <= X.we).length;
   H.discipline = { b: disc ? String(disc) : "", t: disc ? plural(disc, "new entry", "new entries") : "No new entries", bad: disc > 0 };
@@ -374,7 +385,7 @@ const SECTION_VIEWS = {
       const attr = l.oe ? `data-oe="${l.oe.id}"` : l.ev ? `data-event="${l.ev.id}"` : "";
       const tag = attr ? `button type="button"` : "div";
       const tags = l.oe ? `${l.oe.mandatory ? "" : `<span class="tag">voluntary</span>`}${su != null ? ` <span class="tag">${su}${l.oe.signup_cap ? "/" + l.oe.signup_cap : ""} signed up</span>` : ""}` : "";
-      return `<${tag} class="mt-row" ${attr}><span class="d">${esc(fmtDay(l.date))}</span><span class="t">${esc(l.time || "")}</span><b>${esc(l.name)}</b><span>${esc(l.where || "")}</span><span>${esc(l.uod || "")}</span><span class="r">${tags}${s && s.pct != null ? ` <b class="${s.pct < X.s.attendance_goal ? "neg" : ""}">${pct(s.pct)}</b>` : ""}</span></${attr ? "button" : "div"}>`;
+      return `<${tag} class="mt-row" ${attr}><span class="d">${esc(fmtDay(l.date))}</span><span class="t">${esc(l.time || "")}</span><b>${esc(l.name)}</b><span>${esc(l.where || "")}</span><span>${esc(l.uod || "")}</span><span class="r">${tags}${s && s.pct != null ? ` <b class="${belowGoal(s.pct, X.s.attendance_goal) ? "neg" : ""}">${pct(s.pct)}</b>` : ""}</span></${attr ? "button" : "div"}>`;
     };
     return {
       title: op ? `OPORD ${op.number}${op.title ? ` · ${op.title}` : ""}` : X.nNow != null ? `OPORD ${X.nNow}` : "This week's OPORD",
@@ -391,7 +402,7 @@ const SECTION_VIEWS = {
     const seg = `<div class="seg mt-segc" role="group" aria-label="Show">${[["ladder", "Ladder"], ["week", "This week"], ["term", "Semester"]].map(([k, l]) => `<button type="button" data-seg="att:${k}" aria-pressed="${attTab === k}">${l}</button>`).join("")}</div>`;
     let body = "";
     if (attTab === "ladder") {
-      const rows = ladderData(X.we, X.det);
+      const rows = lad(X);
       const col = (key, ladder, cls, head) => {
         const max = Math.max(...ladder.map((r) => r.n));
         return `<div><h3 class="${cls}">${head}</h3>${[...ladder].sort((a, b) => b.n - a.n).map((r) => {
@@ -406,14 +417,14 @@ const SECTION_VIEWS = {
         const s = evStats(X, e), n = s.cs.length;
         const bar = ["present", "late", "excused", "pending", "unexcused"].map((k) => (s.g[k].length ? `<i class="${ATT[k].cls}" style="flex:${s.g[k].length}"></i>` : "")).join("") + (s.g.none.length ? `<i class="none" style="flex:${s.g.none.length}"></i>` : "");
         return `<button type="button" class="mt-ev" data-event="${e.id}"><span class="k">${esc(e.kind)} · ${esc(fmtDay(e.event_date))}${e.counts ? "" : " · not counted"}</span><b>${esc(e.name)}</b>
-          <span class="p${s.pct != null && s.pct < goal ? " bad" : ""}">${s.pct == null ? "—" : pct(s.pct)}</span><span class="mt-sbar">${bar}</span>
+          <span class="p${belowGoal(s.pct, goal) ? " bad" : ""}">${s.pct == null ? "—" : pct(s.pct)}</span><span class="mt-sbar">${bar}</span>
           <span class="m">${s.att} of ${n} there${s.unx ? ` · <b class="neg">${s.unx} unexcused</b>` : ""}${s.g.excused.length ? ` · ${s.g.excused.length} excused` : ""}${s.g.none.length ? ` · ${s.g.none.length} not marked` : ""}</span></button>`;
       }).join("")}</div><p class="mt-cap">Click an event to see who was late, excused or unexcused.</p>` : none("No attendance events this week.");
     } else {
       const evs = X.termEvs.filter((e) => e.counts).sort(by((e) => e.event_date + e.name));
       const st = evs.map((e) => ({ e, s: evStats(X, e) }));
       const max = Math.max(1, ...st.map(({ s }) => s.unx + s.g.excused.length + s.g.pending.length));
-      const low = X.cad.map((c) => ({ c, a: attendanceStats(c, X.termEvs, X.A) })).filter(({ a }) => (a.PT.pct != null && a.PT.pct < goal) || (a.LLAB.pct != null && a.LLAB.pct < goal))
+      const low = X.cad.map((c) => ({ c, a: attendanceStats(c, X.termEvs, X.A) })).filter(({ a }) => belowGoal(a.PT.pct, goal) || belowGoal(a.LLAB.pct, goal))
         .sort(by(({ a }) => Math.min(a.PT.pct ?? 1, a.LLAB.pct ?? 1)));
       body = evs.length ? `<div class="mt-strip">${st.map(({ e, s }) => {
         const seg = (k, n) => (n ? `<i class="${ATT[k].cls}" style="height:${(n / max) * 100}%"></i>` : "");
@@ -456,7 +467,7 @@ const SECTION_VIEWS = {
     const items = T("eval_items");
     const col = latestColors(sensEvals(X), items, evalWindow(X, evMode));
     const seg = `<div class="seg mt-segc" role="group" aria-label="Evaluations to show">${[["week", "Dated this week"], ["latest", "Latest to date"]].map(([k, l]) => `<button type="button" data-seg="ev:${k}" aria-pressed="${evMode === k}">${l}</button>`).join("")}</div>`;
-    const cad = X.cad.filter((c) => canSeeSensitive(c));
+    const cad = X.cad;
     const boxes = AS_LEVELS.filter((a) => cad.some((c) => c.as_level === a && col[c.id])).map((a) => {
       const g = groupBy(cad.filter((c) => c.as_level === a && col[c.id]), (c) => col[c.id].color);
       return `<div class="mt-box"><h3>${esc(a)}s</h3><div data-list>${[["green", "Green", "g"], ["yellow", "Yellow", "y"], ["red", "Red", "r"]].filter(([k]) => g[k]).map(([k, l, cl]) => `<p class="mt-gl ${cl}">${l} <span>${g[k].length}</span></p>${g[k].sort(by((c) => c.last_name)).map((c) => nb(X, c, col[c.id].ev.follow_up !== "none" ? ` <small title="Follow-up recommended">*</small>` : "", cl)).join("")}`).join("")}</div></div>`;
@@ -572,16 +583,16 @@ const DRAWERS = {
     const sens = canSeeSensitive(c), s = X.s;
     const st = attendanceStats(c, X.termEvs, X.A);
     const lp = ladderAction(s.ladder_pt, st.PT.unx), ll = ladderAction(s.ladder_llab, st.LLAB.unx);
-    const P = pfaSummary([c], T("pfa_tests").filter((t) => t.detachment_id === c.detachment_id), T("pfa_results")).by[c.id];
+    const P = pfaSummary([c], pfraTests(X), T("pfa_results")).by[c.id];
     const items = T("eval_items");
     const lab = Object.fromEntries(items.map((i) => [i.code, i.kind === "sob" ? i.code : i.label]));
-    const evs = sens ? T("evaluations").filter((e) => e.cadet_id === c.id && e.eval_date >= X.termStart).sort(by((e) => e.eval_date + e.created_at)).reverse() : [];
+    const evs = sens ? T("evaluations").filter((e) => e.cadet_id === c.id && e.eval_date >= X.termStart && e.eval_date <= X.we).sort(by((e) => e.eval_date + e.created_at)).reverse() : [];
     const n = { green: 0, yellow: 0, red: 0 }; evs.forEach((e) => { const o = overallOf(e, items); if (o) n[o]++; });
-    const disc = sens ? T("discipline").filter((x) => x.cadet_id === c.id && x.incident_date >= X.termStart).sort(by((x) => x.incident_date)).reverse() : [];
-    const insp = sens ? T("inspections").filter((x) => x.cadet_id === c.id && x.inspection_date >= X.termStart).sort(by((x) => x.inspection_date + x.created_at)).reverse() : [];
+    const disc = sens ? T("discipline").filter((x) => x.cadet_id === c.id && x.incident_date >= X.termStart && x.incident_date <= X.we).sort(by((x) => x.incident_date)).reverse() : [];
+    const insp = sens ? T("inspections").filter((x) => x.cadet_id === c.id && x.inspection_date >= X.termStart && x.inspection_date <= X.we).sort(by((x) => x.inspection_date + x.created_at)).reverse() : [];
     const notes = sens ? T("cadet_notes").filter((x) => x.cadet_id === c.id).sort(by((x) => x.created_at)).reverse() : [];
     const counted = X.termEvs.filter((e) => e.counts && eventApplies(e, c)).sort(by((e) => e.event_date));
-    const pc = (k) => [k, pct(st[k].pct), `${st[k].att} of ${st[k].att + st[k].unx}${st[k].exc ? ` · ${st[k].exc} exc` : ""}`, st[k].pct != null && st[k].pct < s.attendance_goal];
+    const pc = (k) => [k, pct(st[k].pct), `${st[k].att} of ${st[k].att + st[k].unx}${st[k].exc ? ` · ${st[k].exc} exc` : ""}`, belowGoal(st[k].pct, s.attendance_goal)];
     const dot = { green: "var(--green)", yellow: "#E2A400", red: "var(--red)" };
     return `<h3 class="nm">${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h3><p class="mt-eb">Cadet · ${esc(termOf(c.detachment_id, X.asOf).name)}</p>
       <p class="mt-sub">${[c.as_level, c.tier, c.school, c.flight && c.flight + " Flight"].filter(Boolean).map(esc).join(" · ")}</p>
@@ -599,7 +610,7 @@ const DRAWERS = {
           ${e.did_well ? `<p><b>Did well:</b> ${esc(e.did_well)}</p>` : ""}${e.focus_area ? `<p><b>Focus on:</b> ${esc(e.focus_area)}</p>` : ""}<p><a class="small" href="#/evals/${e.id}" target="_blank" rel="noopener">Open${icon("ext")}</a></p></div>`; }).join("") + (evs.length > 3 ? `<p class="mut small">${evs.length - 3} more on the full profile.</p>` : "") : none("None this semester.")}` : ""}
       ${insp.length ? `<h4>Inspections</h4>${insp.slice(0, 3).map((x) => `<p class="mt-li"><b>${esc(fmtDay(x.inspection_date))}</b> ${resultPill(x)} ${esc(x.event_label || "")} · ${esc(uniformName(x.uniform))}<br><span class="mut">${esc(marksText(x))}${x.comments ? ` · ${esc(x.comments)}` : ""}</span></p>`).join("")}${insp.length > 3 ? `<p class="mut small">${insp.length - 3} more on the full profile.</p>` : ""}` : ""}
       ${disc.length ? `<h4>Discipline</h4>${disc.map((x) => `<p class="mt-li"><b>${esc(fmtDay(x.incident_date))}</b>${x.opord ? ` · OPORD ${esc(x.opord)}` : ""} · ${esc(x.reason || "")}${x.action ? ` · ${esc(x.action)}` : ""}</p>`).join("")}` : ""}
-      ${sens ? `<h4>Observations</h4>${notes.slice(0, 4).map((x) => `<p class="mt-li"><b>${esc(fmtDay(x.created_at.slice(0, 10)))}</b> <span class="mut">${esc(x.source || "")}</span><br>${esc(x.body)}</p>`).join("")}${notes.length > 4 ? `<p class="mut small">${notes.length - 4} more on the full profile.</p>` : ""}
+      ${sens ? `<h4>Observations</h4>${notes.slice(0, 4).map((x) => `<p class="mt-li"><b>${esc(fmtDay(x.created_at))}</b> <span class="mut">${esc(x.source || "")}</span><br>${esc(x.body)}</p>`).join("")}${notes.length > 4 ? `<p class="mut small">${notes.length - 4} more on the full profile.</p>` : ""}
         <form class="mt-obs" data-obs="${c.id}"><textarea name="body" required placeholder="Add an observation. Staff can read it; the cadet can't." aria-label="New observation"></textarea><div><button class="btn small primary">Save observation</button> <span class="mt-ok mut small"></span></div></form>` : ""}`;
   },
 
@@ -613,7 +624,7 @@ const DRAWERS = {
     };
     return `<h3 class="nm">${esc(e.name)}</h3><p class="mt-eb">${esc(e.kind)} · ${esc(fmtDayY(e.event_date))}${e.counts ? "" : " · not counted"}</p>
       <p class="mt-acts"><a class="btn small" href="#/attendance/event/${e.id}" target="_blank" rel="noopener">Take or fix attendance${icon("ext")}</a></p>
-      ${tiles([["Attended", s.pct == null ? "—" : pct(s.pct), `${s.att} of ${s.cs.length}`, s.pct != null && s.pct < X.s.attendance_goal], ["Unexcused", String(s.unx), "", s.unx > 0], ["Excused", String(s.g.excused.length), s.g.pending.length ? `${s.g.pending.length} pending` : ""]])}
+      ${tiles([["Attended", s.pct == null ? "—" : pct(s.pct), `${s.att} of ${s.cs.length}`, belowGoal(s.pct, X.s.attendance_goal)], ["Unexcused", String(s.unx), "", s.unx > 0], ["Excused", String(s.g.excused.length), s.g.pending.length ? `${s.g.pending.length} pending` : ""]])}
       ${grp("unexcused", "Unexcused", "a-u")}${grp("pending", "Pending", "a-pe")}${grp("excused", "Excused", "a-e")}${grp("late", "Late", "a-l")}${grp("none", "Not marked yet", "none")}${grp("present", "Present", "a-p", false)}`;
   },
 
@@ -628,7 +639,7 @@ const DRAWERS = {
       <div class="mt-kv">${row("When", [fmtDayY(oe.event_date), oe.time_text].filter(Boolean).join(" · "))}${row("Where", [oe.location, oe.address].filter(Boolean).join(", "))}${row("Uniform", oe.uod)}
         ${su ? `<div><span>Sign-ups</span><p>${su.n}${oe.signup_cap ? ` of ${oe.signup_cap}` : ""} signed up</p></div>` : ""}
         ${row("Background", d.background)}${row("References", d.refs)}${row("SOB", d.sob)}${row("Admin", d.admin)}${row("Point of contact", d.contact)}</div>
-      ${ev ? `<h4>Attendance</h4><button type="button" class="mt-ev wide" data-event="${ev.id}"><span class="k">${esc(ev.name)}</span><span class="p${s.pct != null && s.pct < X.s.attendance_goal ? " bad" : ""}">${s.pct == null ? "—" : pct(s.pct)}</span><span class="m">${s.att} there · ${s.unx} unexcused · ${s.g.excused.length} excused${s.g.none.length ? ` · ${s.g.none.length} not marked` : ""}. Click for names.</span></button>` : oe.event_date && oe.event_date <= today() ? `<p class="mt-cap">No attendance event is linked to this yet. Publishing the OPORD makes one.</p>` : ""}`;
+      ${ev ? `<h4>Attendance</h4><button type="button" class="mt-ev wide" data-event="${ev.id}"><span class="k">${esc(ev.name)}</span><span class="p${belowGoal(s.pct, X.s.attendance_goal) ? " bad" : ""}">${s.pct == null ? "—" : pct(s.pct)}</span><span class="m">${s.att} there · ${s.unx} unexcused · ${s.g.excused.length} excused${s.g.none.length ? ` · ${s.g.none.length} not marked` : ""}. Click for names.</span></button>` : oe.event_date && oe.event_date <= today() ? `<p class="mt-cap">No attendance event is linked to this yet. Publishing the OPORD makes one.</p>` : ""}`;
   },
 
   item(X, v) {
@@ -668,7 +679,7 @@ function specs(X, D) {
     out.push({ k: "table", title: X.nNow != null ? `OPORD ${X.nNow}` : "This Week's Events", head: ["Date", "Time", "Event", "Location", "Uniform"], rows: l.map((x) => [fmtDay(x.date), x.time || "", x.name, x.where || "", x.uod || ""]), empty: "Nothing scheduled." });
   }
   if (on("attendance")) {
-    const rows = ladderData(X.we, X.det);
+    const rows = lad(X);
     const col = (key, ladder) => {
       const max = Math.max(...ladder.map((r) => r.n));
       return [...ladder].sort((a, b) => b.n - a.n).map((r) => ({ label: `${r.n}${r.n === max ? "+" : ""} (${r.action}): `, names: rows.filter((x) => (r.n === max ? x[key] >= r.n : x[key] === r.n)).map((x) => ({ t: cdt(x.c), hi: !!x[key + "New"] })) }));
@@ -705,7 +716,7 @@ function specs(X, D) {
   if (on("debrief")) {
     const wk = weekLines(X, ws, X.we, X.opNow).map((l) => l.name);
     out.push({ k: "cols", title: X.nNow != null ? `Ops ${X.nNow} Debrief` : "Ops Debrief", cols: [[{ h: "Week's Events", items: wk }, { h: "Strengths", items: lines(D.strengths) }], [{ h: "Weaknesses", items: lines(D.weaknesses) }, { h: "Lessons Learned / Action Items", items: lines(D.lessons) }]] });
-    const fx = [DEBRIEF[3], ...DEBRIEF.slice(4)].filter(([k]) => lines(D[k]).length);
+    const fx = DEBRIEF.slice(3).filter(([k]) => lines(D[k]).length);
     if (fx.length) out.push({ k: "cols", title: "Further Evaluations", cols: [fx.filter((_, i) => i % 2 === 0).map(([k, h]) => ({ h, items: lines(D[k]) })), fx.filter((_, i) => i % 2 === 1).map(([k, h]) => ({ h, items: lines(D[k]) }))] });
   }
   if (on("aar")) D.aars.forEach((a) => out.push({ k: "bullets", title: a.title || "AAR", items: lines(a.body), empty: "Nothing entered." }));

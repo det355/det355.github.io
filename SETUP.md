@@ -12,7 +12,7 @@ Whoever owns the Supabase project can read every table, including POC rankings. 
 
 1. Go to [supabase.com](https://supabase.com), sign in, and create a **New project**. Free tier is fine. Pick the East US region and save the database password somewhere safe. You won't need it for the site.
 2. When the project is ready, open **SQL Editor** → **New query**.
-3. Open [`supabase/migrations/20261207000000_init.sql`](supabase/migrations/20261207000000_init.sql) in this repo, copy all of it, paste it into the editor, and press **Run**. It should finish with "Success. No rows returned."
+3. Run every file in [`supabase/migrations/`](supabase/migrations/), oldest first (their names start with the date): open the file in this repo, copy all of it, paste it into the editor, and press **Run**. Start with `20261207000000_init.sql`. Each should finish with "Success", some with a one-line status such as "jobs ready".
 
 ## 2. Create the first admin
 

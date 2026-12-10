@@ -3,11 +3,11 @@
 // Enter opens the highlighted one. With nothing typed it shows what's coming up, and for staff the cadets
 // they opened recently and the ones whose latest evaluation this semester needs a look.
 import { S, need, T, isStaff, isMember, inDet, canSeeSensitive, termOf, defaultDet } from "./data.js";
-import { esc, by, fmtDay, today, addDays, weekStart, parseDay } from "./util.js";
+import { esc, by, fmtDay, today, addDays, weekStart, parseDay, DOW } from "./util.js";
 import { overallOf, RATING } from "./calc.js";
 import { TERMS } from "./terms.js";
 import { icon } from "./icons.js";
-import { DOW, opordFor, eventsOf, safeUrl } from "./portal.js";
+import { opordFor, eventsOf, safeUrl } from "./portal.js";
 import { orgTree, orgOf, taskingsOf, myTurn, imDoing, isMine, isOpen, statusOf } from "./jobs.js";
 
 const key = () => "tigerhq-recent-" + (S.me ? S.me.id : "");

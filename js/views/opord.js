@@ -1,9 +1,9 @@
 // OPORDs: A3 types the week's order here. Publishing shows it on Today and This week, opens sign-ups and makes the
 // attendance events. The document view prints (or saves as PDF) in the detachment's OPORD layout.
-import { sb, S, need, stale, T, ok, isStaff, defaultDet } from "../lib/data.js";
-import { esc, toast, today, addDays, weekStart, fmtDay, parseDay, by, plural } from "../lib/util.js";
+import { sb, S, need, stale, T, ok, isStaff, isCadre, defaultDet } from "../lib/data.js";
+import { esc, toast, today, addDays, weekStart, fmtDay, parseDay, by, plural, listAnd, DOW } from "../lib/util.js";
 import { pageHead, confirmDialog, menu, mi } from "../lib/ui.js";
-import { DOW, opordsOf, opordFor, opordOf, eventsOf, kindOf, signupCounts, signupBox, wireSignups, linkify, safeUrl, portalSetup } from "../lib/portal.js";
+import { opordsOf, opordFor, opordOf, eventsOf, kindOf, signupCounts, signupBox, wireSignups, linkify, safeUrl, portalSetup } from "../lib/portal.js";
 import { icon } from "../lib/icons.js";
 
 const LONG_MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -12,7 +12,7 @@ const longDay = (d) => { const x = parseDay(d); return `${x.getDate()} ${LONG_MO
 const dayLine = (d) => { const x = parseDay(d); return `${LONG_DOW[x.getDay()]}, ${x.getDate()} ${LONG_MON[x.getMonth()]}`; };
 
 export async function render(el, r) {
-  await need("opords", "opord_events", "schedule_items", "events", "det_settings");
+  await need("opords", "opord_events", ...(isStaff() ? ["schedule_items"] : []));
   if (S.missing.portal) return portalSetup(el, "OPORD");
   const [a, b] = r.args;
   if (a === "new" && isStaff()) return editor(el, null, r.query.get("week"));
@@ -29,11 +29,12 @@ function list(el) {
   const os = opordsOf(det).sort(by((o) => o.week_start)).reverse();
   const now = weekStart(today());
   const next = [now, addDays(now, 7), addDays(now, 14)].find((w) => !opordFor(det, w));
+  const nEv = {}; T("opord_events").forEach((e) => (nEv[e.opord_id] = (nEv[e.opord_id] || 0) + 1));
   el.innerHTML = pageHead("OPORDs", isStaff() ? "Write the week's OPORD, publish it, print it." : "The detachment's operations orders, newest first.",
     `<a class="btn" href="#/calendar">${icon("back")}Calendar</a>${isStaff() && next ? `<a class="btn primary" href="#/opord/new?week=${next}">Write the OPORD for ${esc(fmtDay(next))}</a>` : ""}`,
     isStaff() ? "<p>A draft is only visible to staff. Publishing puts it in everyone's Calendar as that week's brief, opens sign-ups, and adds its mandatory events to attendance (voluntary ones don't count). Print turns it into the OPORD document.</p>" : "") +
     (os.length ? `<div class="panel tablewrap"><table class="t"><thead><tr><th>OPORD</th><th>Week</th><th>Title</th><th class="num">Events</th><th></th></tr></thead><tbody>
-      ${os.map((o) => { const n = T("opord_events").filter((e) => e.opord_id === o.id).length; return `<tr data-href="#/opord/${o.id}" tabindex="0"><td class="rk" style="text-align:left">${o.number}</td><td class="nowrap">${esc(fmtDay(o.week_start))} to ${esc(fmtDay(addDays(o.week_start, 6)))}${o.week_start === now ? ' <span class="tag good">this week</span>' : ""}</td><td>${esc(o.title || "")}</td><td class="num">${n}</td><td class="num">${o.published ? `<span class="tag good">Published</span>` : `<span class="tag warn">Draft</span>`}</td></tr>`; }).join("")}
+      ${os.map((o) => { const n = nEv[o.id] || 0; return `<tr data-href="#/opord/${o.id}" tabindex="0"><td class="rk" style="text-align:left">${o.number}</td><td class="nowrap">${esc(fmtDay(o.week_start))} to ${esc(fmtDay(addDays(o.week_start, 6)))}${o.week_start === now ? ' <span class="tag good">this week</span>' : ""}</td><td>${esc(o.title || "")}</td><td class="num">${n}</td><td class="num">${o.published ? `<span class="tag good">Published</span>` : `<span class="tag warn">Draft</span>`}</td></tr>`; }).join("")}
       </tbody></table></div>`
       : `<div class="panel empty">${isStaff() ? `No OPORDs yet.${next ? ` <a href="#/opord/new?week=${next}">Write this week's</a>: it starts from the master schedule.` : ""}` : "No OPORDs published yet. This week's events are on the <a href=\"#/calendar\">Calendar</a>."}</div>`);
 }
@@ -82,10 +83,10 @@ async function docView(el, o) {
   const evs = eventsOf(o);
   const counts = await signupCounts(o.id);
   const sus = evs.filter((e) => e.signup);
-  if (isStaff() && sus.length) { stale("signups"); await need("signups"); }
-  const names = (e) => T("signups").filter((s) => s.opord_event_id === e.id).sort(by((s) => s.created_at));
+  const signed = isStaff() && sus.length ? ok(await sb.from("signups").select("*").in("opord_event_id", sus.map((e) => e.id))).sort(by((s) => s.created_at)) : [];
+  const names = (e) => signed.filter((s) => s.opord_event_id === e.id);
   el.innerHTML = `<div class="toolbar no-print" style="padding-top:22px"><a class="btn" href="#/opord">${icon("back")}All OPORDs</a><span class="sp"></span>
-      ${isStaff() ? `${o.published ? `<span class="tag good">Published${o.published_at ? " " + esc(fmtDay(o.published_at.slice(0, 10))) : ""}</span>` : `<span class="tag warn">Draft: only staff see it</span>`}
+      ${isStaff() ? `${o.published ? `<span class="tag good">Published${o.published_at ? " " + esc(fmtDay(o.published_at)) : ""}</span>` : `<span class="tag warn">Draft: only staff see it</span>`}
         ${menu("More", (o.published ? mi('id="unpub"', "Unpublish (back to a draft)") : "") + mi('id="del"', "Delete this OPORD", { danger: true }))}
         <a class="btn" href="#/opord/${o.id}/edit">Edit</a>${o.published ? "" : `<button class="btn primary" id="pub">Publish</button>`}` : ""}
       <button class="btn${!isStaff() || o.published ? " primary" : ""}" id="print">Print or save as PDF</button></div>
@@ -114,6 +115,7 @@ async function docView(el, o) {
 export async function publish(o) {
   stale("events"); await need("events", "opord_events");
   let made = 0;
+  const taken = new Set(T("opord_events").filter((y) => y.event_id).map((y) => y.event_id));
   for (const e of eventsOf(o)) {
     if (!e.event_date || !e.name.trim()) continue;
     const name = e.name.trim().slice(0, 80);
@@ -123,12 +125,12 @@ export async function publish(o) {
       if (Object.entries(row).some(([k, v]) => ev[k] !== v)) ok(await sb.from("events").update(row).eq("id", ev.id));
     } else {
       // An event already on the attendance page that day ("Add a week of events" made PT 9.1, LLAB 9, ...).
-      const taken = new Set(T("opord_events").filter((y) => y.event_id && y.id !== e.id).map((y) => y.event_id));
       ev = T("events").find((x) => x.detachment_id === o.detachment_id && x.event_date === e.event_date && !taken.has(x.id) && x.name.trim().toLowerCase() === name.toLowerCase())
         || (e.kind !== "Other" && T("events").find((x) => x.detachment_id === o.detachment_id && x.event_date === e.event_date && !taken.has(x.id) && x.kind === e.kind));
       if (ev) { if (ev.counts !== e.mandatory) ok(await sb.from("events").update({ counts: e.mandatory }).eq("id", ev.id)); }
       else { ev = ok(await sb.from("events").insert({ detachment_id: o.detachment_id, name, kind: e.kind, event_date: e.event_date, counts: e.mandatory }).select().single()); T("events").push(ev); made++; }
       ok(await sb.from("opord_events").update({ event_id: ev.id }).eq("id", e.id));
+      taken.add(ev.id); e.event_id = ev.id;
     }
   }
   ok(await sb.from("opords").update({ published: true, published_at: new Date().toISOString() }).eq("id", o.id));
@@ -189,7 +191,7 @@ function editor(el, o, weekArg) {
   const draw = () => {
     const s = sched(st.o.week_start);
     const missing = s.filter((x) => !st.evs.some((e) => e.name.trim().toLowerCase() === x.name.trim().toLowerCase() && e.event_date === x.event_date));
-    el.innerHTML = pageHead(o ? `Edit OPORD ${st.o.number}` : `Write OPORD ${st.o.number}`, `Type it once: cadets read it on Today and in the Calendar and sign up there, and Print makes the OPORD document. ${o ? "" : "It starts from the master schedule, with times and places from the last OPORD."}`,
+    el.innerHTML = pageHead(`${o ? "Edit" : "Write"} OPORD ${st.o.number ?? ""}`, `Type it once: cadets read it on Today and in the Calendar and sign up there, and Print makes the OPORD document. ${o ? "" : "It starts from the master schedule, with times and places from the last OPORD."}`,
       `<a class="btn" href="${o ? `#/opord/${o.id}` : "#/opord"}">Cancel</a>`) + `
     <form id="of" autocomplete="off">
       <div class="panel section"><h2>The order</h2><div class="form">
@@ -219,7 +221,14 @@ function editor(el, o, weekArg) {
   const wire = () => {
     const f = el.querySelector("#of");
     f.addEventListener("input", () => (dirty = true));
-    f.week_start.onchange = () => { readTop(); f.week_start.value = st.o.week_start; draw(); };
+    // A new week moves the events with it, each to the same weekday.
+    f.week_start.onchange = () => {
+      const was = st.o.week_start;
+      readTop();
+      const shift = Math.round((parseDay(st.o.week_start) - parseDay(was)) / 864e5);
+      if (shift) st.evs.forEach((e) => { if (e.event_date && e.event_date >= was && e.event_date <= addDays(was, 6)) e.event_date = addDays(e.event_date, shift); });
+      f.week_start.value = st.o.week_start; draw();
+    };
     el.querySelectorAll(".ee").forEach((box) => {
       const i = +box.dataset.i, e = st.evs[i];
       box.querySelectorAll("[data-k]").forEach((inp) => inp.addEventListener(inp.type === "checkbox" || inp.tagName === "SELECT" ? "change" : "input", () => {
@@ -258,12 +267,23 @@ function editor(el, o, weekArg) {
         stEl.textContent = "Saving...";
         const row = { detachment_id: det, number: st.o.number, week_start: st.o.week_start, title: st.o.title || null, notes: st.o.notes || null, quote: st.o.quote || null, quote_by: st.o.quote_by || null, refs: st.o.refs };
         let id = st.o.id;
-        if (id) ok(await sb.from("opords").update(row).eq("id", id));
-        else id = ok(await sb.from("opords").insert(row).select().single()).id;
+        if (id) {
+          // updated_at changes on every save, so no row back means someone saved this OPORD after it was opened here.
+          const got = ok(await sb.from("opords").update(row).eq("id", id).eq("updated_at", st.o.updated_at).select());
+          if (!got.length) throw new Error("Someone else saved this OPORD after you opened it. Copy what you typed, then reload the page to see their version.");
+          st.o.updated_at = got[0].updated_at;
+        } else { const made = ok(await sb.from("opords").insert(row).select().single()); id = made.id; st.o.updated_at = made.updated_at; }
         st.o.id = id;
         const keep = new Set(st.evs.filter((e) => e.id).map((e) => e.id));
-        const gone = T("opord_events").filter((e) => e.opord_id === id && !keep.has(e.id)).map((e) => e.id);
-        if (gone.length) ok(await sb.from("opord_events").delete().in("id", gone));
+        const gone = T("opord_events").filter((e) => e.opord_id === id && !keep.has(e.id));
+        if (gone.length) ok(await sb.from("opord_events").delete().in("id", gone.map((e) => e.id)));
+        // A removed event's attendance event goes too, unless it has marks or another OPORD event uses it.
+        const left = [];
+        for (const e of gone.filter((x) => x.event_id && !T("opord_events").some((y) => y.event_id === x.event_id && y.opord_id !== id))) {
+          const n = isCadre() ? await sb.from("attendance").select("event_id", { count: "exact", head: true }).eq("event_id", e.event_id) : null;
+          if (n && !n.error && n.count === 0 && !(await sb.from("events").delete().eq("id", e.event_id)).error) stale("events");
+          else left.push(e.name);
+        }
         const rows = st.evs.map((e, i) => {
           const details = Object.fromEntries(Object.entries(e.details || {}).map(([k, v]) => [k, String(v || "").trim()]).filter(([, v]) => v));
           return { ...(e.id ? { id: e.id } : {}), opord_id: id, sort: i, name: e.name.trim(), kind: e.kind, event_date: e.event_date || null, time_text: (e.time_text || "").trim() || null, location: (e.location || "").trim() || null,
@@ -276,6 +296,7 @@ function editor(el, o, weekArg) {
         const saved = T("opords").find((x) => x.id === id);
         let msg = "Saved.";
         if (pub || saved.published) { const r = await publish(saved); msg = `${pub ? "Published" : "Saved"}. ${r.made ? `${plural(r.made, "attendance event")} added.` : ""}`; }
+        if (left.length) msg += ` ${listAnd(left)} ${left.length > 1 ? "stay" : "stays"} on the Attendance page${isCadre() ? " because it has marks" : " until cadre delete it"}.`;
         dirty = false;
         toast(msg);
         location.hash = `#/opord/${id}`;

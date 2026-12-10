@@ -4,7 +4,7 @@ import { S, need, isStaff, defaultDet } from "../lib/data.js";
 import { esc, by, today, addDays } from "../lib/util.js";
 import { pageHead } from "../lib/ui.js";
 import { tasksFor, isDone, taskLine } from "../lib/portal.js";
-import { orgTree, orgOf, chainUp, meCid, holdsCadet, taskingsOf, myTurn, isMine, myAssignment, imDoing, onStep, isOpen, curStep, taskRow, lateBy } from "../lib/jobs.js";
+import { orgTree, orgOf, chainUp, meCid, holdsCadet, taskingsOf, myTurn, isMine, myAssignment, imDoing, onStep, isOpen, dueOf, taskRow, lateBy } from "../lib/jobs.js";
 import { taskDialog } from "../lib/taskform.js";
 import { turnRow, wireNeeds } from "../lib/needs.js";
 import { myDuties, DUTY_TABLES } from "../lib/duties.js";
@@ -18,7 +18,7 @@ export async function render(el, r) {
   const det = defaultDet(), now = today(), wk = addDays(now, 7);
 
   const all = S.missing.jobs ? [] : taskingsOf(det);
-  const dueKey = (t) => (curStep(t) && curStep(t).due) || t.due || "9999";
+  const dueKey = (t) => dueOf(t) || "9999";
   const turn = all.filter((t) => myTurn(t)).sort((a, b) => (!!lateBy(b) - !!lateBy(a)) || dueKey(a).localeCompare(dueKey(b)));
   const att = myDuties(det).sort(by((d) => (d.due || "9999") + d.rank));
   const doing = all.filter((t) => imDoing(t) && !myTurn(t)).sort(by(dueKey));
@@ -72,5 +72,5 @@ export async function render(el, r) {
   wireNeeds(el, redraw);
   // #/todo?task=<cadet>: open "New tasking" addressed to them (from a cadet's profile).
   const to = r.query.get("task");
-  if (to && staff) { history.replaceState(null, "", "#/todo"); if (await taskDialog(det, null, { to: [to] })) redraw(); }
+  if (to && staff) { r.query.delete("task"); history.replaceState(null, "", "#/todo"); if (await taskDialog(det, null, { to: [to] })) redraw(); }
 }

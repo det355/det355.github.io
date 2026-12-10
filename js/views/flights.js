@@ -3,7 +3,7 @@
 // step in on any flight). Everyone else sees it read-only, cadets with their own name picked out.
 // The page opens on this week's positions as one card per flight; the week-by-week grid is a click away.
 import { sb, S, need, T, ok, isStaff, isCadre, isAdmin, defaultDet, termOf, termsFor, unitsFor, myCadet, flightRow, flightPositions, canRunFlight, DEFAULT_POSITIONS } from "../lib/data.js";
-import { esc, toast, today, addDays, weekStart, fmtDay, by, plural } from "../lib/util.js";
+import { esc, toast, today, addDays, weekStart, fmtDay, parseDay, by, plural } from "../lib/util.js";
 import { pageHead, editDialog } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
 import { portalSetup } from "../lib/portal.js";
@@ -21,22 +21,26 @@ export async function render(el, r) {
   }
   if (r && r.query.get("view") === "members" && staff) return flightMembers(el, det, flights);
   if (!r || r.query.get("view") !== "grid") return cards(el, r, det, flights, me);
-  const mineCmd = flights.filter((f) => !S.missing.flights && flightRow(det, f) && flightRow(det, f).commander_id === S.me.id);
+  const mineCmd = S.missing.flights ? [] : flights.filter((f) => flightRow(det, f)?.commander_id === S.me.id);
   const want = r && r.query.get("f");
   if (want && flights.includes(want)) flight = want;
   if (!flight || !flights.includes(flight)) flight = mineCmd[0] || (me && flights.includes(me.flight) ? me.flight : flights[0]);
   const row = flightRow(det, flight), edit = canRunFlight(det, flight);
   const cmd = row && row.commander_id ? T("profiles").find((p) => p.id === row.commander_id) : null;
   const ref = termRef || today(), term = termOf(det, ref), ts = termsFor(det);
-  const startW = weekStart(term.start || term.first || today());
+  const startW = weekStart(term.start || term.first || today()), now = weekStart(today());
   const nextT = ts.find((t) => t.start && t.start > (term.start || startW));
-  const lastW = nextT ? addDays(weekStart(nextT.start), -7) : addDays(startW, 7 * 15);
-  const weeks = []; for (let w = startW; w <= lastW && weeks.length < 20; w = addDays(w, 7)) weeks.push(w);
-  const now = weekStart(today());
+  // To the week before the next semester; with none set yet, 16 weeks, or on to two weeks past this one.
+  let lastW = nextT ? addDays(weekStart(nextT.start), -7) : addDays(startW, 7 * 15);
+  if (!nextT && lastW < addDays(now, 14)) lastW = addDays(now, 14);
+  const weeks = []; for (let w = startW; w <= lastW; w = addDays(w, 7)) weeks.push(w);
+  if (weeks.length > 20) weeks.splice(0, weeks.length - 20); // the last 20 weeks of a long one
+  const wkNo = (w) => Math.round((parseDay(w) - parseDay(startW)) / 6048e5) + 1;
   const positions = flightPositions(det, flight);
   const slots = positions.flatMap((p) => Array.from({ length: Math.max(1, p.slots || 1) }, (_, i) => ({ position: p.name, slot: i + 1, n: p.slots || 1 })));
   const roles = T("flight_roles").filter((r) => r.detachment_id === det && r.flight === flight);
-  const at = (w, s) => roles.find((r) => r.week_start === w && r.position === s.position && r.slot === s.slot);
+  const byCell = new Map(roles.map((r) => [`${r.week_start}|${r.position}|${r.slot}`, r]));
+  const at = (w, s) => byCell.get(`${w}|${s.position}|${s.slot}`);
   const members = T("cadets").filter((c) => c.detachment_id === det && c.flight === flight && c.status === "active").sort(by((c) => c.last_name));
   const held = {};
   roles.filter((r) => weeks.includes(r.week_start) && r.cadet_id && slots.some((s) => s.position === r.position && s.slot === r.slot)).forEach((r) => (held[r.cadet_id] = (held[r.cadet_id] || 0) + 1));
@@ -54,7 +58,7 @@ export async function render(el, r) {
     ? (row && row.commander_id === S.me.id ? `You command ${esc(flight)}. Pick a name in any box; it saves right away and shows in that cadet's Calendar.` : `You can edit any flight as ${isAdmin() ? "an admin" : "cadre"}${who ? `; ${who} commands ${esc(flight)}` : ""}.`)
     : staff ? (who ? `Only ${esc(flight)}'s commander, ${who}, can change this rotation.` : `${esc(flight)} has no commander yet${isAdmin() ? "; put them in its box on the <a href=\"#/org\">org chart</a>" : ""}.`) : "";
 
-  el.innerHTML = pageHead(`Rotation · ${esc(flight)}`, `${esc(term.name)}: who holds each flight position, week by week.`,
+  el.innerHTML = pageHead(`Rotation · ${flight}`, `${esc(term.name)}: who holds each flight position, week by week.`,
     `<a class="btn" href="#/flights">${icon("back")}This week</a>${ts.length > 1 ? `<select id="term" aria-label="Semester">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === term.start ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : ""}
      <span class="seg" role="group" aria-label="Flight">${flights.map((f) => `<button data-f="${esc(f)}" aria-pressed="${f === flight}"${mineCmd.includes(f) ? ' title="Your flight"' : ""}>${esc(f)}${mineCmd.includes(f) ? `<span class="mut"> · yours</span>` : ""}</button>`).join("")}</span>`) + `
     <div class="flt-h"><div><span class="lbl">Flight</span><b>${esc(flight)}</b></div>
@@ -62,7 +66,7 @@ export async function render(el, r) {
       <div><span class="lbl">Positions</span><b>${plural(slots.length, "slot")}</b></div>${staff ? `<div><span class="lbl">Cadets</span><b>${members.length}</b></div>` : ""}
       <span class="sp"></span>${edit && !S.missing.flights ? `<button class="btn" id="pos">Edit positions</button>` : ""}</div>
     ${lead ? `<p class="note">${lead}</p>` : ""}
-    <div class="panel tablewrap"><table class="rot"><thead><tr><th>Position</th>${weeks.map((w, i) => `<th class="${w === now ? "now" : ""}"><b>Wk ${i + 1}</b><small>${esc(fmtDay(w))}</small></th>`).join("")}</tr></thead>
+    <div class="panel tablewrap"><table class="rot"><thead><tr><th>Position</th>${weeks.map((w) => `<th class="${w === now ? "now" : ""}"><b>Wk ${wkNo(w)}</b><small>${esc(fmtDay(w))}</small></th>`).join("")}</tr></thead>
       <tbody>${slots.map((s) => `<tr><th>${esc(s.position)}${s.n > 1 ? ` <span class="mut">${s.slot}</span>` : ""}</th>${weeks.map((w) => cell(w, s)).join("")}</tr>`).join("")}</tbody></table></div>
     ${staff && members.length ? `<div class="panel"><h2>Weeks in a position · ${esc(flight)}</h2><p class="held">${members.map((c) => `<span class="${held[c.id] ? "" : "zero"}"><a href="#/cadet/${c.id}">C/${esc(c.last_name)}</a> <b>${held[c.id] || 0}</b></span>`).join("")}</p></div>` : ""}
     ${staff && !members.length ? `<p class="note">No active cadets are in ${esc(flight)} yet. Put cadets in flights with <a href="#/flights?view=members">Put cadets in flights</a>.</p>` : ""}`;
@@ -74,9 +78,8 @@ export async function render(el, r) {
     const key = { detachment_id: det, week_start: sel.dataset.w, flight, position: sel.dataset.p, slot: +sel.dataset.s };
     sel.disabled = true;
     try {
-      S.t.flight_roles = T("flight_roles").filter((r) => !(r.detachment_id === det && r.week_start === key.week_start && r.flight === flight && r.position === key.position && r.slot === key.slot));
-      if (sel.value) S.t.flight_roles.push(ok(await sb.from("flight_roles").upsert({ ...key, cadet_id: sel.value }, { onConflict: "detachment_id,week_start,flight,position,slot" }).select().single()));
-      else ok(await sb.from("flight_roles").delete().match(key));
+      const saved = sel.value ? ok(await sb.from("flight_roles").upsert({ ...key, cadet_id: sel.value }, { onConflict: "detachment_id,week_start,flight,position,slot" }).select().single()) : (ok(await sb.from("flight_roles").delete().match(key)), null);
+      S.t.flight_roles = [...T("flight_roles").filter((r) => !(r.detachment_id === det && r.week_start === key.week_start && r.flight === flight && r.position === key.position && r.slot === key.slot)), ...(saved ? [saved] : [])];
       // Redraw for the counts, keeping the grid where it was scrolled to.
       const wrap = el.querySelector(".tablewrap"), x = wrap ? wrap.scrollLeft : 0, y = window.scrollY;
       await render(el, r);

@@ -1,12 +1,10 @@
 // Shared pieces for the pages every cadet sees: OPORDs, sign-ups, tasks and who a post is aimed at.
 import { sb, S, T, ok, stale, need, isAdmin, isStaff, unitsFor, tokensOf, aimedAt, audLabel, myTokens } from "./data.js";
-import { esc, toast, today, fmtDay, parseDay, by, AS_LEVELS, plural } from "./util.js";
+import { esc, toast, today, fmtDay, parseDay, by, AS_LEVELS, plural, DOW } from "./util.js";
 import { pageHead } from "./ui.js";
 import { CONFIG } from "../config.js";
 import { icon } from "./icons.js";
 
-export const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // ---------- OPORDs ----------
 // The OPORD number most of a week's master schedule lines carry.
@@ -47,9 +45,17 @@ export function wireSignups(root, redraw) {
 
 // ---------- tasks ----------
 export const KIND = { suspense: "Suspense", announcement: "Announcement", todo: "Staff to-do" };
-export const tasksFor = (det, toks = myTokens()) => T("tasks").filter((t) => t.detachment_id === det && aimedAt(t.audience, toks));
-// A suspense is done per person; a staff to-do is done once, by anyone.
-export const isDone = (t, pid = S.me.id) => T("task_done").some((d) => d.task_id === t.id && (t.kind === "todo" || d.profile_id === pid));
+// A staff to-do is for staff only, whatever groups it's aimed at ("Everyone" takes in cadets too).
+export const tasksFor = (det, toks = myTokens()) => T("tasks").filter((t) => t.detachment_id === det && (t.kind !== "todo" || isStaff()) && aimedAt(t.audience, toks));
+// A suspense is done per person; a staff to-do is done once, by anyone. (Looked up in sets, kept until the list changes.)
+const doneMemo = new WeakMap();
+const doneSets = () => {
+  const a = T("task_done");
+  let m = doneMemo.get(a);
+  if (!m || m.n !== a.length) doneMemo.set(a, (m = { n: a.length, any: new Set(a.map((d) => d.task_id)), by: new Set(a.map((d) => d.task_id + "|" + d.profile_id)) }));
+  return m;
+};
+export const isDone = (t, pid = S.me.id) => (t.kind === "todo" ? doneSets().any.has(t.id) : doneSets().by.has(t.id + "|" + pid));
 export async function setDone(t, on, pid = S.me.id) {
   if (on) {
     ok(await sb.from("task_done").upsert({ task_id: t.id, profile_id: pid }, { onConflict: "task_id,profile_id", ignoreDuplicates: true }));
@@ -90,15 +96,25 @@ export function wireTasks(root, redraw) {
   }));
 }
 export const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "#");
-// Plain text with line breaks, and bare web links made clickable.
-export const linkify = (t) => esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, "<br>");
+// Plain text with line breaks, and bare web links made clickable. Links are found in the text as typed, then
+// escaped, so a quote or & next to one stays out of it.
+export const linkify = (t) => {
+  const s = String(t ?? "");
+  let out = "", i = 0;
+  for (const m of s.matchAll(/https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g)) {
+    out += esc(s.slice(i, m.index)) + `<a href="${esc(m[0])}" target="_blank" rel="noopener">${esc(m[0])}</a>`;
+    i = m.index + m[0].length;
+  }
+  return (out + esc(s.slice(i))).replace(/\n/g, "<br>");
+};
 
 // ---------- who a post is aimed at ----------
 export const audTags = (aud) => (aud && aud.length ? aud : ["all"]).map((t) => `<span class="tag aud-t">${esc(audLabel(t))}</span>`).join(" ");
 const accounts = (det) => T("profiles").filter((p) => p.active && p.role !== "pending" && (p.all_detachments || p.detachment_id === det || p.detachment_id == null));
 const cadetOf = (p) => (p.cadet_id ? T("cadets").find((c) => c.id === p.cadet_id) : null);
-export const reachOf = (aud, det) => accounts(det).filter((p) => aimedAt(aud, tokensOf(p, cadetOf(p))));
-export const accountsWithTokens = (det) => accounts(det).map((p) => ({ p, c: cadetOf(p), toks: tokensOf(p, cadetOf(p)) }));
+const STAFF_ROLES = new Set(["poc", "cadre", "admin"]);
+export const reachOf = (aud, det, kind) => accounts(det).filter((p) => (kind !== "todo" || STAFF_ROLES.has(p.role)) && aimedAt(aud, tokensOf(p, cadetOf(p))));
+export const accountsWithTokens = (det) => accounts(det).map((p) => { const c = cadetOf(p); return { p, c, toks: tokensOf(p, c) }; });
 
 export function audiencePicker(det, cur = ["all"]) {
   const u = unitsFor(det);
@@ -107,26 +123,33 @@ export function audiencePicker(det, cur = ["all"]) {
   // Cadets can't read the roster or account list, so they get the standard classes and no "specific people".
   const levels = isStaff() ? AS_LEVELS.filter((a) => T("cadets").some((c) => c.detachment_id === det && c.as_level === a && c.status === "active")) : ["AS100", "AS200", "AS300", "AS400"];
   const people = isStaff() ? accounts(det).sort(by((p) => p.display_name)) : [];
+  // Groups the post is already aimed at that aren't offered any more (a flight renamed on the org chart) stay
+  // ticked, so saving an edit doesn't drop them without anyone seeing.
+  const shown = new Set(["all", "gmc", "poc", "cadre", ...levels.map((a) => "as:" + a), ...u.flights.map((x) => "flt:" + x), ...u.directorates.map((x) => "dir:" + x), ...people.map((p) => "user:" + p.id)]);
+  const extra = cur.filter((t) => !shown.has(t));
   return `<div class="audp"><span class="lbl">Who it's for</span>
     ${row("Everyone", [box("all", "Everyone"), box("gmc", "GMC"), box("poc", "POC"), box("cadre", "Cadre")])}
     ${row("Class", levels.map((a) => box("as:" + a, a)))}
     ${row("Flight", u.flights.map((x) => box("flt:" + x, x)))}
     ${row("Directorate", u.directorates.map((x) => box("dir:" + x, x)))}
     ${people.length ? `<details${cur.some((t) => t.startsWith("user:")) ? " open" : ""}><summary>Specific people</summary><div class="aud-people">${people.map((p) => box("user:" + p.id, p.display_name)).join("")}</div></details>` : ""}
+    ${row("Also", extra.map((t) => box(t, audLabel(t))))}
     ${!u.flights.length && !u.directorates.length && isAdmin() ? `<p class="note" style="margin:6px 0 0">Flights and directorates come from the <a href="#/org">org chart</a>.</p>` : ""}
     <p class="reach mut small" data-reach></p></div>`;
 }
-// Keeps the "reaches N accounts" line under the picker current. Call from editDialog's onOpen.
-export function wireAudience(d, det) {
+// Keeps the "reaches N accounts" line under the picker current. Call from editDialog's onOpen; call the function
+// it returns when something else changes the count (a post's type: a staff to-do reaches staff only).
+export function wireAudience(d, det, kind = () => "") {
   const upd = () => {
     const aud = [...d.querySelectorAll("input[name=aud]:checked")].map((x) => x.value);
     const all = d.querySelector('input[name=aud][value="all"]');
     d.querySelectorAll("input[name=aud]").forEach((x) => { if (x !== all) x.closest("label").classList.toggle("dim", all.checked); });
-    const n = isStaff() ? reachOf(aud.includes("all") ? ["all"] : aud, det).length : null;
+    const n = isStaff() ? reachOf(aud.includes("all") ? ["all"] : aud, det, kind()).length : null;
     d.querySelector("[data-reach]").textContent = !aud.length ? "Pick at least one group." : n == null ? "" : `Reaches ${plural(n, "account")} right now.`;
   };
   d.querySelectorAll("input[name=aud]").forEach((x) => x.addEventListener("change", upd));
   upd();
+  return upd;
 }
 export const readAud = (f) => {
   const a = [].concat(f.aud || []).filter(Boolean);
@@ -134,18 +157,20 @@ export const readAud = (f) => {
   return a.includes("all") ? ["all"] : a;
 };
 
-// ---------- before the SQL update runs ----------
-export async function portalSetup(el, title) {
+// ---------- before a one-time SQL update runs ----------
+// Admins get the SQL and a link to the editor; everyone else, a note that an admin needs to open the page.
+const PORTAL = { file: "20261208010000_portal.sql", heading: "Turn on cadet accounts, OPORDs, tasks and sign-ups", what: "", tables: ["opords", "opord_events", "tasks", "task_done", "resources", "flight_roles", "signups", "flights"] };
+export async function portalSetup(el, title, { file, heading, what, tables } = PORTAL) {
   const ref = new URL(CONFIG.SUPABASE_URL).hostname.split(".")[0];
   let sql = "";
-  if (isAdmin()) try { sql = await (await fetch("./supabase/migrations/20261208010000_portal.sql", { cache: "no-store" })).text(); } catch { sql = ""; }
+  if (isAdmin()) try { sql = await (await fetch(`./supabase/migrations/${file}`, { cache: "no-store" })).text(); } catch { sql = ""; }
   el.innerHTML = pageHead(title, "One-time setup needed.") + (isAdmin()
-    ? `<div class="panel"><h2>Turn on cadet accounts, OPORDs, tasks and sign-ups</h2><ol class="steps">
+    ? `<div class="panel"><h2>${esc(heading)}</h2><ol class="steps">
         <li>Open the <a href="https://supabase.com/dashboard/project/${esc(ref)}/sql/new" target="_blank" rel="noopener">Supabase SQL Editor</a> (signed in to the Det 355 project).</li>
-        <li><button class="btn small" id="copy">Copy the SQL</button>, paste it into the editor and click <b>Run</b>. It's safe to run twice.</li>
+        <li><button class="btn small" id="copy">Copy the SQL</button>, paste it into the editor and click <b>Run</b>.${esc(what)} It's safe to run twice.</li>
         <li><button class="btn small primary" id="again">Check again</button></li></ol>
-        <pre class="sql">${esc(sql || "Couldn't load the SQL file. It's in the repository at supabase/migrations/20261208010000_portal.sql.")}</pre></div>`
+        <pre class="sql">${esc(sql || `Couldn't load the SQL file. It's in the repository at supabase/migrations/${file}.`)}</pre></div>`
     : `<div class="panel empty">This page isn't set up yet. An admin needs to open it once to finish.</div>`);
   el.querySelector("#copy")?.addEventListener("click", async () => { try { await navigator.clipboard.writeText(sql); toast("SQL copied."); } catch { toast("Copy didn't work. Select the SQL below and copy it.", "err"); } });
-  el.querySelector("#again")?.addEventListener("click", async () => { stale("opords", "opord_events", "tasks", "task_done", "resources", "flight_roles", "signups", "flights"); await need("opords"); window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  el.querySelector("#again")?.addEventListener("click", async () => { stale(...tables); await need(tables[0]); window.dispatchEvent(new HashChangeEvent("hashchange")); });
 }

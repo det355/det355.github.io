@@ -7,11 +7,11 @@ const st = { q: "", as: "", tier: "", school: "", status: "" };
 
 export async function render(el) {
   await need("cadets", "inspections");
+  // Each cadet's latest inspection (POC see GMC results; cadre see everyone's).
+  const lastInsp = {};
+  T("inspections").forEach((i) => { const l = lastInsp[i.cadet_id]; if (!l || i.inspection_date + i.created_at > l.inspection_date + l.created_at) lastInsp[i.cadet_id] = i; });
   const draw = () => {
     const all = cadetsAll();
-    // Each cadet's latest inspection (POC see GMC results; cadre see everyone's).
-    const lastInsp = {};
-    T("inspections").forEach((i) => { const l = lastInsp[i.cadet_id]; if (!l || i.inspection_date + i.created_at > l.inspection_date + l.created_at) lastInsp[i.cadet_id] = i; });
     const list = applyFilter(all, st).sort(by((c) => (c.school || "~") + "|" + c.last_name + "|" + c.first_name));
     const active = all.filter((c) => c.status === "active"), away = all.filter((c) => c.status === "inactive");
     el.innerHTML = pageHead("People", `${active.length} active cadets: ${active.filter((c) => c.tier === "GMC").length} GMC and ${active.filter((c) => c.tier === "POC").length} POC.${away.length ? ` ${away.length} away this semester.` : ""} Click a name for their profile.`,
@@ -44,7 +44,7 @@ export async function cadetDialog(c) {
   const body = `<div class="form">
     <label class="f">Last name<input type="text" name="last_name" required value="${v("last_name")}"></label>
     <label class="f">First name<input type="text" name="first_name" value="${v("first_name")}"></label>
-    <label class="f">AS level<select name="as_level"><option value="">Not set</option>${AS_LEVELS.map((a) => `<option${c && c.as_level === a ? " selected" : ""}>${a}</option>`).join("")}</select></label>
+    <label class="f">AS level<select name="as_level"><option value="">Not set</option>${[...new Set([...AS_LEVELS, ...(c && c.as_level ? [c.as_level] : [])])].map((a) => `<option${c && c.as_level === a ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></label>
     ${isCadre() ? `<label class="f">GMC or POC<select name="tier"><option value="">From AS level</option><option${c && c.tier === "GMC" ? " selected" : ""}>GMC</option><option${c && c.tier === "POC" ? " selected" : ""}>POC</option></select></label>` : ""}
     <label class="f">School<input type="text" name="school" list="schoolList" value="${v("school")}"><datalist id="schoolList">${schools.map((s) => `<option value="${esc(s)}">`).join("")}</datalist></label>
     <label class="f">Flight<select name="flight"><option value="">Not in a flight</option>${[...new Set([...unitsFor(det).flights, ...(c && c.flight ? [c.flight] : [])])].map((x) => `<option${c && c.flight === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
@@ -53,18 +53,19 @@ export async function cadetDialog(c) {
     ${multiDet() ? `<label class="f">Detachment<select name="detachment_id">${S.dets.map((d) => `<option value="${d.id}"${d.id === det ? " selected" : ""}>Det ${esc(d.code)}</option>`).join("")}</select></label>` : ""}
     <label class="f wide">Roster notes<textarea name="notes">${v("notes")}</textarea></label>
   </div>${isCadre() ? "" : `<p class="note">POC can add and edit GMC. Cadre add and edit POC.</p>`}`;
-  let saved = false;
-  const okd = await editDialog(c ? `Edit ${c.last_name}` : "Add a cadet", body, async (f) => {
+  const saved = await editDialog(c ? `Edit ${c.last_name}` : "Add a cadet", body, async (f) => {
+    // Without a GMC/POC choice (cadre only), tier follows the AS level only when the AS level changes.
+    const sameAS = c && (f.as_level || null) === (c.as_level || null);
     const row = {
       last_name: f.last_name.trim(), first_name: (f.first_name || "").trim(), as_level: f.as_level || null,
-      tier: f.tier || tierFor(f.as_level), school: (f.school || "").trim() || null, flight: (f.flight || "").trim() || null,
+      tier: f.tier || (sameAS ? c.tier : tierFor(f.as_level)), school: (f.school || "").trim() || null, flight: (f.flight || "").trim() || null,
       status: f.status, notes: (f.notes || "").trim() || null,
       detachment_id: f.detachment_id ? Number(f.detachment_id) : det,
     };
     if (hasAway()) row.away_reason = f.status === "inactive" ? (f.away_reason || "").trim() || null : null;
     if (c) ok(await sb.from("cadets").update(row).eq("id", c.id));
     else ok(await sb.from("cadets").insert(row));
-    stale("cadets"); await need("cadets"); saved = true;
+    stale("cadets"); await need("cadets");
   }, { wide: true, onOpen: (d) => { const st = d.querySelector("[name=status]"), aw = d.querySelector("[data-away]"); if (aw) st.onchange = () => (aw.hidden = st.value !== "inactive"); } });
   if (saved) toast(c ? "Saved." : "Cadet added.");
   return saved;
@@ -72,8 +73,8 @@ export async function cadetDialog(c) {
 
 export async function deleteCadet(c) {
   if (!(await confirmDialog(`Delete ${c.last_name}?`, `This removes ${esc(c.last_name)} and every attendance mark, PFRA score, evaluation, note and ranking placement for them. To keep their history, set their status to Dropped instead.`))) return false;
-  ok(await sb.from("cadets").delete().eq("id", c.id));
-  stale("cadets", "attendance", "pfa_results", "evaluations", "cadet_notes", "discipline", "inspections");
+  try { ok(await sb.from("cadets").delete().eq("id", c.id)); } catch (e) { toast(e.message, "err"); return false; }
+  stale("cadets", "attendance", "pfa_results", "evaluations", "cadet_notes", "discipline", "inspections", "profiles");
   toast("Deleted.");
   return true;
 }

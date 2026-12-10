@@ -1,6 +1,5 @@
 // Shared page pieces: headers, cadet filters, dialogs, exports.
 import { esc, toCSV, download, AS_LEVELS, uniq } from "./util.js";
-import { S, detName, multiDet } from "./data.js";
 import { icon } from "./icons.js";
 
 // Page header: title, one short line, actions on the right. Longer explanations go in `help`,
@@ -18,10 +17,8 @@ export const mi = (attrs, label, { danger = false, href = "" } = {}) =>
 
 export const asTag = (c) => (c.as_level ? `<span class="tag as">${esc(c.as_level)}</span>` : "");
 export const tierTag = (c) => (c.tier === "POC" ? `<span class="tag poc">POC</span>` : "");
-export const detTag = (c) => (multiDet() ? `<span class="tag">${esc(detName(c.detachment_id))}</span>` : "");
 export const nameCell = (c) =>
   `<span class="nm"><b>${esc(c.last_name)}</b>${c.first_name ? `<span>${esc(c.first_name)}</span>` : ""}</span>`;
-export const cadetLink = (c, text) => `<a href="#/cadet/${c.id}">${text || esc(c.last_name)}</a>`;
 
 // Filter bar for lists of cadets: a name search, and the rest folded into one Filters button that says how many
 // are on. state: {q, as, school, status, tier}
@@ -31,7 +28,7 @@ export function filterBar(cadets, st, extra = "") {
   const schools = uniq(cadets.map((c) => c.school).filter(Boolean)).sort();
   const sel = (k, label, all, opts) =>
     `<label class="f">${label}<select data-f="${k}"><option value="">${all}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${st[k] === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
-  const on = FKEYS.filter((k) => st[k] !== undefined && st[k]).length;
+  const on = FKEYS.filter((k) => st[k]).length;
   return `<div class="toolbar">
     <input type="search" data-f="q" placeholder="Search names" value="${esc(st.q || "")}" aria-label="Search names">
     <details class="dd flt no-print"><summary class="btn${on ? " on" : ""}">Filters${on ? `<i class="flt-n" aria-label="${on} on">${on}</i>` : ""}${icon("chevd", "dd-c")}</summary>
@@ -51,7 +48,7 @@ export function applyFilter(cadets, st) {
     (!st.as || c.as_level === st.as) &&
     (!st.tier || c.tier === st.tier) &&
     (!st.school || c.school === st.school) &&
-    (st.status === undefined ? true : st.status === "all" ? true : st.status ? c.status === st.status : c.status === "active"));
+    (st.status === undefined || st.status === "all" || c.status === (st.status || "active")));
 }
 export function wireFilter(root, st, rerender) {
   root.querySelectorAll("[data-f]").forEach((el) => {
@@ -90,8 +87,9 @@ export function editDialog(title, bodyHTML, save, { okText = "Save", danger = fa
     document.body.appendChild(d);
     const form = d.querySelector("form"), err = d.querySelector("[data-err]"), okBtn = form.querySelector("button[type=submit]");
     const done = (v) => { d.close(); d.remove(); resolve(v); };
-    d.querySelector("[data-cancel]").onclick = () => done(false);
-    d.addEventListener("cancel", (e) => { e.preventDefault(); done(false); });
+    // Cancel does nothing while a save is running: it would close the dialog on a save that still goes through.
+    d.querySelector("[data-cancel]").onclick = () => { if (!okBtn.disabled) done(false); };
+    d.addEventListener("cancel", (e) => { e.preventDefault(); if (!okBtn.disabled) done(false); });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       okBtn.disabled = true; err.hidden = true;
@@ -136,4 +134,3 @@ export const exportButtons = (id, extra = "") =>
 
 // Group color class for a ranking group / directorate
 export const gcol = (groups, g) => "c" + ((groups.indexOf(g) % 8) + 1);
-export const meName = () => (S.me ? S.me.display_name : "");

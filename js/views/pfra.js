@@ -1,5 +1,5 @@
 import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet } from "../lib/data.js";
-import { esc, toast, fs, signed, num, by, fmtDay, today, plural } from "../lib/util.js";
+import { esc, toast, fs, signed, num, by, fmtDay, today } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, menu, mi } from "../lib/ui.js";
 import { pfaSummary, pfaTotal } from "../lib/calc.js";
 
@@ -101,8 +101,9 @@ async function testDialog(t) {
 // ------------------------------------------------------------------ score entry
 const FIELDS = [["pushups", "Push-ups", 60], ["situps", "Sit-ups", 60], ["run_time", "Run", 70], ["waist_pts", "Waist pts", 64], ["pushup_pts", "Push pts", 64], ["situp_pts", "Sit pts", 64], ["run_pts", "Run pts", 64], ["total", "Total", 70]];
 const est = { q: "", as: "", tier: "", school: "" };
+const STATUSES = ["", "Complete", "Excused", "Profile", "Incomplete", "No show"];
 function testView(el, id) {
-  const t = T("pfa_tests").find((x) => x.id === id);
+  let t = T("pfa_tests").find((x) => x.id === id);
   if (!t) { el.innerHTML = `<div class="panel empty">Test not found. <a href="#/pfra">PFRA</a></div>`; return; }
   const draw = () => {
     const R = Object.fromEntries(T("pfa_results").filter((r) => r.test_id === id).map((r) => [r.cadet_id, r]));
@@ -112,12 +113,12 @@ function testView(el, id) {
       ${filterBar(cadetsAll(), est)}
       <div class="panel tablewrap"><table class="t"><thead><tr><th>Cadet</th><th>AS</th><th>Status</th>${FIELDS.map(([, l]) => `<th>${l}</th>`).join("")}<th class="num">Score</th></tr></thead><tbody>
       ${cad.map((c) => { const r = R[c.id] || {}; return `<tr data-row="${c.id}"><td>${nameCell(c)}</td><td>${asTag(c)}</td>
-        <td><select data-k="status">${["", "Complete", "Excused", "Profile", "Incomplete", "No show"].map((v) => `<option value="${v}"${(r.status || (R[c.id] ? "Complete" : "")) === v ? " selected" : ""}>${v || "-"}</option>`).join("")}</select></td>
+        <td><select data-k="status">${(r.status && !STATUSES.includes(r.status) ? [...STATUSES, r.status] : STATUSES).map((v) => `<option value="${esc(v)}"${(r.status || (R[c.id] ? "Complete" : "")) === v ? " selected" : ""}>${esc(v || "-")}</option>`).join("")}</select></td>
         ${FIELDS.map(([k, , w]) => `<td><input type="text" inputmode="${k === "run_time" ? "text" : "decimal"}" data-k="${k}" value="${esc(r[k] ?? "")}" style="width:${w}px"></td>`).join("")}
         <td class="num"><b>${R[c.id] ? fs(pfaTotal(R[c.id])) : ""}</b></td></tr>`; }).join("")}
       </tbody></table></div>`;
     wireFilter(el, est, draw);
-    el.querySelector("#editT").onclick = () => testDialog(t).then((x) => x && draw());
+    el.querySelector("#editT").onclick = () => testDialog(t).then((x) => { if (x) { t = T("pfa_tests").find((y) => y.id === id) || t; draw(); } });
     const del = el.querySelector("#delT");
     if (del) del.onclick = async () => { if (await confirmDialog(`Delete ${t.name}?`, "Every score in this test is deleted too.")) { try { ok(await sb.from("pfa_tests").delete().eq("id", t.id)); stale("pfa_tests", "pfa_results"); location.hash = "#/pfra"; } catch (e) { toast(e.message, "err"); } } };
     el.querySelectorAll("tr[data-row]").forEach((tr) => tr.addEventListener("focusout", async (e) => {
@@ -125,17 +126,22 @@ function testView(el, id) {
       const cid = tr.dataset.row, v = {};
       tr.querySelectorAll("[data-k]").forEach((i) => (v[i.dataset.k] = i.value.trim()));
       const empty = FIELDS.every(([k]) => !v[k]) && !v.status;
-      const old = R[cid];
+      // The row as saved now (it may have been saved earlier on this visit), not as the page first drew it.
+      const mine = (r) => r.test_id === id && r.cadet_id === cid, old = T("pfa_results").find(mine);
       try {
-        if (empty) { if (old) ok(await sb.from("pfa_results").delete().eq("test_id", id).eq("cadet_id", cid)); }
-        else {
+        if (empty) {
+          if (!old) return;
+          ok(await sb.from("pfa_results").delete().eq("test_id", id).eq("cadet_id", cid));
+          S.t.pfa_results = T("pfa_results").filter((r) => !mine(r));
+        } else {
           const row = { test_id: id, cadet_id: cid, status: v.status || "Complete", pushups: num(v.pushups), situps: num(v.situps), run_time: v.run_time || null,
             waist_pts: num(v.waist_pts), pushup_pts: num(v.pushup_pts), situp_pts: num(v.situp_pts), run_pts: num(v.run_pts), total: num(v.total), updated_by: S.me.id };
           if (old && FIELDS.every(([k]) => String(old[k] ?? "") === String(row[k] ?? "")) && old.status === row.status) return;
-          ok(await sb.from("pfa_results").upsert(row, { onConflict: "test_id,cadet_id" }));
+          const saved = ok(await sb.from("pfa_results").upsert(row, { onConflict: "test_id,cadet_id" }).select().single());
+          S.t.pfa_results = [...T("pfa_results").filter((r) => !mine(r)), saved];
         }
-        stale("pfa_results"); await need("pfa_results");
-        const sc = tr.querySelector("td:last-child b"); const nr = T("pfa_results").find((r) => r.test_id === id && r.cadet_id === cid); if (sc) sc.textContent = nr ? fs(pfaTotal(nr)) : "";
+        const sc = tr.querySelector("td:last-child b"), nr = T("pfa_results").find(mine);
+        if (sc) sc.textContent = nr ? fs(pfaTotal(nr)) : "";
         toast("Saved.");
       } catch (x) { toast(x.message, "err"); }
     }));
