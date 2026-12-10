@@ -1923,3 +1923,9 @@ dialog.tour p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.5}
 /* Flights > Put cadets in flights */
 .fm-n{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px;color:var(--ink2);font-size:14px}
 .fm-n b{color:var(--ink)}
+
+/* staff meeting: the segmented switch inside a slide's dark header */
+.mt-sh .seg{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
+.mt-sh .seg button{color:rgba(255,255,255,.75)}
+.mt-sh .seg button:hover{color:#fff;background:rgba(255,255,255,.12)}
+.mt-sh .seg button[aria-pressed="true"]{background:#fff;color:var(--night);box-shadow:none}

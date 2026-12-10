@@ -12,7 +12,7 @@ This README is the user guide. It walks through the site by role:
 - **[Cadre](#part-6-cadre)** see everything, review the trends and drive the staff meeting.
 - **[Admins](#part-7-admins)** handle accounts, settings and the org chart.
 
-> **About the screenshots.** Every screenshot uses made-up sample cadets (names, scores, evaluations, inspections, notes and discipline are all invented). No real cadet data appears in this repository. The site was redesigned in December 2026 (a side menu, Today, To-do and Calendar). The newer screenshots show it; some older ones still show the old top bar, but what's on those pages is the same.
+> **About the screenshots.** Every screenshot uses made-up sample cadets (names, scores, evaluations, inspections, notes and discipline are all invented). No real cadet data appears in this repository. Every screenshot shows the current design (December 2026).
 
 ---
 
@@ -105,7 +105,7 @@ Every account has one role. The database enforces these rules, not just the menu
 | Start ranking cycles; delete attendance events and PFRA tests | | | Yes | Yes |
 | Greenlight or send back any step; edit or cancel anyone's tasking | | | Yes | Yes |
 | Change a flight's rotation | | That flight's commander | Yes | Yes |
-| Accounts, roles, units, semesters, settings and the org chart | | | | Yes |
+| Accounts, roles, semesters, settings, to-do owners and the org chart | | | | Yes |
 
 A few important limits:
 
@@ -205,7 +205,7 @@ Anyone can post, GMC included. For example, a flight leader might set a suspense
 1. Open the **My posts** tab on **To-do** and click **New post**.
 2. Pick the **Type**: Suspense (has a checkbox and usually a due date) or Announcement.
 3. Fill in the **Title**, **Details** and, if there is one, a **Link** and a **Due** date.
-4. Under **Who it's for**, choose the audience. You can pick everyone, GMC, POC, cadre, an AS class, a squadron, a flight or a directorate, and you can combine them. Only those people will see the post.
+4. Under **Who it's for**, choose the audience. You can pick everyone, GMC, POC, cadre, an AS class, a flight or a directorate, and you can combine them. Only those people will see the post.
 5. Click **Post**.
 
 ![New post dialog](docs/screenshots/gmc-new-post.jpg)
@@ -248,7 +248,7 @@ If a mark looks wrong, talk to your flight commander or the A3 shop. Pending mar
 
 Taskings are work that moves along the chain of command. The admin types up the wing's org chart once. From then on, staff click a name on it to give that person a tasking: write the FTX CONOP, count the guidons, staff the Holiday Social. The cadet accepts it, does the work and submits it with a link. Then it climbs the chain one greenlight at a time, for example PFO → A3 → CW/CD → CW/CC, and anyone along the way can send it back with notes. An RFF works the same way, except that everyone it names accepts their part first.
 
-Everyone has **To-do** and the **Org chart**. The **Taskings** section (**By office** and **RFFs**) is for POC, cadre, admins and any GMC cadet who holds a job on the org chart. A GMC cadet can be in a squadron and hold a wing job in a directorate at the same time. Both count.
+Everyone has **To-do** and the **Org chart**. The **Taskings** section (**By office** and **RFFs**) is for POC, cadre, admins and any GMC cadet who holds a job on the org chart. A GMC cadet can be in a flight and hold a wing job in a directorate at the same time. Both count.
 
 ### The org chart
 
@@ -372,7 +372,7 @@ POC accounts have everything GMC have (Parts 2 and 3), plus **People** under Win
 
 ### People and cadet profiles
 
-**Wing → People** lists every cadet with their AS level, school, flight and squadron. Search by name, or open **Filters** for GMC/POC, AS level, school and status. *Active only* hides cadets who are away this semester, for example on study abroad or medical leave. **Download** exports the list.
+**Wing → People** lists every cadet with their AS level, school and flight. Search by name, or open **Filters** for GMC/POC, AS level, school and status. *Active only* hides cadets who are away this semester, for example on study abroad or medical leave. **Download** exports the list.
 
 ![People, with Filters open](docs/screenshots/people-filters.jpg)
 
@@ -456,7 +456,7 @@ Go back and change **Pending** to Excused or Unexcused once it's decided. Pendin
 
 - Names **highlighted** moved up a rung in the last 7 days. Those are the ones to act on this week.
 - **Counts as of** lets you see the ladder on an earlier date.
-- Admins set the rungs and wording under [Admin → Settings](#settings-semesters-cutoffs-and-the-ladder).
+- Admins set the rungs and wording under [Settings → Admin → Settings](#settings-semesters-cutoffs-and-the-ladder).
 
 ![Unexcused ladder](docs/screenshots/attendance-ladder.jpg)
 
@@ -467,7 +467,7 @@ The site replaces the GMC LLAB Performance Evaluation form. **Green** meets stan
 #### Writing an evaluation
 
 1. Click **New evaluation**, on the Evaluations page or on a cadet's profile.
-2. Pick the **Cadet** and check the **Date**. Type the **LLAB or training event** and **Squadron**, and list the **Primary SOBs for this LLAB** (for example "7.1-7.6, 8.1-8.2").
+2. Pick the **Cadet** and check the **Date**. Type the **LLAB or training event**, and list the **Primary SOBs for this LLAB** (for example "7.1-7.6, 8.1-8.2").
 3. Rate each **SOB** and **trait** Green, Yellow or Red. Leave **Not observed** on anything you didn't see. Not-observed items don't count for or against the cadet. Each trait has a comment box: say what you saw, especially for anything below green.
 4. Fill in **What did this cadet do particularly well?** and **One area this cadet should focus on developing**. These are what the cadet's flight commander and cadre read first.
 5. Set **POC follow-up** if it's needed: *Developmental* or *Significant follow-up recommended*. Follow-ups are flagged on the overview and in the staff meeting.
@@ -514,7 +514,7 @@ The **Chart** shows each cadet's first complete score (hollow dot) and latest (s
 3. Set **Status** for anyone who didn't complete it: *Excused*, *Profile*, *Incomplete* or *No show*.
 4. Each row saves when you move to the next one.
 
-**Cutoffs** changes the lines on the chart for this view only. The defaults come from [Admin → Settings](#settings-semesters-cutoffs-and-the-ladder). **All scores** is the full table. **Download** exports it.
+**Cutoffs** changes the lines on the chart for this view only. The defaults come from [Settings → Admin → Settings](#settings-semesters-cutoffs-and-the-ladder). **All scores** is the full table. **Download** exports it.
 
 ### Rankings
 
@@ -590,7 +590,7 @@ A banner confirms each save, with **Undo** if you saved the wrong one. If the ca
 
 - **Appearance** is 80 points split evenly across the uniform's items. Each item marked wrong takes off its share.
 - **Knowledge** is 10 points a question. OCPs now have the same two questions as the other uniforms, so OCP items are worth 4 points each instead of 5.
-- **A fail** is both knowledge questions wrong, or a total under the pass mark (80 unless an admin changes it in [Admin → Settings](#settings-semesters-cutoffs-and-the-ladder)).
+- **A fail** is both knowledge questions wrong, or a total under the pass mark (80 unless an admin changes it in [Settings → Admin → Settings](#settings-semesters-cutoffs-and-the-ladder)).
 - The score and result are saved with the inspection, so changing the pass mark later doesn't rewrite old results.
 
 Example: a cadet in comparative dress with one item wrong and one question wrong scores 80 − 6.67 + 10 = **83.3**, a pass.
@@ -654,7 +654,7 @@ For staff, the second tab on **To-do** is **Posts & tracker**:
 
 ### Flight commanders
 
-Each flight has one commander, a POC assigned by the admin. **Only a flight's commander can change its rotation.** Cadre and admins can step in on any flight.
+Each flight has one commander: whoever holds that flight's **Flt/CC** box on the [org chart](#building-the-org-chart) (for example `Alpha Flight/CC: C/Maj Quinlan`). **Only a flight's commander can change its rotation.** Cadre and admins can step in on any flight.
 
 On **Wing → Flights**, your flight's card has **Edit rotation**, which opens the whole semester's rotation. On your own flight:
 
@@ -664,6 +664,8 @@ On **Wing → Flights**, your flight's card has **Edit rotation**, which opens t
 ![Flight commander editing the rotation](docs/screenshots/poc-flight-commander.jpg)
 
 Other flights are read-only to you, with a note saying who can change them.
+
+Any staff member can put GMC cadets in flights with **Put cadets in flights** at the top of Wing → Flights (see [Flights, directorates and commanders](#flights-directorates-and-commanders)).
 
 ---
 
@@ -817,7 +819,7 @@ Let POC drive the deck while you click. The most useful things to click:
 
 ## Part 7: Admins
 
-Admins have everything cadre have, plus **Settings → Admin**: **Accounts**, **Units**, **Settings**, **Detachments** and **Evaluation items**. They also have **Import**, and they build the [org chart](#building-the-org-chart).
+Admins have everything cadre have, plus **Settings → Admin**: **Accounts**, **Settings**, **Detachments** and **Evaluation items**. The **Settings** section also has **Import**, **To-do owners** and **Welcome tour**. Admins build the [org chart](#building-the-org-chart), and the flights and directorates come from it.
 
 ### Accounts
 
@@ -832,23 +834,24 @@ Admins have everything cadre have, plus **Settings → Admin**: **Accounts**, **
   - for cadets, the **roster row** to link. Linking is what makes *My record* and *Your position this week* work.
 - **Create several** makes many accounts at once. Enter one person per line in the form `name, username, role, group`; role is admin, cadre, poc or gmc. Cadet accounts link to their roster row automatically when the name matches exactly one cadet. **Passwords are generated and shown once**, so copy them before closing.
 - **Edit** changes someone's role, group, roster link or detachment, or disables the account.
+- **Link accounts by name** links every cadet account that isn't linked yet to the roster row with the same name, and lists any it couldn't match.
 - **Reset password** sets a new password for someone who's locked out. They can change it from their own menu afterwards.
 - **Delete** removes the login and that person's ranking lists. Evaluations and notes they wrote stay. To keep everything, disable the account with **Edit** instead.
 
 When a cadet moves from GMC to POC, change their **role** here. Their tier on the roster follows their AS level unless cadre set it by hand.
 
-### Units and flight commanders
+### Flights, directorates and commanders
 
-**Units** holds the squadrons, flights, directorates and the standard list of flight positions (`Name | how many`). Posts, links and rotations can be aimed at any of these.
+There is no separate list of units: **the org chart is the list.** When the admin saves it:
 
-![Units](docs/screenshots/admin-units.jpg)
+- **Flights** are the boxes whose title names a flight (`Alpha Flight/CC`, `Bravo Flt/CC`, or any box tagged `#flight`). The person in the box is that flight's **commander**, who alone (with cadre and admins) can change its rotation. Their account must be linked to their roster row on **Accounts**; if it isn't, saving the chart says so.
+- **Directorates** are the top offices under the wing commander (A1/3 Operations, A4/7 Support and so on). Everyone holding a box under one is put in that directorate, so posts and to-dos aimed at it reach them.
 
-Further down the same tab:
+GMC cadets aren't on the chart unless they hold a job, so put them in flights on **Wing → Flights → Put cadets in flights**: one row per GMC cadet with a flight picker, and counts per flight at the top. Changes save as you pick. The roster's **Edit details** has the same picker for one cadet.
 
-- **Flight commanders.** Pick the POC who commands each flight. Only that person (plus cadre and admins) can change the flight's rotation and its list of positions.
-- **Who's in what.** Assign every cadet a squadron, flight and directorate, and link their account, in one table. Changes save as you pick.
+![Put cadets in flights](docs/screenshots/flights-members.jpg)
 
-![Flight commanders and assignments](docs/screenshots/admin-flight-commanders.jpg)
+The standard list of flight positions (`Name | how many`, one per line) is under **Settings → Admin → Settings**. Each flight commander can change their own flight's list from **Edit positions**.
 
 ### Building the org chart
 
@@ -866,7 +869,8 @@ Further down the same tab:
 | `#green`, `#gold`, `#rose` … | A box's color. It carries down to the boxes under it. Without one, each directorate gets its own. |
 | `A35 FUOPS <-> A4/7 Support` | A communication line, drawn dashed orange: two offices that task each other across the chain. Put it on its own line, anywhere in the outline. |
 | `A35 FUOPS <-> A4/7 Support, A5/8, CW/OGV` | Lines from one office to several. |
-| `Alpha Flight/CC: …` | Links the box to that flight's page. |
+| `Alpha Flight/CC: C/Maj Quinlan` | A flight. Any title that starts with a flight name and *Flight* (or *Flt*) makes that flight: it shows on Wing → Flights, in post audiences and in Put cadets in flights, and the box links to its rotation. The person in the box is the flight's commander. |
+| `Hell's Angels: C/Capt Ramsey #flight` | A flight whose title doesn't say *Flight*. |
 | `// a note` | A line for you. It doesn't show on the chart. |
 
 The same cadet can hold several positions: a flight commander who is also the PFO, or a GMC cadet who is in Bravo Flight and is also the DLOGO. Above the preview, the editor flags any name that isn't on the roster (it shows as plain text and can't be tasked) and any name that could be more than one cadet (add their first name after a comma). **Tab** and **Shift+Tab** indent and outdent. On an empty chart, **Start from a sample** fills in a whole wing to edit.
@@ -886,6 +890,7 @@ Communication lines feed the greenlight chain: when someone in A35 sends a taski
 - **PFRA: flag below** and **highlight at or above.** These are the red and orange lines on the PFRA chart, used everywhere scores are flagged.
 - **Attendance goal (%).** The line on attendance bars and the "below goal" lists.
 - **Inspection pass mark (out of 100).** Below it is a fail (80 by default). It applies to inspections saved from then on; earlier results keep the mark they were scored against.
+- **Standard flight positions.** One position per line, as `Name | how many`. New flights start from this list.
 - **Unexcused PT ladder** and **Unexcused LLAB ladder.** One rung per line, as `count | action`. Edit the wording to match current policy. **Back to defaults** restores the original.
 
 ![Detachment settings](docs/screenshots/admin-settings.jpg)
@@ -901,6 +906,8 @@ Some to-dos come from the site itself, not from a person. **Settings → To-do o
 | **Keep the roster current** | Active cadets missing an AS level or school, or GMC without a flight | The A1 office and the offices under it |
 | **Fill the flight rotation** | From Wednesday, a flight with open positions next week | Each flight's own commander |
 | **Write next week's OPORD** | From Wednesday, no OPORD for next week yet | The A3 office and the offices under it |
+
+![To-do owners](docs/screenshots/todo-owners.jpg)
 
 Pick any office on the org chart. With **and the offices under it** ticked, the whole directorate gets it; untick it to send it to that one office. Only those people see it on To-do, Today and the staff Overview, though anyone on staff can still do the work. An office nobody holds yet sends it to all staff, so nothing is missed. Cadre and admins get these only if they hold the office. Only admins can change the owners; the rest of the staff can see them.
 
@@ -922,6 +929,7 @@ Pick any office on the org chart. With **and the offices under it** ticked, the 
 - **PFRA scores.** The PFA scores template (.csv or .xlsx).
 - **Ranking lists.** One or more rankings-template CSVs.
 - **LLAB evaluation form.** The Google Form responses (.xlsx or .csv).
+- **Roster.** Any CSV or sheet with last_name and first_name columns, and optionally AS level, school, flight and status. It adds new cadets and updates the ones already there.
 
 ![Import](docs/screenshots/import.jpg)
 
@@ -931,12 +939,12 @@ Nothing is saved until you've checked the preview and pressed **Import**. Import
 
 ### Start-of-semester checklist
 
-1. **Admin → Settings → Add a semester.**
-2. **Schedule → More → Plan next semester**, or upload the semester's schedule.
+1. **Settings → Admin → Settings → Add a semester.**
+2. **Calendar → Semester → Edit → More → Plan next semester**, or **Upload a schedule file**.
 3. **Wing → People.** Add new cadets. Set away status for anyone not here this semester, and update AS levels.
-4. **Admin → Accounts → Create several** for new cadets. Hand out usernames and starting passwords.
-5. **Admin → Units.** Set flight commanders, then assign cadets to flights, squadrons and directorates.
-6. **Wing → Org chart → Edit chart** for the new staff. Finish or reroute the old staff's open taskings first; each step stays with whoever held the position when it was sent.
+4. **Settings → Admin → Accounts → Create several** for new cadets. Hand out usernames and starting passwords.
+5. **Wing → Org chart → Edit chart** for the new staff, including each flight's Flt/CC. Finish or reroute the old staff's open taskings first; each step stays with whoever held the position when it was sent.
+6. **Wing → Flights → Put cadets in flights** for the GMC.
 7. **Resources.** Check the links are still current.
 
 ---
@@ -948,8 +956,8 @@ This is how a normal OPORD week runs through the site.
 | When | Who | What |
 |---|---|---|
 | **Before the week** | A3 / OPORD writer | **Calendar → All OPORDs → Write the OPORD**, check events, set sign-ups, **Save and publish**. Events appear on everyone's Calendar and in Attendance. |
-| | Flight commanders | **Flights**: fill in next week's positions. |
-| | Anyone | **Suspenses → New post** for suspenses and announcements, aimed at the right people. |
+| | Flight commanders | **Wing → Flights → Edit rotation**: fill in next week's positions. |
+| | Anyone | **To-do → My posts → New post** for suspenses and announcements, aimed at the right people. |
 | | A3 / event leads | **Taskings → RFFs → New RFF** for the week's staffing. Everyone named accepts from To-do, then it goes up for approval. |
 | **Every day** | Cadets | **Today**: what's on, what's due, sign up, check off suspenses. |
 | | Anyone with a job | **To-do**: accept new taskings, submit finished work, greenlight what's waiting on you. |
@@ -958,7 +966,7 @@ This is how a normal OPORD week runs through the site.
 | **At LLAB** | Attendance | Same as PT. |
 | | Inspectors | **Staff tools → Inspections** from a phone. Check the event, then tap what's wrong and **Save and next** down the line. |
 | | Evaluators | **New evaluation** for each cadet you're assigned, the same day while it's fresh. |
-| **After a PFRA** | PFRA team | **PFRA → New test**, then enter scores. |
+| **After a PFRA** | PFRA team | **Fitness (PFRA) → New test**, then enter scores. |
 | **As things happen** | All staff | **Add observation** on profiles; **Discipline → Add entry** for incidents; set **Pending** marks to Excused or Unexcused once decided. |
 | **Before the staff meeting** | Each directorate | **Staff meeting → Roadblocks / Ops debrief / AARs → Edit** to type your points. Check your office's **POAM**. |
 | **Staff meeting** | Ops presents, cadre click | **Present**, walk the sections, and click into whatever needs a closer look. |
@@ -981,10 +989,10 @@ Open **My record** to see how each event was marked. *Not taken yet* doesn't cou
 Open **My record → Inspections**. It lists what was marked wrong on each one and explains the math: 80 points for appearance, split evenly across the uniform's items, and 10 for each of the two knowledge questions. Both questions wrong, or a score under 80, is a fail.
 
 **Why isn't my position showing on Today?**
-Either your flight commander hasn't filled in this week yet, or your account isn't linked to your roster row. Ask the admin to check **Admin → Accounts**.
+Either your flight commander hasn't filled in this week yet, or your account isn't linked to your roster row. Ask the admin to check **Settings → Admin → Accounts**.
 
 **I can't change a flight's rotation.**
-Only that flight's commander can, plus cadre and admins. The admin sets commanders under **Admin → Units**.
+Only that flight's commander can, plus cadre and admins. The commander is whoever holds the flight's Flt/CC box on the org chart, so the admin changes it there.
 
 **What's the difference between a suspense and a tasking?**
 A suspense is a checkbox for a group: everyone in it checks it off. A tasking is work one person gives another, with something to hand in and a chain of greenlights. See [Part 3](#part-3-taskings-rffs-poams-and-the-org-chart).
