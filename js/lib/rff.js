@@ -1,8 +1,9 @@
 // RFFs (requests for forces): each event, who it needs, what they do and for how long, in the detachment's
-// RFF layout. Shared by the RFF builder, the tasking page and My jobs.
+// RFF layout. Shared by the RFF builder, the tasking page and To-do.
 import { CONFIG } from "../config.js";
 import { esc } from "./util.js";
 import { sig } from "./jobs.js";
+import { icon } from "./icons.js";
 
 // "Fall 2026" -> "F2026"
 export const termCode = (name) => { const m = String(name || "").match(/^(spring|summer|fall|winter)\s+(\d{4})$/i); return m ? m[1][0].toUpperCase() + m[2] : String(name || ""); };
@@ -29,7 +30,7 @@ export function rffDoc(t, { marks = false } = {}) {
   const acc = new Map(t.assignees.map((a) => [a.cadet_id, a]));
   const who = (p) => {
     const a = p.cadet_id && acc.get(p.cadet_id);
-    const m = marks && a ? (a.accepted_at ? `<i class="rd-m ok" title="Accepted">&#10003;</i>` : a.declined_at ? `<i class="rd-m no" title="Declined">&times;</i>` : `<i class="rd-m" title="Not accepted yet">?</i>`) : "";
+    const m = marks && a ? (a.accepted_at ? `<i class="rd-m ok" title="Accepted">${icon("check")}</i>` : a.declined_at ? `<i class="rd-m no" title="Declined">${icon("x")}</i>` : `<i class="rd-m" title="Not accepted yet">?</i>`) : "";
     return esc(p.label) + m;
   };
   const events = (f.events || []).filter((e) => e.name || (e.rows || []).length);

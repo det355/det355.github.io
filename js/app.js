@@ -1,54 +1,66 @@
-// App shell: sign-in, top bar, routing.
+// App shell: sign-in, the menu (a sidebar on laptops; a tab bar and a drawer on phones), and routing.
 import { CONFIG } from "./config.js";
-import { sb, S, T, need, loadMe, signIn, signOut, isStaff, isCadre, isAdmin, isMember, multiDet, setDet, ROLE_LABEL } from "./lib/data.js";
-import { esc, $, toast } from "./lib/util.js";
-import { finderButton } from "./lib/finder.js";
-import { jobsAccess, waitingOnMe } from "./lib/jobs.js";
+import { sb, S, T, need, loadMe, signIn, signOut, isStaff, isAdmin, isMember, multiDet, setDet, defaultDet, ROLE_LABEL } from "./lib/data.js";
+import { esc, $ } from "./lib/util.js";
+import { openFinder, setPages } from "./lib/finder.js";
+import { jobsAccess } from "./lib/jobs.js";
+import { needsMe } from "./lib/needs.js";
+import { icon } from "./lib/icons.js";
+import { MARK, SHARK } from "./lib/art.js";
 
-// Three sections. The top bar picks one; the bar under it lists that section's pages.
-//   wing   the everyday pages, for everyone
-//   jobs   the org chart and taskings. Everyone sees the chart and their own taskings; POAMs and RFFs are
-//          for staff and for cadets with a job on the chart.
-//   staff  running the detachment's cadets: POC, cadre and admins
-const SECTIONS = [
-  { key: "wing", label: "Wing", home: "" },
-  { key: "jobs", label: "Jobs", home: "jobs" },
-  { key: "staff", label: "Staff", home: "staff", who: "staff" },
-];
+// The places in the menu. Every page belongs to one; a place with more than one page shows them as tabs.
+const SECTIONS = {
+  today: { label: "Today", icon: "today", home: "" },
+  todo: { label: "To-do", icon: "todo", home: "todo" },
+  cal: { label: "Calendar", icon: "cal", home: "week" },
+  wing: { label: "Wing", icon: "wing", home: "org" },
+  jobs: { label: "Taskings", icon: "clip", home: "poam" },
+  staff: { label: "Staff tools", icon: "grid", home: "staff" },
+  me: { label: "My record", icon: "me", home: "me" },
+  settings: { label: "Settings", icon: "gear", home: "import" },
+  terms: { label: "Tiger terms", icon: "book", home: "terms" },
+};
+// who: "member" anyone with a role, "linked" accounts tied to a cadet, "jobs" staff and cadets with a job
+// on the org chart, "admin", "any" signed in at all; left out = staff (POC, cadre, admins).
+// kw: other words people search for, used by Search & go.
+const isRff = (r) => T("taskings").find((t) => t.id === r.args[0])?.kind === "rff" && jobsAccess();
 const ROUTES = {
-  "": { mod: "week", sec: "wing", label: "This week", who: "member" },
-  opord: { mod: "opord", sec: "wing", label: "OPORD", who: "member" },
-  tasks: { mod: "tasks", sec: "wing", label: "Suspenses", who: "member" },
-  schedule: { mod: "schedule", sec: "wing", label: "Schedule", who: "member" },
-  flights: { mod: "flights", sec: "wing", label: "Flights", who: "member" },
-  resources: { mod: "resources", sec: "wing", label: "Resources", who: "member" },
-  me: { mod: "record", sec: "wing", label: "My record", who: "linked" },
-  jobs: { mod: "myjobs", sec: "jobs", label: "My jobs", who: "member" },
-  org: { mod: "org", sec: "jobs", label: "Org chart", who: "member" },
-  poam: { mod: "poam", sec: "jobs", label: "POAMs", who: "jobs" },
-  rff: { mod: "rffs", sec: "jobs", label: "RFFs", who: "jobs" },
-  tasking: { mod: "tasking", sec: "jobs", parent: (r) => (T("taskings").find((t) => t.id === r.args[0])?.kind === "rff" && jobsAccess() ? "rff" : "jobs"), who: "member" },
-  staff: { mod: "dashboard", sec: "staff", label: "Overview" },
-  roster: { mod: "roster", sec: "staff", label: "Roster" },
-  cadet: { mod: "cadet", sec: "staff", parent: "roster" },
-  attendance: { mod: "attendance", sec: "staff", label: "Attendance" },
-  evals: { mod: "evals", sec: "staff", label: "Evaluations" },
-  pfra: { mod: "pfra", sec: "staff", label: "PFRA" },
-  rankings: { mod: "rankings", sec: "staff", label: "Rankings" },
-  discipline: { mod: "discipline", sec: "staff", label: "Discipline" },
-  inspections: { mod: "inspections", sec: "staff", label: "Inspections" },
-  // Occasional tools sit apart, on the right of the staff bar.
-  meeting: { mod: "meeting", sec: "staff", label: "Staff meeting", side: true },
-  import: { mod: "import", sec: "staff", label: "Import", side: true },
-  admin: { mod: "admin", sec: "staff", label: "Admin", who: "admin", side: true },
-  account: { mod: "account" },
+  "": { mod: "today", sec: "today", label: "Today", who: "member", kw: "home next up waiting" },
+  todo: { mod: "todo", sec: "todo", label: "My to-do", who: "member", kw: "suspenses taskings my jobs waiting on me" },
+  tasks: { mod: "tasks", sec: "todo", label: () => (isStaff() ? "Posts & tracker" : "My posts"), who: "member", kw: "posts announcements suspense tracker staff to-do new post" },
+  week: { mod: "week", sec: "cal", label: "This week", who: "member", kw: "sign-ups signups uod events plan" },
+  opord: { mod: "opord", sec: "cal", label: "OPORDs", who: "member", kw: "operations order weekly" },
+  schedule: { mod: "schedule", sec: "cal", label: "Master schedule", who: "member", kw: "semester calendar dates events" },
+  org: { mod: "org", sec: "wing", label: "Org chart", who: "member", kw: "positions chain of command jobs" },
+  flights: { mod: "flights", sec: "wing", label: "Flights", who: "member", kw: "flight positions flt/cc guidon" },
+  resources: { mod: "resources", sec: "wing", label: "Resources", who: "member", kw: "links documents forms handbook" },
+  roster: { mod: "roster", sec: "wing", label: "Roster", kw: "cadets people list" },
+  cadet: { mod: "cadet", sec: "wing", parent: "roster" },
+  poam: { mod: "poam", sec: "jobs", label: "POAMs", who: "jobs", kw: "plan of action milestones" },
+  rff: { mod: "rffs", sec: "jobs", label: "RFFs", who: "jobs", kw: "request for forces volunteers" },
+  tasking: { mod: "tasking", sec: (r) => (isRff(r) ? "jobs" : "todo"), parent: (r) => (isRff(r) ? "rff" : "todo"), who: "member" },
+  jobs: { to: "todo" }, // the old My jobs page is part of To-do now
+  staff: { mod: "dashboard", sec: "staff", label: "Overview", icon: "grid", kw: "staff dashboard" },
+  attendance: { mod: "attendance", sec: "staff", label: "Attendance", icon: "att", kw: "pt llab take attendance excused" },
+  evals: { mod: "evals", sec: "staff", label: "Evaluations", icon: "eval", kw: "feedback ratings" },
+  pfra: { mod: "pfra", sec: "staff", label: "PFRA", icon: "fit", kw: "fitness test pfa scores physical" },
+  rankings: { mod: "rankings", sec: "staff", label: "Rankings", icon: "rank", kw: "rank order merit" },
+  discipline: { mod: "discipline", sec: "staff", label: "Discipline", icon: "disc", kw: "loc conduct" },
+  inspections: { mod: "inspections", sec: "staff", label: "Inspections", icon: "insp", kw: "uniform ocps blues" },
+  meeting: { mod: "meeting", sec: "staff", label: "Staff meeting", icon: "meet", kw: "agenda minutes" },
+  me: { mod: "record", sec: "me", label: "My record", who: "linked", kw: "attendance pfra profile me" },
+  account: { mod: "account", sec: "me", label: "Password", who: "any", kw: "change password" },
+  import: { mod: "import", sec: "settings", label: "Import", kw: "upload spreadsheet excel csv" },
+  admin: { mod: "admin", sec: "settings", label: "Admin", who: "admin", kw: "accounts users logins roles units detachments evaluation items" },
+  terms: { mod: "terms", sec: "terms", label: "Tiger terms", who: "member", kw: "glossary acronyms words" },
 };
 
 const view = document.getElementById("view");
+const SKELETON = `<div class="sk" aria-busy="true" aria-label="Loading"><i class="sk-h"></i><i class="sk-s"></i><div class="sk-g"><i class="sk-b"></i><i class="sk-b"></i></div></div>`;
+const UNIT_SHORT = [CONFIG.UNIT_LINE.replace(/^AFROTC\s+Detachment\s+/i, "Det "), CONFIG.MOTTO.replace(/^The\s+/i, "")].filter(Boolean).join(" · ");
+const BRAND = `<a class="brand" href="#/"><span class="mk">${MARK}</span><span><b>${esc(CONFIG.SITE_NAME)}</b><small>${esc(UNIT_SHORT)}</small></span></a>`;
 document.title = CONFIG.SITE_NAME;
-$("#brandName").textContent = CONFIG.SITE_NAME;
-$("#brandUnit").textContent = CONFIG.UNIT_LINE.replace("AFROTC ", "");
-$("#footUnit").innerHTML = `<b>${esc(CONFIG.SITE_NAME)}</b><br>${esc(CONFIG.UNIT_LINE)} · ${esc(CONFIG.MOTTO)}`;
+$("#footUnit").innerHTML = `<b>${esc(CONFIG.SITE_NAME)}</b> · ${esc(CONFIG.UNIT_LINE)}`;
 
 export function route() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -58,107 +70,161 @@ export function route() {
 }
 export const go = (h) => { if (location.hash !== h) location.hash = h; else render(); };
 
-function allowed(r) {
-  if (r.who === "admin") return isAdmin();
-  if (r.who === "member") return isMember();
-  if (r.who === "linked") return isMember() && !!S.me.cadet_id;
-  if (r.who === "jobs") return isMember() && jobsAccess();
-  return isStaff();
+function allowed(p) {
+  switch (p.who) {
+    case "any": return !!S.me;
+    case "admin": return isAdmin();
+    case "member": return isMember();
+    case "linked": return isMember() && !!S.me.cadet_id;
+    case "jobs": return isMember() && jobsAccess();
+    default: return isStaff();
+  }
+}
+const secOf = (p, r) => (typeof p.sec === "function" ? p.sec(r) : p.sec);
+const labelOf = (p) => (typeof p.label === "function" ? p.label() : p.label);
+function homeOf(key) {
+  if (key === "me") return S.me && S.me.cadet_id ? "me" : "account";
+  if (key === "settings") return isAdmin() ? "admin" : "import";
+  return SECTIONS[key].home;
 }
 
-// The Jobs tab shows how many taskings are waiting on you (to accept, greenlight or fix).
-function jobsBadge() {
-  const n = S.me && isMember() && T("taskings").length ? waitingOnMe().length : 0;
-  return n ? `<i class="sec-b" aria-label="${n} waiting on you">${n}</i>` : "";
-}
+// Search & go lists the pages this person can open.
+setPages(() => Object.entries(ROUTES)
+  .filter(([, p]) => p.mod && p.label && typeof p.sec === "string" && allowed(p))
+  .map(([k, p]) => ({ label: labelOf(p), where: SECTIONS[p.sec].label, href: "#/" + k, icon: p.icon || SECTIONS[p.sec].icon, kw: p.kw || "" })));
+
+// ---------- the To-do count: the same list as "Waiting on you" on Today ----------
+// (taskings waiting on you, suspenses and staff to-dos due within a week, and for staff attendance not taken yet)
+const badgeCount = () => (S.me && isMember() ? needsMe(defaultDet()).length : 0);
 export function refreshBadge() {
-  const a = document.querySelector('#nav a[data-sec="jobs"]');
-  if (!a) return;
-  a.querySelector(".sec-b")?.remove();
-  a.insertAdjacentHTML("beforeend", jobsBadge());
+  const n = badgeCount();
+  document.querySelectorAll("[data-badge]").forEach((a) => {
+    a.querySelector(".bd")?.remove();
+    if (n) a.insertAdjacentHTML("beforeend", `<i class="bd" aria-label="${n} need${n === 1 ? "s" : ""} you">${n > 99 ? "99+" : n}</i>`);
+  });
 }
-
 document.addEventListener("jobs-changed", refreshBadge);
 
+// ---------- the menu ----------
+const roleLine = () => {
+  const det = S.dets.find((d) => d.id === S.me.detachment_id);
+  return [ROLE_LABEL[S.me.role] || S.me.role, det && `Det ${det.code}`].filter(Boolean).join(" · ");
+};
+const initial = () => (String(S.me.display_name || "?").replace(/^C\//i, "").trim().split(/\s+/).pop()[0] || "?").toUpperCase();
+const navLink = (href, ic, label, on, attrs = "") => `<a href="${href}"${on ? ' aria-current="page"' : ""}${attrs}>${icon(ic)}<span>${esc(label)}</span></a>`;
+
 function shell() {
-  const signed = !!S.me;
-  $("#bar").hidden = !signed;
-  if (!signed) $("#subnav").hidden = true;
-  $("#foot").hidden = !signed;
-  if (!signed) return;
-  const r = route(), def = ROUTES[r.name];
-  const parent = def && (typeof def.parent === "function" ? def.parent(r) : def.parent);
+  const member = !!S.me && isMember();
+  document.body.classList.toggle("bare", !member);
+  for (const id of ["side", "top", "tabbar", "foot"]) $("#" + id).hidden = !member;
+  if (!member) { $("#tabs").hidden = true; closeDrawer(); return; }
+  const r = route(), def = ROUTES[r.name] && ROUTES[r.name].mod ? ROUTES[r.name] : ROUTES[""];
+  const sec = secOf(def, r);
+  const parent = typeof def.parent === "function" ? def.parent(r) : def.parent;
   const active = parent || r.name;
-  const sec = (def && def.sec) || "wing";
-  const secs = isMember() ? SECTIONS.filter((x) => (x.who === "staff" ? isStaff() : true)) : [];
-  $("#nav").innerHTML = secs.map((x) => `<a href="#/${x.home}" data-sec="${x.key}" aria-current="${x.key === sec ? "page" : "false"}">${esc(x.label)}${x.key === "jobs" ? jobsBadge() : ""}</a>`).join("");
-  const pages = isMember() ? Object.entries(ROUTES).filter(([, p]) => p.sec === sec && p.label && allowed(p)) : [];
-  const link = (k, label, on, cls = "") => `<a href="#/${k}"${cls ? ` class="${cls}"` : ""} aria-current="${on ? "page" : "false"}">${esc(label)}</a>`;
-  $("#subnav").hidden = !pages.length;
-  $("#subnav .nav").setAttribute("aria-label", (SECTIONS.find((x) => x.key === sec) || SECTIONS[0]).label + " pages");
-  $("#subnav .nav").innerHTML = pages.filter(([, p]) => !p.side).map(([k, p]) => link(k, p.label, k === active)).join("")
-    + pages.filter(([, p]) => p.side).map(([k, p], i) => link(k, p.label, k === active, "side" + (i ? "" : " first"))).join("");
+  document.title = `${labelOf(def) || (parent && labelOf(ROUTES[parent])) || SECTIONS[sec].label} · ${CONFIG.SITE_NAME}`;
+
+  const main = ["today", "todo", "cal", "wing", ...(jobsAccess() ? ["jobs"] : [])];
+  const staffPages = isStaff() ? Object.entries(ROUTES).filter(([, p]) => p.sec === "staff" && allowed(p)) : [];
+  const more = [...(S.me.cadet_id ? ["me"] : []), ...(isStaff() ? ["settings"] : []), "terms"];
   const detSel = multiDet()
     ? `<select id="detSel" aria-label="Detachment"><option value="all"${S.det === "all" ? " selected" : ""}>All detachments</option>${S.dets.map((d) => `<option value="${d.id}"${String(d.id) === S.det ? " selected" : ""}>Det ${esc(d.code)}</option>`).join("")}</select>`
     : "";
-  $("#who").innerHTML = `${isStaff() ? finderButton() : ""}${detSel}<button class="me" id="meBtn" aria-haspopup="true">${esc(S.me.display_name)}</button>`;
+  $("#side").innerHTML = `${BRAND}
+    <button class="find" id="findBtn" type="button" aria-keyshortcuts="/">${icon("search")}<span>Search &amp; go</span><kbd>/</kbd></button>
+    <nav class="nav-g" aria-label="Main">${main.map((k) => navLink("#/" + homeOf(k), SECTIONS[k].icon, SECTIONS[k].label, k === sec, k === "todo" ? " data-badge" : "")).join("")}</nav>
+    ${staffPages.length ? `<div class="nav-h" id="navStaff">Staff tools</div><nav class="nav-g" aria-labelledby="navStaff">${staffPages.map(([k, p]) => navLink("#/" + k, p.icon, p.label, k === active)).join("")}</nav>` : ""}
+    <div class="side-sp"></div>
+    <div class="side-foot">
+      <nav class="nav-g" aria-label="More">${more.map((k) => navLink("#/" + homeOf(k), SECTIONS[k].icon, SECTIONS[k].label, k === sec)).join("")}</nav>
+      ${detSel}
+      <button class="me" id="meBtn" type="button" aria-haspopup="menu" aria-expanded="false"><span class="av" aria-hidden="true">${esc(initial())}</span><div><b>${esc(S.me.display_name)}</b><small>${esc(roleLine())}</small></div>${icon("dots")}</button>
+      <div class="nav-g side-acts"><a href="#/account">${icon("key")}<span>Change password</span></a><button type="button" data-signout>${icon("logout")}<span>Sign out</span></button></div>
+    </div>`;
+
+  $("#top").innerHTML = `${BRAND}<button class="ib" id="findTop" type="button" aria-label="Search and go">${icon("search")}</button>`;
+  const bar = ["today", "todo", "cal", "wing"];
+  $("#tabbar").innerHTML = bar.map((k) => `<a href="#/${homeOf(k)}"${k === sec ? ' aria-current="page"' : ""}${k === "todo" ? " data-badge" : ""}>${icon(SECTIONS[k].icon)}<span>${SECTIONS[k].label}</span></a>`).join("")
+    + `<button type="button" id="meTab" aria-controls="side" aria-expanded="${document.body.classList.contains("drawer")}"${bar.includes(sec) ? "" : ' aria-current="page"'}>${icon("me")}<span>Me</span></button>`;
+
+  // The open place's pages, as tabs. Staff tools are each in the sidebar, so their tabs show on phones only.
+  const pages = Object.entries(ROUTES).filter(([, p]) => p.mod && p.label && p.sec === sec && allowed(p));
+  const tabs = $("#tabs");
+  tabs.hidden = pages.length < 2;
+  tabs.classList.toggle("on-phone", sec === "staff");
+  tabs.setAttribute("aria-label", `${SECTIONS[sec].label} pages`);
+  tabs.innerHTML = pages.map(([k, p]) => `<a href="#/${k}"${k === active ? ' aria-current="page"' : ""}>${esc(labelOf(p))}</a>`).join("");
+  refreshBadge();
+}
+
+const menuEl = () => document.getElementById("menu");
+function closeMenu() {
+  const m = menuEl();
+  if (!m) return;
+  m.remove();
+  $("#meBtn")?.setAttribute("aria-expanded", "false");
+}
+function openMenu() {
+  const det = S.dets.find((d) => d.id === S.me.detachment_id);
+  const m = document.createElement("div");
+  m.className = "menu"; m.id = "menu"; m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Your account");
+  m.innerHTML = `<div class="mh"><b>${esc(S.me.display_name)}</b>${esc(S.me.username)} · ${esc(ROLE_LABEL[S.me.role] || S.me.role)}${det ? ` · Det ${esc(det.code)}` : ""}${S.me.all_detachments ? " · all detachments" : ""}${S.me.staff_group ? `<br>Group: ${esc(S.me.staff_group)}` : ""}</div>
+    <a href="#/account" role="menuitem">${icon("key")}Change password</a><button type="button" role="menuitem" data-signout>${icon("logout")}Sign out</button>`;
+  document.body.appendChild(m);
+  $("#meBtn")?.setAttribute("aria-expanded", "true");
+  m.querySelector("[role=menuitem]").focus();
+}
+function openDrawer() {
+  document.body.classList.add("drawer");
+  $("#meTab")?.setAttribute("aria-expanded", "true");
+  $("#side .nav-g a")?.focus();
+}
+function closeDrawer() {
+  if (!document.body.classList.contains("drawer")) return;
+  document.body.classList.remove("drawer");
+  $("#meTab")?.setAttribute("aria-expanded", "false");
 }
 
 document.addEventListener("click", (e) => {
-  const mb = e.target.closest("#meBtn");
-  const open = document.getElementById("menu");
-  if (mb) {
-    if (open) { open.remove(); return; }
-    const m = document.createElement("div");
-    m.className = "menu"; m.id = "menu";
-    const det = S.dets.find((d) => d.id === S.me.detachment_id);
-    m.innerHTML = `<div class="mh"><b>${esc(S.me.display_name)}</b>${esc(S.me.username)} · ${esc(ROLE_LABEL[S.me.role] || S.me.role)}${det ? ` · Det ${esc(det.code)}` : ""}${S.me.all_detachments ? " · all detachments" : ""}${S.me.staff_group ? `<br>Group: ${esc(S.me.staff_group)}` : ""}</div>
-      <a href="#/account">Change password</a><button id="signOut">Sign out</button>`;
-    document.body.appendChild(m);
-    return;
-  }
-  if (open && !e.target.closest("#menu")) open.remove();
-  if (e.target.closest("#signOut")) { document.getElementById("menu")?.remove(); signOut().then(() => { location.hash = "#/"; render(); }); }
+  const t = e.target;
+  if (t.closest("#meBtn")) { menuEl() ? closeMenu() : openMenu(); return; }
+  if (menuEl() && !t.closest("#menu")) closeMenu();
+  if (t.closest("[data-signout]")) { closeMenu(); closeDrawer(); signOut().then(() => { location.hash = "#/"; render(); }); return; }
+  if (t.closest("#meTab")) { document.body.classList.contains("drawer") ? closeDrawer() : openDrawer(); return; }
+  if (t.closest("#scrim")) { closeDrawer(); return; }
+  if (t.closest("#findBtn,#findTop")) { closeDrawer(); openFinder(); return; }
+  if (t.closest("#side a[href], #menu a[href]")) { closeDrawer(); closeMenu(); }
   // table rows and chart marks that link somewhere
-  const row = e.target.closest("[data-href]");
-  if (row && !e.target.closest("a,button,input,select,textarea,label")) location.hash = row.dataset.href;
+  const row = t.closest("[data-href]");
+  if (row && !t.closest("a,button,input,select,textarea,label")) location.hash = row.dataset.href;
 });
 // Dropdown menus: one open at a time; they close on a click outside, on choosing an entry, or on Escape.
 document.addEventListener("click", (e) => {
   document.querySelectorAll("details.dd[open]").forEach((d) => { if (!d.contains(e.target) || e.target.closest(".dd-i")) d.open = false; });
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") document.querySelectorAll("details.dd[open]").forEach((d) => { d.open = false; d.querySelector("summary").focus(); });
+  if (e.key === "Escape") {
+    if (menuEl()) { closeMenu(); $("#meBtn")?.focus(); return; }
+    if (document.body.classList.contains("drawer")) { closeDrawer(); $("#meTab")?.focus(); return; }
+    document.querySelectorAll("details.dd[open]").forEach((d) => { d.open = false; d.querySelector("summary").focus(); });
+  }
+  if (e.key === "Enter" && e.target.matches("tr[data-href]")) location.hash = e.target.dataset.href;
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "detSel") { setDet(e.target.value); render(); }
 });
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && e.target.matches("tr[data-href]")) location.hash = e.target.dataset.href;
-});
 
-const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-function zulu() {
-  const d = new Date(), p = (n) => String(n).padStart(2, "0");
-  return `${p(d.getUTCDate())} ${MON[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)} · ${p(d.getUTCHours())}${p(d.getUTCMinutes())}Z`;
-}
-// Tiger stripes: tapered strokes coming in from the right edge.
-const STRIPES = [[40, 250, 40], [128, 360, 30], [205, 175, 52], [300, 300, 36], [380, 215, 48], [470, 380, 26], [540, 160, 54], [640, 300, 38], [720, 230, 46], [810, 340, 30]]
-  .map(([y, x, w]) => `<path d="M640 ${y}C540 ${y - 26} ${x + 140} ${y + 30} ${x} ${y + 8}C${x + 150} ${y + w} 540 ${y + w - 8} 640 ${y + w + 10}Z"/>`).join("");
-let clock = null;
-
+// ---------- signed out ----------
 function loginView() {
-  const name = esc(CONFIG.SITE_NAME).split(" ");
+  const words = esc(CONFIG.SITE_NAME).split(" ");
   view.innerHTML = `<div class="gate">
     <section class="gate-art" aria-hidden="true">
-      <div class="top"><span><b>${esc(CONFIG.UNIT_LINE)}</b></span><span id="zulu">${zulu()}</span></div>
-      <div><p class="word">${name.slice(0, -1).join(" ")}${name.length > 1 ? "<br>" : ""}<em>${name[name.length - 1]}</em></p><div class="motto">${esc(CONFIG.MOTTO)}</div></div>
-      <div class="bottom">This week · OPORDs · Suspenses · Sign-ups · Attendance · PFRA</div>
-      <svg class="stripes" viewBox="0 0 640 880" preserveAspectRatio="xMaxYMid slice">${STRIPES}</svg>
-      <div class="hz"></div>
+      <div class="unit"><span class="mk">${MARK}</span>${esc(CONFIG.UNIT_LINE)}</div>
+      <p class="word">${words.length > 1 ? words.slice(0, -1).join(" ") + "<br>" + words[words.length - 1] : words[0]}</p>
+      <p class="motto">${esc(CONFIG.MOTTO)}</p>
+      ${SHARK}
     </section>
     <section class="gate-form"><div class="login">
-      <div class="eyebrow"><span>Restricted</span><span>Cadets, staff and cadre</span></div>
       <h1>Sign in</h1>
       <p class="sub">Use the username and password your admin gave you.</p>
       <form id="loginForm" autocomplete="on">
@@ -167,13 +233,11 @@ function loginView() {
         <p class="err" id="loginErr" hidden></p>
         <button class="btn primary" type="submit">Sign in</button>
       </form>
-      <p class="mut small" style="margin:22px 0 0">No account, or forgot your password? Ask your detachment's ${esc(CONFIG.SITE_NAME)} admin to set one.</p>
+      <p class="help">No account, or forgot your password? Ask your detachment's ${esc(CONFIG.SITE_NAME)} admin to set one.</p>
     </div></section>
   </div>`;
-  clearInterval(clock);
-  clock = setInterval(() => { const z = document.getElementById("zulu"); if (z) z.textContent = zulu(); else clearInterval(clock); }, 20000);
   if (!CONFIG.SUPABASE_KEY || CONFIG.SUPABASE_KEY.startsWith("REPLACE") || CONFIG.SUPABASE_URL.includes("YOUR-PROJECT")) {
-    view.querySelector(".login").innerHTML = `<div class="eyebrow"><span>Setup</span><span>Not connected</span></div><h1>Almost ready</h1><p class="sub">This site isn't connected to its database yet. Whoever runs ${esc(CONFIG.SITE_NAME)} needs to put the Supabase project URL and publishable key in <code>js/config.js</code>. The steps are in SETUP.md in the repository.</p>`;
+    view.querySelector(".login").innerHTML = `<h1>Almost ready</h1><p class="sub">This site isn't connected to its database yet. Whoever runs ${esc(CONFIG.SITE_NAME)} needs to put the Supabase project URL and publishable key in <code>js/config.js</code>. The steps are in SETUP.md in the repository.</p>`;
     return;
   }
   view.querySelector("#loginForm").addEventListener("submit", async (e) => {
@@ -191,43 +255,52 @@ function loginView() {
 }
 
 function noAccessView() {
-  view.innerHTML = `<div class="login"><h1>Almost there</h1><p class="sub">You're signed in as <b>${esc(S.me.username)}</b>, but your account doesn't have a role yet. Ask a Tiger HQ admin to give you access.</p><button class="btn" id="so">Sign out</button></div>`;
+  view.innerHTML = `<div class="login"><h1>Almost there</h1><p class="sub">You're signed in as <b>${esc(S.me.username)}</b>, but your account doesn't have a role yet. Ask a ${esc(CONFIG.SITE_NAME)} admin to give you access.</p><button class="btn" id="so">Sign out</button></div>`;
   view.querySelector("#so").onclick = () => signOut().then(render);
 }
 
 let renderSeq = 0;
 export async function render() {
   const seq = ++renderSeq;
-  document.getElementById("menu")?.remove();
+  closeMenu();
   if (!S.me) {
     try { await loadMe(); } catch (e) { console.error(e); }
   }
   if (S.me && isMember()) await need("org_positions").catch((e) => console.error(e));
-  shell();
-  if (S.me && isMember()) need("taskings").then(refreshBadge, () => {});
-  if (!S.me) return loginView();
+  if (seq !== renderSeq) return;
   const r = route();
   const def = ROUTES[r.name];
+  if (def && def.to) { location.replace(`#/${def.to}${r.query.toString() ? "?" + r.query : ""}`); return; }
+  shell();
+  // The To-do count needs the taskings and suspenses (and, for staff, which events still need attendance);
+  // load them without holding up the page. Once loaded they stay, so the count doesn't change from page to page.
+  if (S.me && isMember()) need("taskings", "tasks", "task_done", ...(S.me.cadet_id ? ["cadets"] : []), ...(isStaff() && !S.t.attendance ? ["events", "attendance"] : [])).then(refreshBadge, () => {});
+  if (!S.me) { document.title = `Sign in · ${CONFIG.SITE_NAME}`; return loginView(); }
   if (r.name === "account") { const m = await import("./views/account.js"); return m.render(view, r); }
   if (!isMember()) return noAccessView();
   if (!def || !allowed(def)) { location.hash = "#/"; return; }
-  view.innerHTML = `<div class="loading">Loading</div>`;
+  view.innerHTML = SKELETON;
   try {
     const m = await import(`./views/${def.mod}.js`);
     if (seq !== renderSeq) return;
     await m.render(view, r);
-    // A page whose place in the menu depends on its data (an RFF opens under RFFs) knows it only now.
+    if (seq === renderSeq) refreshBadge(); // the page may have loaded what the count needs
+    // A page whose place in the menu depends on its data (an RFF opens under Taskings) knows it only now.
     if (typeof def.parent === "function" && seq === renderSeq) shell();
+    // One cadet, tasking or event: the tab and the history list show its name, not the section's.
+    const h1 = r.args.length && seq === renderSeq && view.querySelector("h1");
+    if (h1) document.title = `${h1.textContent.replace(/\s+/g, " ").trim()} · ${CONFIG.SITE_NAME}`;
   } catch (e) {
     console.error(e);
     if (seq !== renderSeq) return;
-    view.innerHTML = `<div class="panel" style="margin-top:30px"><h2>Something went wrong</h2><p class="err">${esc(e.message || e)}</p><p class="note">Try reloading the page. If it keeps happening, tell your Tiger HQ admin what you clicked.</p></div>`;
+    view.innerHTML = `<div class="panel" style="margin-top:30px"><h2>Something went wrong</h2><p class="err">${esc(e.message || e)}</p><p class="note">Try reloading the page. If it keeps happening, tell your ${esc(CONFIG.SITE_NAME)} admin what you clicked.</p></div>`;
   }
 }
 
 // A new page starts at the top; the same page with a different query keeps its place.
 let lastPath = location.hash.split("?")[0];
 window.addEventListener("hashchange", () => {
+  closeDrawer();
   const p = location.hash.split("?")[0];
   if (p !== lastPath) window.scrollTo(0, 0);
   lastPath = p;

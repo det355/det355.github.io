@@ -11,6 +11,7 @@ import { discDialog } from "./discipline.js";
 import { noteRecent } from "../lib/finder.js";
 import { resultPill, uniformName, marksText, UNIFORMS } from "../lib/inspect.js";
 import { positionsOf, jobsAccess } from "../lib/jobs.js";
+import { icon } from "../lib/icons.js";
 
 const COLOR = { green: "var(--green)", yellow: "#E2A400", red: "var(--red)" };
 const FEED = { all: "All", eval: "Evaluations", note: "Observations", insp: "Inspections", rank: "Rankings", disc: "Discipline" };
@@ -82,17 +83,16 @@ export async function render(el, r) {
   const lastF = follow[follow.length - 1];
 
   const jobs = S.missing.jobs ? [] : positionsOf(c.id, c.detachment_id);
-  const more = (jobsAccess() ? mi("", "Task them", { href: `#/jobs?task=${c.id}` }) + mi("", "Their taskings and POAM", { href: `#/poam?who=${c.id}` }) + "<hr>" : "") + (sens && c.status === "active" ? mi("", "Score an inspection", { href: `#/inspections?cadet=${c.id}` }) : "") + (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
+  const more = (jobsAccess() ? mi("", "Task them", { href: `#/todo?task=${c.id}` }) + mi("", "Their taskings and POAM", { href: `#/poam?who=${c.id}` }) + "<hr>" : "") + (sens && c.status === "active" ? mi("", "Score an inspection", { href: `#/inspections?cadet=${c.id}` }) : "") + (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
     + (isCadre() || c.tier === "GMC" ? "<hr>" + mi('id="edit"', "Edit details (class, flight, status)") : "") + (isCadre() ? mi('id="del"', "Delete cadet", { danger: true }) : "");
-  el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">&larr; Roster</a>
+  el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">${icon("back")}Roster</a>
       <label class="pf-term">Semester <select id="term">${terms.map((t, i) => `<option value="${i}"${i === ti ? " selected" : ""}>${esc(t.name)}${i === curIdx ? " (now)" : ""}</option>`).join("")}<option value="all"${all ? " selected" : ""}>All semesters</option></select></label>
       <span class="sp"></span>${menu("More", more)}
       ${sens ? `<button class="btn" id="addNote">Add observation</button><a class="btn primary" href="#/evals/new?cadet=${c.id}">New evaluation</a>` : ""}</div>
     <header class="pf-h">
-      <div class="pf-step no-print">${prev ? `<a href="#/cadet/${prev.id}${qs}" title="Previous cadet by name">&larr; C/${esc(prev.last_name)}</a>` : "<span></span>"}${next ? `<a href="#/cadet/${next.id}${qs}" title="Next cadet by name">C/${esc(next.last_name)} &rarr;</a>` : ""}</div>
-      <p class="pf-eb"><span>Cadet profile</span><span>${esc(termName)}</span>${c.tier ? `<span>${esc(c.tier)}</span>` : ""}</p>
+      <div class="pf-step no-print">${prev ? `<a href="#/cadet/${prev.id}${qs}" title="Previous cadet by name">${icon("chevl")}C/${esc(prev.last_name)}</a>` : "<span></span>"}${next ? `<a href="#/cadet/${next.id}${qs}" title="Next cadet by name">C/${esc(next.last_name)}${icon("chev")}</a>` : ""}</div>
       <h1>${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h1>
-      <div class="sub">${[c.as_level, c.school, c.flight && c.flight + " Flight", c.squadron, c.directorate, multiDet() && detName(c.detachment_id)].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` ${statusTag(c)}` : ""}${prof ? ` · <span class="mut">account: ${esc(prof.username)}</span>` : ""}</div>
+      <div class="sub">${[c.tier, termName, c.as_level, c.school, c.flight && c.flight + " Flight", c.squadron, c.directorate, multiDet() && detName(c.detachment_id)].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` ${statusTag(c)}` : ""}${prof ? ` · <span class="mut">account: ${esc(prof.username)}</span>` : ""}</div>
       ${jobs.length ? `<div class="pf-jobs"><span class="lbl">On the org chart</span>${jobs.map((n) => `<a href="#/org?find=${c.id}">${esc(n.title)}</a>`).join("")}</div>` : ""}
     </header>
     <div class="pk">
@@ -115,7 +115,7 @@ export async function render(el, r) {
         ${pfraPanel(P, p, s)}
         ${sens ? inspPanel(c, insp, scope) : ""}
         <section class="panel"><h2>Flight positions</h2>${roles.length ? `<table class="t"><tbody>${roles.map((x) => `<tr><td class="nowrap mono small">${esc(fmtDay(x.week_start))}</td><td><b>${esc(x.position)}</b></td><td class="mut small">${esc(x.flight)}</td></tr>`).join("")}</tbody></table>` : `<p class="mut small" style="margin:0">None ${scope}. <a href="#/flights">Rotation</a></p>`}</section>
-        ${prof ? `<section class="panel"><h2>Suspenses</h2>${susp.length ? `<ul class="pf-sus">${susp.map((t) => { const d = doneSet.has(t.id), o = !d && t.due && t.due < now; return `<li class="${d ? "done" : o ? "late" : ""}"><span>${d ? "Done" : o ? "Overdue" : "Open"}</span>${esc(t.title)}${t.due ? ` <small>due ${esc(fmtDay(t.due))}</small>` : ""}</li>`; }).join("")}</ul>` : `<p class="mut small" style="margin:0">None aimed at this cadet ${scope}.</p>`}<p class="small" style="margin:10px 0 0"><a href="#/tasks">Tracker &rarr;</a></p></section>` : ""}
+        ${prof ? `<section class="panel"><h2>Suspenses</h2>${susp.length ? `<ul class="pf-sus">${susp.map((t) => { const d = doneSet.has(t.id), o = !d && t.due && t.due < now; return `<li class="${d ? "done" : o ? "late" : ""}"><span>${d ? "Done" : o ? "Overdue" : "Open"}</span>${esc(t.title)}${t.due ? ` <small>due ${esc(fmtDay(t.due))}</small>` : ""}</li>`; }).join("")}</ul>` : `<p class="mut small" style="margin:0">None aimed at this cadet ${scope}.</p>`}<p class="small" style="margin:10px 0 0"><a href="#/tasks">Suspense tracker</a></p></section>` : ""}
       </aside>
     </div>`;
 
@@ -211,7 +211,7 @@ function feedItem(f, items) {
     return `<article class="fe" style="--c:${i.passed ? "var(--navy-ink)" : "var(--red)"}"><header><span class="fe-k">Inspection</span><span>${esc(fmtDayY(i.inspection_date))}${i.event_label ? ` · ${esc(i.event_label)}` : ""} · ${esc(uniformName(i.uniform))} · ${esc(i.inspector_label)}</span><span class="fe-r">${resultPill(i)}</span></header><p>${esc(marksText(i))}</p>${i.comments ? `<p class="mut">${esc(i.comments)}</p>` : ""}</article>`;
   }
   const x = f.x;
-  return `<article class="fe" style="--c:var(--red)"><header><span class="fe-k">Discipline</span><span>${esc(fmtDayY(x.incident_date))}${x.opord ? ` · OPORD ${esc(x.opord)}` : ""}</span><span class="fe-r"><a class="no-print" href="#/discipline">Log</a></span></header><p><b>${esc(x.reason || "")}</b>${x.action ? ` &rarr; ${esc(x.action)}` : ""}</p></article>`;
+  return `<article class="fe" style="--c:var(--red)"><header><span class="fe-k">Discipline</span><span>${esc(fmtDayY(x.incident_date))}${x.opord ? ` · OPORD ${esc(x.opord)}` : ""}</span><span class="fe-r"><a class="no-print" href="#/discipline">Log</a></span></header><p><b>${esc(x.reason || "")}</b>${x.action ? `<span class="mut"> · ${esc(x.action)}</span>` : ""}</p></article>`;
 }
 
 // ------------------------------------------------------------------ attendance
@@ -231,7 +231,7 @@ function attPanel(c, counted, A, at, termName) {
 
 // ------------------------------------------------------------------ inspections
 function inspPanel(c, insp, scope) {
-  const act = c.status === "active" ? `<p class="small no-print" style="margin:10px 0 0"><a href="#/inspections?cadet=${c.id}">Score an inspection &rarr;</a></p>` : "";
+  const act = c.status === "active" ? `<p class="small no-print" style="margin:10px 0 0"><a href="#/inspections?cadet=${c.id}">Score an inspection</a></p>` : "";
   if (!insp.length) return `<section class="panel"><h2>Inspections</h2><p class="mut small" style="margin:0">None ${scope}.</p>${act}</section>`;
   return `<section class="panel"><h2>Inspections</h2><table class="t"><tbody>${[...insp].reverse().map((i) => `<tr title="${esc(marksText(i) + (i.comments ? " · " + i.comments : ""))}"><td class="nowrap">${esc(fmtDay(i.inspection_date))}<br><small class="mut">${esc(i.event_label || "")}</small></td><td class="small">${esc(UNIFORMS[i.uniform] ? UNIFORMS[i.uniform].short : i.uniform)}${(i.marks || []).length || i.missed ? `<br><small class="mut">${esc(marksText(i))}</small>` : ""}</td><td class="num">${resultPill(i)}</td></tr>`).join("")}</tbody></table>${act}</section>`;
 }

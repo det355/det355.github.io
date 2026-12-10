@@ -3,6 +3,7 @@ import { sb, S, T, ok, stale, need, isAdmin, isStaff, unitsFor, tokensOf, aimedA
 import { esc, toast, today, fmtDay, parseDay, by, AS_LEVELS, plural } from "./util.js";
 import { pageHead } from "./ui.js";
 import { CONFIG } from "../config.js";
+import { icon } from "./icons.js";
 
 export const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -73,7 +74,7 @@ export function taskLine(t, { tags = false, staff = false } = {}) {
   const done = isDone(t);
   const ann = t.kind === "announcement";
   return `<div class="tk${done ? " done" : ""}${ann ? " ann" : ""}" data-task="${t.id}">
-    ${ann ? `<span class="tk-i" aria-hidden="true"></span>` : `<label class="tk-c"><input type="checkbox" data-done="${t.id}"${done ? " checked" : ""} aria-label="Done: ${esc(t.title)}"><span></span></label>`}
+    ${ann ? `<span class="tk-i" aria-hidden="true">${icon("megaphone")}</span>` : `<label class="tk-c"><input type="checkbox" data-done="${t.id}"${done ? " checked" : ""} aria-label="Done: ${esc(t.title)}"><span></span></label>`}
     <div class="tk-b"><div class="tk-t"><b>${esc(t.title)}</b> ${dueTag(t, done)}${t.kind === "todo" && t.priority === "high" ? ` <span class="tag bad">High</span>` : ""}</div>
       ${t.body ? `<div class="tk-d">${linkify(t.body)}</div>` : ""}
       <div class="tk-m">${t.link ? `<a href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">Open link</a>` : ""}${t.author_name ? `<span>${esc(t.author_name)}</span>` : ""}${tags ? audTags(t.audience) : ""}</div></div>
@@ -83,7 +84,7 @@ export function wireTasks(root, redraw) {
   root.querySelectorAll("[data-done]").forEach((c) => (c.onchange = async () => {
     const t = T("tasks").find((x) => x.id === c.dataset.done);
     c.disabled = true;
-    try { await setDone(t, c.checked); c.closest(".tk").classList.toggle("done", c.checked); if (redraw) redraw(); }
+    try { await setDone(t, c.checked); c.closest(".tk").classList.toggle("done", c.checked); document.dispatchEvent(new Event("jobs-changed")); if (redraw) redraw(); }
     catch (e) { c.checked = !c.checked; toast(e.message, "err"); }
     finally { c.disabled = false; }
   }));

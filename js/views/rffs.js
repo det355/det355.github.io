@@ -7,6 +7,7 @@ import { pageHead, confirmDialog } from "../lib/ui.js";
 import { DOW, opordFor, eventsOf, opordOf } from "../lib/portal.js";
 import { taskingsOf, isOpen, isMine, statusPill, dueText, waitingOn, myTurn, TURN_LABEL, meCid, myLabel, orgTree, orgOf, holdsCadet, peopleOptions, picker, routeEditor, rffRoute, act, changed, jobsSetup } from "../lib/jobs.js";
 import { rffAssignees, termCode } from "../lib/rff.js";
+import { icon } from "../lib/icons.js";
 
 let showAll = false;
 
@@ -121,7 +122,7 @@ function builder(el, t, r) {
         <div class="panel"><h2>2. Task organization</h2>
           <p class="note">One table per event. In <b>Staff</b>, type a name or a position; anything that isn't on the roster (like “All POC”) is kept as written.</p>
           <div id="rbevs"></div>
-          <div class="rb-ea"><button type="button" class="btn small" id="rbaddev">+ Add an event</button><button type="button" class="btn small" id="rbfill">Fill events from the week of <span id="rbwk">${esc(fmtDay(ws))}</span></button></div>
+          <div class="rb-ea"><button type="button" class="btn small" id="rbaddev">${icon("plus")}Add an event</button><button type="button" class="btn small" id="rbfill">Fill events from the week of <span id="rbwk">${esc(fmtDay(ws))}</span></button></div>
         </div>
       </div>
       <aside class="rb-side">
@@ -150,8 +151,8 @@ function builder(el, t, r) {
     evBox.innerHTML = st.events.length ? st.events.map((e, i) => `<div class="rb-ev" data-e="${i}">
         <div class="rb-eh"><input type="text" data-k="name" value="${esc(e.name)}" placeholder="Event, like LLAB 14" aria-label="Event name" maxlength="120"><input type="text" data-k="time" value="${esc(e.time)}" placeholder="When, like Thu 17 Dec · 0600-0800" aria-label="When" maxlength="80"><button type="button" class="btn small danger" data-rme="${i}" aria-label="Remove this event">Remove</button></div>
         <div class="rb-rows"><div class="rb-hd"><span>Staff</span><span>Task</span><span>Duration needed</span><span></span></div>
-          ${e.rows.map((x, j) => `<div class="rb-row" data-r="${j}"><div class="rb-pk" aria-label="Staff"></div><input type="text" data-k="task" value="${esc(x.task)}" placeholder="What they do" aria-label="Task" maxlength="300"><input type="text" data-k="dur" value="${esc(x.dur)}" placeholder="0600-0800" aria-label="Duration needed" maxlength="60"><button type="button" class="btn small" data-rmr="${j}" aria-label="Remove this row">&times;</button></div>`).join("")}
-        </div><button type="button" class="chip-add" data-addr="${i}">+ Add a row</button></div>`).join("")
+          ${e.rows.map((x, j) => `<div class="rb-row" data-r="${j}"><div class="rb-pk" aria-label="Staff"></div><input type="text" data-k="task" value="${esc(x.task)}" placeholder="What they do" aria-label="Task" maxlength="300"><input type="text" data-k="dur" value="${esc(x.dur)}" placeholder="0600-0800" aria-label="Duration needed" maxlength="60"><button type="button" class="btn small" data-rmr="${j}" aria-label="Remove this row">${icon("x")}</button></div>`).join("")}
+        </div><button type="button" class="chip-add" data-addr="${i}">${icon("plus")}Add a row</button></div>`).join("")
       : `<p class="mut">No events yet. Add one, or fill them from the week's OPORD or schedule.</p>`;
     evBox.querySelectorAll(".rb-ev").forEach((ev) => {
       const e = st.events[+ev.dataset.e];

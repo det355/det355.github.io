@@ -3,6 +3,7 @@ import { esc, toast, fs, f1, f2, ord, plural, listAnd, by, fmtWhen, AS_LEVELS, d
 import { lastNames } from "../lib/util.js";
 import { pageHead, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, gcol } from "../lib/ui.js";
 import { aggregate, THIRDS, pfaSummary } from "../lib/calc.js";
+import { icon } from "../lib/icons.js";
 
 export async function render(el, r) {
   await need("cadets", "ranking_cycles", "ranking_submissions", "profiles");
@@ -143,7 +144,7 @@ async function editorView(el, cy) {
           <ul>${left.map((c) => `<li data-add="${c.id}" tabindex="0" title="Add to the bottom of my list"><span>${nameCell(c)}</span><span>${asTag(c)} ${locked ? "" : '<span class="btn small">Add</span>'}</span></li>`).join("") || '<li class="mut">Everyone is ranked.</li>'}</ul></div>
         <div class="mylist"><h3>My order</h3>${order.length ? `<ol>${order.map((cid, i) => { const c = C[cid]; return `<li draggable="${!locked}" data-id="${cid}">
           <span class="pn" title="Drag to move">${i + 1}</span><span>${nameCell(c)} ${asTag(c)}${notes[cid] && !openNote.has(cid) ? ' <span class="tag">note</span>' : ""}</span>
-          ${locked ? "" : `<span class="acts"><button data-up="${cid}" title="Move up" aria-label="Move ${esc(c.last_name)} up">↑</button><button data-dn="${cid}" title="Move down" aria-label="Move ${esc(c.last_name)} down">↓</button><button data-to="${cid}" title="Move to a position" aria-label="Move ${esc(c.last_name)} to a position">#</button><button data-nt="${cid}" title="Note" aria-label="Note on ${esc(c.last_name)}">✎</button><button data-rm="${cid}" title="Take off my list" aria-label="Take ${esc(c.last_name)} off my list">×</button></span>`}
+          ${locked ? "" : `<span class="acts"><button data-up="${cid}" title="Move up" aria-label="Move ${esc(c.last_name)} up">${icon("chevu")}</button><button data-dn="${cid}" title="Move down" aria-label="Move ${esc(c.last_name)} down">${icon("chevd")}</button><button data-to="${cid}" title="Move to a position" aria-label="Move ${esc(c.last_name)} to a position">#</button><button data-nt="${cid}" title="Note" aria-label="Note on ${esc(c.last_name)}">✎</button><button data-rm="${cid}" title="Take off my list" aria-label="Take ${esc(c.last_name)} off my list">${icon("x")}</button></span>`}
           ${openNote.has(cid) ? `<textarea data-note="${cid}" placeholder="Optional note on ${esc(c.last_name)}" ${locked ? "readonly" : ""}>${esc(notes[cid] || "")}</textarea>` : ""}</li>`; }).join("")}</ol>` : `<p class="mut">Click names on the left to add them here, best first. Then drag, or use the arrows, to fine tune.</p>`}</div>
       </div>`;
     paintStatus();

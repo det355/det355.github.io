@@ -1,5 +1,4 @@
 import { S, need, T, cadetsActive, inDet, isCadre, canSeeSensitive, settingsFor, defaultDet, termOf } from "../lib/data.js";
-import { eyebrow } from "../lib/ui.js";
 import { esc, today, addDays, weekStart, fmtDay, fmtWeek, pct, plural, by, parseDay, fs } from "../lib/util.js";
 import { attKey, ATT, ATTENDED } from "../lib/calc.js";
 import { ladderData } from "./attendance.js";
@@ -8,6 +7,7 @@ import { overallOf } from "../lib/calc.js";
 import { opordOf } from "../lib/portal.js";
 import { resultPill, uniformName, marksText } from "../lib/inspect.js";
 import { waitingOnMe, myTurn } from "../lib/jobs.js";
+import { icon } from "../lib/icons.js";
 export { opordOf };
 
 let shown = null; // Monday of the week on screen (null = this week)
@@ -53,8 +53,8 @@ export async function render(el) {
   const jobsTodo = waitingOnMe(det);
   const unscored = S.missing.inspections ? [] : thisWeek.filter((e) => e.kind === "LLAB" && e.event_date <= today() && !T("inspections").some((i) => i.event_id === e.id));
 
-  el.innerHTML = `<div class="ph"><div>${eyebrow(term.name, op != null ? `OPORD ${op}` : wn ? `Week ${wn}` : "", cur ? "This week" : past ? "Past week" : "Coming week")}<h1>Week of ${esc(fmtDay(ws))}</h1><p>${esc(fmtWeek(ws))}. Signed in as ${esc(S.me.display_name)}.</p></div>
-    <div class="toolbar" style="margin:0"><span class="seg" role="group" aria-label="Week"><button id="wkPrev" title="Previous week">&larr; Previous</button>${cur ? "" : `<button id="wkNow">This week</button>`}<button id="wkNext" title="Next week">Next &rarr;</button></span><label class="small" style="display:flex;align-items:center;gap:6px">Go to <input type="date" id="wkPick" value="${ws}"></label><a class="btn" href="#/meeting">Staff meeting slides</a></div></div>
+  el.innerHTML = `<div class="ph"><div><h1>Staff overview</h1><p>${[`Week of ${esc(fmtDay(ws))}`, op != null ? `OPORD ${op}` : wn ? `Week ${wn}` : "", esc(term.name), cur ? "" : past ? "Past week" : "Coming week"].filter(Boolean).join(" · ")}</p></div>
+    <div class="toolbar" style="margin:0"><span class="seg" role="group" aria-label="Week"><button id="wkPrev" title="Previous week" aria-label="Previous week">${icon("chevl")}</button>${cur ? "" : `<button id="wkNow">This week</button>`}<button id="wkNext" title="Next week" aria-label="Next week">${icon("chev")}</button></span><label class="small" style="display:flex;align-items:center;gap:6px">Go to <input type="date" id="wkPick" value="${ws}"></label><a class="btn" href="#/meeting">Staff meeting slides</a></div></div>
     <div class="facts">
       <div class="fact"><div class="v">${cad.length}</div><div class="l">Active cadets (${cad.filter((c) => c.tier === "GMC").length} GMC, ${cad.filter((c) => c.tier === "POC").length} POC)</div></div>
       <div class="fact ${denom && att / denom < s.attendance_goal ? "bad" : ""}"><div class="v">${denom ? pct(att / denom) : "n/a"}</div><div class="l">Attendance ${word}</div></div>

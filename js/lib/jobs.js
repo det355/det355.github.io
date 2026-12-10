@@ -6,6 +6,7 @@
 import { sb, S, T, need, stale, ok, isStaff, defaultDet, cadetsActive, settingsFor } from "./data.js";
 import { esc, today, fmtDay } from "./util.js";
 import { COLORS, NAMED_COLORS, isOpenLabel } from "./orgtext.js";
+import { icon } from "./icons.js";
 export { COLORS, NAMED_COLORS, isOpenLabel };
 
 // ---------- the org chart ----------
@@ -223,7 +224,7 @@ export function picker(root, opts, picked = [], { multiple = true, allowText = f
   const draw = (focus) => {
     const m = open ? matches() : [];
     const add = allowText && q.trim() && !m.some((o) => o.label.toLowerCase() === q.trim().toLowerCase());
-    root.innerHTML = `<div class="ppk">${sel.map((o, i) => `<span class="ppk-c${o.key.startsWith("t:") ? " txt" : ""}" title="${esc(o.sub || "")}">${esc(o.label)}<button type="button" data-x="${i}" aria-label="Remove ${esc(o.label)}">&times;</button></span>`).join("")}
+    root.innerHTML = `<div class="ppk">${sel.map((o, i) => `<span class="ppk-c${o.key.startsWith("t:") ? " txt" : ""}" title="${esc(o.sub || "")}">${esc(o.label)}<button type="button" data-x="${i}" aria-label="Remove ${esc(o.label)}">${icon("x")}</button></span>`).join("")}
       <input type="text" class="ppk-in" value="${esc(q)}" placeholder="${esc(sel.length && multiple ? "Add another" : placeholder)}" aria-label="${esc(placeholder)}" autocomplete="off"${!multiple && sel.length ? " hidden" : ""}>
       ${open && (m.length || add) ? `<div class="ppk-l" role="listbox">${m.map((o, i) => `<button type="button" role="option" data-k="${esc(o.key)}" class="${i === hi ? "on" : ""}"><b>${esc(o.label)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ""}</button>`).join("")}${add ? `<button type="button" role="option" data-t="1" class="${m.length === hi ? "on" : ""}"><b>${esc(q.trim())}</b><span>Add as written</span></button>` : ""}</div>` : ""}</div>`;
     const inp = root.querySelector(".ppk-in");
@@ -270,9 +271,9 @@ export function routeEditor(root, steps, det, suggest = [], { onChange = () => {
     root.innerHTML = `<ol class="rt-l">${list.map((s, i) => `<li class="${locked(s) ? "lock" : ""}">
         <span class="rt-n">${i + 1}</span><span class="rt-w"><b>${esc(s.label)}</b>${stepWho(s) && stepWho(s) !== s.label ? `<small>${esc(stepWho(s))}</small>` : ""}</span>
         ${locked(s) ? `<span class="tag ${s.state === "approved" ? "good" : "bad"}">${s.state === "approved" ? "Greenlit" : "Sent back"}</span>` : `<label class="rt-d" title="Due to this step (optional)"><span>Due</span><input type="date" data-due="${i}" value="${esc(s.due || "")}"></label>
-        <span class="rt-b"><button type="button" class="btn small" data-up="${i}" aria-label="Move up"${i === 0 || locked(list[i - 1]) ? " disabled" : ""}>&uarr;</button><button type="button" class="btn small" data-dn="${i}" aria-label="Move down"${i === list.length - 1 ? " disabled" : ""}>&darr;</button><button type="button" class="btn small danger" data-rm="${i}" aria-label="Remove">&times;</button></span>`}</li>`).join("")}</ol>
+        <span class="rt-b"><button type="button" class="btn small" data-up="${i}" aria-label="Move up"${i === 0 || locked(list[i - 1]) ? " disabled" : ""}>${icon("chevu")}</button><button type="button" class="btn small" data-dn="${i}" aria-label="Move down"${i === list.length - 1 ? " disabled" : ""}>${icon("chevd")}</button><button type="button" class="btn small danger" data-rm="${i}" aria-label="Remove">${icon("x")}</button></span>`}</li>`).join("")}</ol>
       ${list.length ? "" : `<p class="mut small rt-none">Nobody: it's done as soon as it's submitted.</p>`}
-      <div class="rt-add">${sug.length ? `<span class="rt-sg">${sug.map((s, i) => `<button type="button" class="chip-add" data-sg="${i}">+ ${esc(s.label)}</button>`).join("")}</span>` : ""}<div class="rt-pk"></div></div>`;
+      <div class="rt-add">${sug.length ? `<span class="rt-sg">${sug.map((s, i) => `<button type="button" class="chip-add" data-sg="${i}">${icon("plus")}${esc(s.label)}</button>`).join("")}</span>` : ""}<div class="rt-pk"></div></div>`;
     picker(root.querySelector(".rt-pk"), opts.filter((o) => !list.some((x) => sameStep(x, o.step))), [], { multiple: false, placeholder: "Add a step: an office or cadre", onChange: (v) => { if (v[0]) { list.push({ ...v[0].step }); draw(); onChange(list); } } });
     root.querySelectorAll("[data-sg]").forEach((b) => (b.onclick = () => { list.push({ ...sug[+b.dataset.sg] }); draw(); onChange(list); }));
   };

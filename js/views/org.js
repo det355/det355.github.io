@@ -6,6 +6,7 @@ import { pageHead, confirmDialog } from "../lib/ui.js";
 import { orgOf, orgTitle, orgTree, chainUp, meCid, holdsCadet, positionsOf, jobsAccess, taskingsOf, isOpen, isMine, isOpenLabel, jobsSetup } from "../lib/jobs.js";
 import { parseOutline, toOutline, SAMPLE, NAMED_COLORS } from "../lib/orgtext.js";
 import { taskDialog } from "../lib/taskform.js";
+import { icon } from "../lib/icons.js";
 
 let mode = null, q = "", zoom = null; // zoom null: fit the chart to the screen
 
@@ -299,7 +300,7 @@ function popover(btn, det, tree) {
   const p = document.createElement("div");
   p.className = "ocp"; p.id = "ocp";
   p.setAttribute("role", "dialog"); p.setAttribute("aria-label", label);
-  p.innerHTML = `<button type="button" class="ocp-x" aria-label="Close">&times;</button>
+  p.innerHTML = `<button type="button" class="ocp-x" aria-label="Close">${icon("x")}</button>
     <b class="ocp-n">${esc(label)}${mine ? ` <span class="tag warn">You</span>` : ""}</b>
     <ul class="ocp-j">${holds.map((n) => `<li class="c-${n.cc}"><b>${esc(n.title)}</b>${n.parent ? `<small>reports to ${esc(n.parent.title)}</small>` : ""}${n.linked.length ? `<small>communication line with ${n.linked.map((m) => esc(m.title)).join(", ")}</small>` : ""}</li>`).join("")}</ul>
     ${openN != null ? `<p class="ocp-c">${openN ? `${plural(openN, "open tasking")}` : "No open taskings"}</p>` : ""}

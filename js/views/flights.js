@@ -52,7 +52,7 @@ export async function render(el, r) {
 
   el.innerHTML = pageHead("Flights", `${esc(term.name)}: who holds each flight position, week by week.`,
     `${ts.length > 1 ? `<select id="term" aria-label="Semester">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === term.start ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : ""}
-     <span class="seg" role="group" aria-label="Flight">${flights.map((f) => `<button data-f="${esc(f)}" aria-pressed="${f === flight}"${mineCmd.includes(f) ? ' title="Your flight"' : ""}>${esc(f)}${mineCmd.includes(f) ? " &#9733;" : ""}</button>`).join("")}</span>`) + `
+     <span class="seg" role="group" aria-label="Flight">${flights.map((f) => `<button data-f="${esc(f)}" aria-pressed="${f === flight}"${mineCmd.includes(f) ? ' title="Your flight"' : ""}>${esc(f)}${mineCmd.includes(f) ? `<span class="mut"> · yours</span>` : ""}</button>`).join("")}</span>`) + `
     <div class="flt-h"><div><span class="lbl">Flight</span><b>${esc(flight)}</b></div>
       ${S.missing.flights ? "" : `<div><span class="lbl">Commander</span><b>${who || (staff ? "None yet" : "&mdash;")}</b></div>`}
       <div><span class="lbl">Positions</span><b>${plural(slots.length, "slot")}</b></div>${staff ? `<div><span class="lbl">Cadets</span><b>${members.length}</b></div>` : ""}

@@ -1,6 +1,7 @@
 import { sb, S, need, stale, T, ok, settingsFor, DEFAULT_SETTINGS, ROLE_LABEL, detName, termsFor, termOf, guessTerm, unitsFor, flightRow } from "../lib/data.js";
 import { esc, toast, by, download, toCSV, today, addDays, weekStart, fmtDayY, matchCadet, plural } from "../lib/util.js";
 import { pageHead, editDialog, confirmDialog } from "../lib/ui.js";
+import { icon } from "../lib/icons.js";
 
 const ROLES = ["admin", "cadre", "poc", "gmc", "pending"];
 const ROLE_HELP = { admin: "Everything, plus accounts and settings", cadre: "Sees and ranks everyone, including POC", poc: "Staff tools: ranks and evaluates GMC; sees attendance and PFRA for all", gmc: "Cadet view: This week, OPORDs, sign-ups, their tasks, and their own attendance and PFRA", pending: "Signed in but sees nothing" };
@@ -146,7 +147,7 @@ function units(el, redraw) {
   const sel = (c, k, list) => { const opts = [...new Set([...list, ...(c[k] ? [c[k]] : [])])]; return `<select data-c="${c.id}" data-k="${k}" aria-label="${k}"><option value=""></option>${opts.map((x) => `<option${c[k] === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`; };
   const acct = (c) => { const p = T("profiles").find((x) => x.cadet_id === c.id); return `<select data-link="${c.id}" aria-label="Account"><option value="">No account</option>${T("profiles").filter((x) => x.role !== "pending" && (!x.cadet_id || x.cadet_id === c.id)).sort(by((x) => x.display_name)).map((x) => `<option value="${x.id}"${p && p.id === x.id ? " selected" : ""}>${esc(x.display_name)} (${esc(x.username)})</option>`).join("")}</select>`; };
   const unlinked = T("profiles").filter((p) => !p.cadet_id && (p.role === "gmc" || p.role === "poc"));
-  el.innerHTML = S.missing.portal ? `<div class="panel empty">Run the portal SQL update first: open <a href="#/tasks">Suspenses</a> for the steps.</div>` : `
+  el.innerHTML = S.missing.portal ? `<div class="panel empty">Run the portal SQL update first: open <a href="#/tasks">Posts &amp; tracker</a> for the steps.</div>` : `
     <form class="panel section" id="uf"><h2>Units · ${esc(detName(det))}</h2>
       <p class="note">One per line. Posts and links can be aimed at any of these, and cadets see only what's aimed at them. ${saved ? "" : "Filled in from the roster for now; save to keep the list."}</p>
       <div class="form">
@@ -198,7 +199,7 @@ function units(el, redraw) {
     const plan = unlinked.map((p) => ({ p, m: matchCadet(p.display_name, free()) })).filter((x) => x.m.cadet);
     const seen = new Set(), uniqPlan = plan.filter((x) => !seen.has(x.m.cadet.id) && seen.add(x.m.cadet.id));
     if (!uniqPlan.length) return toast("No account names matched a roster row. Link them one by one below.", "err");
-    const okd = await editDialog("Link accounts by name", `<p class="note">These account names match one roster row each. Untick any that are wrong.</p><div class="tablewrap" style="max-height:50vh;overflow:auto"><table class="t"><tbody>${uniqPlan.map((x, i) => `<tr><td><label class="check"><input type="checkbox" name="i" value="${i}" checked> ${esc(x.p.display_name)} <span class="mut">(${esc(x.p.username)})</span></label></td><td>&rarr; C/${esc(x.m.cadet.last_name)}${x.m.cadet.first_name ? ", " + esc(x.m.cadet.first_name) : ""}</td></tr>`).join("")}</tbody></table></div>`, async (f) => {
+    const okd = await editDialog("Link accounts by name", `<p class="note">These account names match one roster row each. Untick any that are wrong.</p><div class="tablewrap" style="max-height:50vh;overflow:auto"><table class="t"><tbody>${uniqPlan.map((x, i) => `<tr><td><label class="check"><input type="checkbox" name="i" value="${i}" checked> ${esc(x.p.display_name)} <span class="mut">(${esc(x.p.username)})</span></label></td><td>${icon("arrow", "sep")}C/${esc(x.m.cadet.last_name)}${x.m.cadet.first_name ? ", " + esc(x.m.cadet.first_name) : ""}</td></tr>`).join("")}</tbody></table></div>`, async (f) => {
       for (const i of [].concat(f.i || []).filter((v) => v !== "")) { const x = uniqPlan[+i]; ok(await sb.from("profiles").update({ cadet_id: x.m.cadet.id }).eq("id", x.p.id)); }
     }, { okText: "Link them", wide: true });
     if (okd) { stale("profiles"); await need("profiles"); toast("Linked."); redraw(); }

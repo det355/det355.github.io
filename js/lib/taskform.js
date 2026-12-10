@@ -96,7 +96,7 @@ export function noteDialog(title, { required = false, okText = "Send", placehold
 }
 
 
-// ---------- the workflow buttons (My jobs and the tasking page) ----------
+// ---------- the workflow buttons (To-do, Today and the tasking page) ----------
 // a: accept | decline | approve | return | submit | send | cancel | reopen. Resolves true when something changed.
 export async function doAction(t, a) {
   const doc = t.link ? `<p class="nd-l">Review it first: <a href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">${esc(t.link)}</a></p>` : "";
@@ -121,7 +121,7 @@ export async function doAction(t, a) {
     } else if (a === "submit") {
       const { mine, next } = submitPlan(t), first = mine[0] || next, own = mine.map((s) => esc(s.label)).join(", ");
       const intro = !first ? "" : mine.length ? `<p>That counts as your greenlight as <b>${own}</b>${next ? `, so it goes straight to <b>${esc(next.label)}</b>` : ", so it's approved"}.</p>`
-        : `<p>It goes to <b>${esc(next.label)}</b>${t.route.length > 1 ? `, then on up the chain (${esc(t.route.map((s) => s.label).join(" → "))})` : ""}.</p>`;
+        : `<p>It goes to <b>${esc(next.label)}</b>${t.route.length > 1 ? `, then on up the chain (${esc(t.route.map((s) => s.label).join(", then "))})` : ""}.</p>`;
       if (!(n = await noteDialog(first ? `Submit: ${t.title}` : `Mark done: ${t.title}`, { okText: !first ? "Mark done" : next ? "Submit for greenlight" : "Submit and approve", link: t.link || "", placeholder: "Anything the approvers should know", intro }))) return false;
       await act(t, "submit", n.note, n.link);
       toast(next ? `Submitted. It's with ${next.label}.` : first ? "Submitted and approved." : "Done.");

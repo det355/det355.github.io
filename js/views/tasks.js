@@ -1,42 +1,27 @@
-// Tasks: suspenses each person checks off, announcements, and the staff to-do list. Every post is aimed at
-// groups (everyone, GMC, a squadron, a flight, a directorate, a class, or named people).
+// Posts & tracker: the suspenses, announcements and staff to-dos people post, who has checked each suspense off,
+// and the staff to-do list. Every post is aimed at groups (everyone, GMC, a squadron, a flight, a directorate,
+// a class, or named people). Your own open suspenses are on My to-do.
 import { sb, S, need, stale, T, ok, isStaff, defaultDet, ROLE_LABEL, audLabel } from "../lib/data.js";
 import { esc, toast, today, addDays, fmtDay, by, plural } from "../lib/util.js";
 import { pageHead, editDialog, confirmDialog, exportRows, exportButtons } from "../lib/ui.js";
 import { KIND, tasksFor, isDone, setDone, taskLine, wireTasks, dueTag, audTags, audiencePicker, wireAudience, readAud, reachOf, accountsWithTokens, portalSetup, linkify, safeUrl } from "../lib/portal.js";
 import { aimedAt } from "../lib/data.js";
+import { icon } from "../lib/icons.js";
 
-let tab = "mine", showOld = false, trFilter = "", todoAll = false;
+let tab = "posts", showOld = false, trFilter = "", todoAll = false;
 
 export async function render(el) {
   await need("tasks", "task_done", "det_settings", "cadets", ...(isStaff() ? ["profiles"] : []));
-  if (S.missing.portal) return portalSetup(el, "Suspenses");
+  if (S.missing.portal) return portalSetup(el, isStaff() ? "Posts & tracker" : "My posts");
   const det = defaultDet();
-  const tabs = isStaff() ? [["mine", "For me"], ["posts", "All posts"], ["tracker", "Suspense tracker"], ["todo", "Staff to-do"]] : [["mine", "For me"], ["posts", "My posts"]];
-  if (!tabs.some(([k]) => k === tab)) tab = "mine";
-  el.innerHTML = pageHead("Suspenses", isStaff() ? "Suspenses, announcements and the staff to-do list. Cadets see only what's aimed at them." : "Suspenses and announcements for you. Check a suspense off when it's done, or post your own.",
-    `<span class="seg" role="group">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span><button class="btn primary" id="new">New post</button>`) + `<div id="tb"></div>`;
+  const tabs = isStaff() ? [["posts", "All posts"], ["tracker", "Suspense tracker"], ["todo", "Staff to-do"]] : [["posts", "My posts"]];
+  if (!tabs.some(([k]) => k === tab)) tab = "posts";
+  el.innerHTML = pageHead(isStaff() ? "Posts & tracker" : "My posts", isStaff() ? "Suspenses, announcements and the staff to-do list. Cadets see only what's aimed at them." : "Suspenses and announcements you've posted. What's aimed at you is on My to-do.",
+    `${tabs.length > 1 ? `<span class="seg" role="group" aria-label="Show">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span>` : ""}<button class="btn primary" id="new">New post</button>`) + `<div id="tb"></div>`;
   el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(el); }));
   el.querySelector("#new")?.addEventListener("click", async () => { if (await postDialog(det, null, tab === "todo" ? "todo" : "suspense")) render(el); });
   const tb = el.querySelector("#tb");
-  ({ mine, posts, tracker, todo })[tab](tb, det, () => render(el));
-}
-
-// ---------- for me ----------
-function mine(el, det, redraw) {
-  const all = tasksFor(det);
-  const work = all.filter((t) => t.kind !== "announcement");
-  const open = work.filter((t) => !isDone(t)), done = work.filter((t) => isDone(t));
-  const wk = addDays(today(), 7);
-  const grp = [["Overdue", open.filter((t) => t.due && t.due < today())], ["Due in the next week", open.filter((t) => t.due && t.due >= today() && t.due <= wk)],
-    ["Later", open.filter((t) => t.due && t.due > wk)], ["No due date", open.filter((t) => !t.due)]].filter(([, l]) => l.length);
-  const anns = all.filter((t) => t.kind === "announcement").sort(by((t) => t.created_at)).reverse();
-  el.innerHTML = `<div class="split">
-    <div class="panel"><h2>To do · ${open.length}</h2>
-      ${grp.length ? grp.map(([h, l]) => `<div class="tk-g"><span class="lbl">${h}</span><div class="tks">${l.sort((a, b) => (a.due || "").localeCompare(b.due || "")).map((t) => taskLine(t)).join("")}</div></div>`).join("") : `<p class="mut">All caught up.</p>`}
-      ${done.length ? `<details class="tk-done"><summary>Done · ${done.length}</summary><div class="tks">${done.sort(by((t) => t.due || "")).reverse().map((t) => taskLine(t)).join("")}</div></details>` : ""}</div>
-    <div class="panel"><h2>Announcements</h2>${anns.length ? `<div class="tks">${anns.slice(0, 20).map((t) => taskLine(t)).join("")}</div>` : `<p class="mut">None right now.</p>`}</div></div>`;
-  wireTasks(el, redraw);
+  ({ posts, tracker, todo })[tab](tb, det, () => render(el));
 }
 
 // ---------- all posts (staff) ----------
@@ -71,7 +56,7 @@ function tracker(el, det, redraw) {
   const label = (x) => (x.c ? `C/${x.c.last_name}` : x.p.display_name);
   el.innerHTML = `<div class="toolbar"><select id="trf" aria-label="Show"><option value="">Everyone</option>${groups.map((g) => `<option value="${esc(g)}"${g === trFilter ? " selected" : ""}>${esc(audLabel(g))}</option>`).join("")}</select>
       <label class="check"><input type="checkbox" id="old"${showOld ? " checked" : ""}> Include suspenses due more than 3 weeks ago</label><span class="sp"></span>${cols.length ? exportButtons("tr") : ""}</div>
-    ${cols.length && people.length ? `<p class="legend"><span><span class="chip a-p">&check;</span> Done</span><span><span class="chip a-u">&nbsp;</span> Past due</span><span><span class="chip a-none">&middot;</span> Not theirs</span><span class="mut">Click a box to check it off for someone (or undo it).</span></p>
+    ${cols.length && people.length ? `<p class="legend"><span><span class="chip a-p">${icon("check")}</span> Done</span><span><span class="chip a-u">&nbsp;</span> Past due</span><span><span class="chip a-none">&middot;</span> Not theirs</span><span class="mut">Click a box to check it off for someone (or undo it).</span></p>
     <div class="panel tablewrap"><table class="matrix tr-m"><thead><tr><th></th>${cols.map((t) => `<th class="ev" title="${esc(t.title)}">${esc(t.title.slice(0, 34))}${t.due ? ` · ${esc(fmtDay(t.due))}` : ""}</th>`).join("")}<th class="num">Done</th></tr></thead><tbody>
       ${people.map((x) => {
         let n = 0, of = 0;
@@ -79,7 +64,7 @@ function tracker(el, det, redraw) {
           if (!aimedAt(t.audience, x.toks)) return `<td><span class="chip a-none">&middot;</span></td>`;
           of++;
           const d = doneSet.has(t.id + "|" + x.p.id); if (d) n++;
-          return `<td><button type="button" class="chip ${d ? "a-p" : t.due && t.due < today() ? "a-u" : "tr-open"}" data-t="${t.id}" data-p="${x.p.id}" data-on="${d ? 0 : 1}" title="${esc(label(x))}: ${esc(t.title)}">${d ? "&check;" : "&nbsp;"}</button></td>`;
+          return `<td><button type="button" class="chip ${d ? "a-p" : t.due && t.due < today() ? "a-u" : "tr-open"}" data-t="${t.id}" data-p="${x.p.id}" data-on="${d ? 0 : 1}" title="${esc(label(x))}: ${esc(t.title)}">${d ? icon("check") : "&nbsp;"}</button></td>`;
         }).join("");
         return `<tr><td class="nm">${x.c ? `<a href="#/cadet/${x.c.id}">${esc(label(x))}</a>` : esc(label(x))} <span class="tag">${esc(x.c ? x.c.as_level || x.c.tier : ROLE_LABEL[x.p.role])}</span></td>${cells}<td class="num ${n < of ? "neg" : ""}"><b>${n}/${of}</b></td></tr>`;
       }).join("")}</tbody></table></div>`
@@ -135,7 +120,7 @@ export async function postDialog(det, t, kind = "suspense") {
     toast(t ? "Saved." : isStaff() ? `Posted to ${plural(reachOf(row.audience, det).length, "account")}.` : "Posted.");
   }, { wide: true, okText: t ? "Save" : "Post", onOpen: (d) => {
     wireAudience(d, det);
-    const help = { suspense: isStaff() ? "Everyone it's for gets a checkbox. Track who's done on the Suspense tracker tab." : "Everyone it's for gets a checkbox on their Tasks page and This week.", announcement: "Shows on This week and Tasks. If you give it a due date it comes down after that day; otherwise after two weeks on This week.", todo: "One shared item for the staff. Pick the owner below (a directorate or a person); anyone in it can check it off." };
+    const help = { suspense: isStaff() ? "Everyone it's for gets a checkbox. Track who's done on the Suspense tracker tab." : "Everyone it's for gets a checkbox on their To-do and on Today.", announcement: "Shows on Today and To-do. If you give it a due date it comes down after that day; otherwise after three weeks on Today.", todo: "One shared item for the staff. Pick the owner below (a directorate or a person); anyone in it can check it off." };
     const sel = d.querySelector("[name=kind]");
     const upd = () => { d.querySelector("[data-pri]").hidden = sel.value !== "todo"; d.querySelector(".kind-help").textContent = help[sel.value]; };
     sel.onchange = upd; upd();

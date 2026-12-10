@@ -13,6 +13,7 @@ import { opordOf, opordFor, eventsOf, signupCounts } from "../lib/portal.js";
 import { discDialog } from "./discipline.js";
 import { buildDeck } from "../lib/pptx.js";
 import { uniformName, marksText, markShort, resultPill } from "../lib/inspect.js";
+import { icon } from "../lib/icons.js";
 
 const PPTX_SRC = "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js";
 const PPTX_SRI = "sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ";
@@ -89,7 +90,7 @@ export async function render(el) {
   el.innerHTML = `<div class="mt-page">${pageHead("Staff meeting", "The weekly Ops debrief and wing staff, built from this week's data. Click any name, event or number for the details.", "", help)}
     <div class="mt" id="mt">
       <div class="mt-top">
-        <div class="mt-wk"><button class="btn small" id="prev" title="Previous week" aria-label="Previous week">&larr;</button><div class="mt-wkl" id="wkl"></div><button class="btn small" id="next" title="Next week" aria-label="Next week">&rarr;</button>
+        <div class="mt-wk"><button class="btn small" id="prev" title="Previous week" aria-label="Previous week">${icon("chevl")}</button><div class="mt-wkl" id="wkl"></div><button class="btn small" id="next" title="Next week" aria-label="Next week">${icon("chev")}</button>
           <input type="date" id="wk" class="mt-date mt-hide" value="${ws}" title="Go to the week of a date" aria-label="Go to the week of a date"></div>
         <span class="sp"></span><span class="mut small mt-hide" id="saved"></span>
         <span class="mt-hide">${menu("More", mi('id="choose"', "Choose sections") + "<hr>" + mi('id="pptx"', "Download PowerPoint") + mi('id="print"', "Print slides / save as PDF"))}</span>
@@ -127,9 +128,9 @@ export async function render(el) {
     if (!v.some(([k]) => k === at)) at = "overview";
     const i = v.findIndex(([k]) => k === at);
     const sec = SECTION_VIEWS[at](X, D, { editing: editing === at, counts });
-    root.querySelector("#stage").innerHTML = `<header class="mt-sh"><span class="mt-num">${String(i + 1).padStart(2, "0")}</span><div class="mt-tt"><h2>${esc(sec.title || TITLE[at])}</h2>${sec.sub ? `<span class="mt-ctx">${esc(sec.sub)}</span>` : ""}</div><span class="sp"></span>${sec.tools || ""}${EDITABLE.includes(at) ? `<button type="button" class="btn small mt-ed${editing === at ? " primary" : ""}" data-edit="${at}">${editing === at ? "Done" : at === "overview" ? "Edit title" : "Edit"}</button>` : ""}</header>
+    root.querySelector("#stage").innerHTML = `<header class="mt-sh"><div class="mt-tt"><h2>${esc(sec.title || TITLE[at])}</h2>${sec.sub ? `<span class="mt-ctx">${esc(sec.sub)}</span>` : ""}</div><span class="sp"></span>${sec.tools || ""}${EDITABLE.includes(at) ? `<button type="button" class="btn small mt-ed${editing === at ? " primary" : ""}" data-edit="${at}">${editing === at ? "Done" : at === "overview" ? "Edit title" : "Edit"}</button>` : ""}</header>
       <div class="mt-sb">${sec.body}</div>
-      <footer class="mt-sf"><b>${esc(footUnit())}</b><i>“${esc(CONFIG.MOTTO.toUpperCase())}”</i><span class="sp"></span><span class="mt-pg"><button type="button" data-step="-1" aria-label="Previous section"${i <= 0 ? " disabled" : ""}>&lsaquo;</button>${i + 1} / ${v.length}<button type="button" data-step="1" aria-label="Next section"${i >= v.length - 1 ? " disabled" : ""}>&rsaquo;</button></span></footer>`;
+      <footer class="mt-sf"><b>${esc(footUnit())}</b><i>“${esc(CONFIG.MOTTO.toUpperCase())}”</i><span class="sp"></span><span class="mt-pg"><button type="button" data-step="-1" aria-label="Previous section"${i <= 0 ? " disabled" : ""}>${icon("chevl")}</button>${i + 1} / ${v.length}<button type="button" data-step="1" aria-label="Next section"${i >= v.length - 1 ? " disabled" : ""}>${icon("chev")}</button></span></footer>`;
   };
   const drawAll = () => { drawTop(); drawNav(); drawStage(); drawDr(); };
 
@@ -141,9 +142,9 @@ export async function render(el) {
     const body = DRAWERS[v.k](X, v, counts);
     if (!body) { stack.pop(); drawDr(); return; }
     const i = v.list ? v.list.indexOf(v.id) : -1;
-    const nav = v.list && v.list.length > 1 && i >= 0 ? `<span class="mt-drn"><button type="button" data-drstep="-1" aria-label="Previous"${i <= 0 ? " disabled" : ""}>&lsaquo;</button>${i + 1} of ${v.list.length}<button type="button" data-drstep="1" aria-label="Next"${i >= v.list.length - 1 ? " disabled" : ""}>&rsaquo;</button></span>` : "";
+    const nav = v.list && v.list.length > 1 && i >= 0 ? `<span class="mt-drn"><button type="button" data-drstep="-1" aria-label="Previous"${i <= 0 ? " disabled" : ""}>${icon("chevl")}</button>${i + 1} of ${v.list.length}<button type="button" data-drstep="1" aria-label="Next"${i >= v.list.length - 1 ? " disabled" : ""}>${icon("chev")}</button></span>` : "";
     dr.hidden = false;
-    dr.innerHTML = `<div class="mt-drh">${stack.length > 1 ? `<button type="button" class="linkbtn" data-dr="back">&larr; Back</button>` : ""}${nav}<span class="sp"></span><button type="button" class="mt-x" data-dr="close" aria-label="Close">&times;</button></div><div class="mt-drb">${body}</div>`;
+    dr.innerHTML = `<div class="mt-drh">${stack.length > 1 ? `<button type="button" class="linkbtn" data-dr="back">${icon("back")}Back</button>` : ""}${nav}<span class="sp"></span><button type="button" class="mt-x" data-dr="close" aria-label="Close">${icon("x")}</button></div><div class="mt-drb">${body}</div>`;
     const f = dr.querySelector("form[data-obs]");
     if (f) f.onsubmit = async (e) => {
       e.preventDefault();
@@ -352,12 +353,13 @@ const SECTION_VIEWS = {
   overview(X, D, o) {
     const H = heads(X, D);
     const cards = SECTIONS.filter(([k]) => !["overview", "questions"].includes(k) && !D.skip.includes(k)).map(([k, t], i) =>
-      `<button type="button" class="mt-ac${H[k] && H[k].bad ? " bad" : ""}" data-go="${k}"><i>${String(i + 2).padStart(2, "0")}</i><b>${esc(t)}</b><span>${esc((H[k] && H[k].t) || "")}</span></button>`).join("");
+      `<button type="button" class="mt-ac${H[k] && H[k].bad ? " bad" : ""}" data-go="${k}"><b>${esc(t)}</b><span>${esc((H[k] && H[k].t) || "")}</span></button>`).join("");
     return {
       title: "Overview",
       sub: `${fmtDayY(ws)} to ${fmtDayY(X.we)}${multiDet() ? " · " + detName(X.det) : ""}`,
-      body: `<div class="mt-ov"><p class="mt-kick">${esc(CONFIG.SITE_NAME)} · ${esc(fmtDay(ws))} – ${esc(fmtDayY(X.we))}</p>
+      body: `<div class="mt-ov">
         ${o.editing ? `<label class="f mt-tin">Meeting title <span class="mut">(leave blank to use the OPORD numbers)</span><input type="text" data-k="title" value="${esc(D.title || "")}" placeholder="${esc(autoTitle(X))}"></label>` : `<h3 class="mt-big">${esc(D.title || autoTitle(X))}</h3>`}
+        <p class="mt-kick">${esc(CONFIG.SITE_NAME)} · ${esc(fmtDay(ws))} to ${esc(fmtDayY(X.we))}</p>
         <div class="mt-ag">${cards}</div></div>`,
     };
   },
@@ -377,7 +379,7 @@ const SECTION_VIEWS = {
     return {
       title: op ? `OPORD ${op.number}${op.title ? ` · ${op.title}` : ""}` : X.nNow != null ? `OPORD ${X.nNow}` : "This week's OPORD",
       sub: op ? (op.published ? "Published" : "Draft, not published yet") : X.nNow != null ? "From the master schedule (no OPORD written)" : "",
-      tools: op ? `<a class="btn small" href="#/opord/${op.id}" target="_blank" rel="noopener">Open OPORD &nearr;</a>` : `<a class="btn small" href="#/opord" target="_blank" rel="noopener">OPORDs &nearr;</a>`,
+      tools: op ? `<a class="btn small" href="#/opord/${op.id}" target="_blank" rel="noopener">Open OPORD${icon("ext")}</a>` : `<a class="btn small" href="#/opord" target="_blank" rel="noopener">OPORDs${icon("ext")}</a>`,
       body: `${op && op.notes ? `<div class="mt-intent">${esc(op.notes)}</div>` : ""}
         ${lst.length ? `<div class="mt-rows"><div class="mt-row mt-rh"><span>Date</span><span>Time</span><span>Event</span><span>Location</span><span>Uniform</span><span class="r">Attended</span></div>${lst.map(row).join("")}</div>
         <p class="mt-cap">${op ? "Click an event for its details, sign-ups and who was there." : "Click an attendance event to see who was there."}</p>` : none("Nothing on the schedule or an OPORD for this week.")}`,
@@ -440,7 +442,7 @@ const SECTION_VIEWS = {
     const mk = ([m, n]) => `<button type="button" class="mt-item" data-insp="${esc(m)}"><span>${esc(m === "Knowledge question" ? "Knowledge questions missed" : markShort(m))}</span><b>${n}</b></button>`;
     return {
       title: "Inspections", sub: I.wk.length ? `${fmtDay(ws)} to ${fmtDay(X.we)}` : `Nothing scored ${fmtDay(ws)} to ${fmtDay(X.we)}`,
-      tools: `<a class="btn small" href="#/inspections" target="_blank" rel="noopener">Score inspections &nearr;</a>`,
+      tools: `<a class="btn small" href="#/inspections" target="_blank" rel="noopener">Score inspections${icon("ext")}</a>`,
       body: `${I.wk.length ? `<div class="mt-k"><div><b>${I.wk.length}</b><span>Inspected</span></div><div><b>${pct(pass / I.wk.length)}</b><span>Passed</span></div><div class="${I.fails.length ? "bad" : ""}"><b>${I.fails.length}</b><span>Failed</span></div><div><b>${fs(I.avg)}</b><span>Average score</span></div></div>` : ""}
         <div class="mt-two"><div>
           <div class="mt-blk"><h3>Failed this week <span class="mut">${I.fails.length}</span></h3>${I.fails.length ? `<div data-list>${I.fails.map((i) => nb(X, X.C[i.cadet_id], ` <small>${fs(+i.score)}${i.missed >= 2 ? " · knowledge" : ""}</small>`, "r")).join("")}</div>` : none(I.wk.length ? "Everyone passed." : "No inspections this week.")}</div>
@@ -581,9 +583,9 @@ const DRAWERS = {
     const counted = X.termEvs.filter((e) => e.counts && eventApplies(e, c)).sort(by((e) => e.event_date));
     const pc = (k) => [k, pct(st[k].pct), `${st[k].att} of ${st[k].att + st[k].unx}${st[k].exc ? ` · ${st[k].exc} exc` : ""}`, st[k].pct != null && st[k].pct < s.attendance_goal];
     const dot = { green: "var(--green)", yellow: "#E2A400", red: "var(--red)" };
-    return `<p class="mt-eb">Cadet · ${esc(termOf(c.detachment_id, X.asOf).name)}</p><h3 class="nm">${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h3>
+    return `<h3 class="nm">${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h3><p class="mt-eb">Cadet · ${esc(termOf(c.detachment_id, X.asOf).name)}</p>
       <p class="mt-sub">${[c.as_level, c.tier, c.school, c.flight && c.flight + " Flight"].filter(Boolean).map(esc).join(" · ")}</p>
-      <p class="mt-acts"><a class="btn small" href="#/cadet/${c.id}" target="_blank" rel="noopener">Full profile &nearr;</a>${sens ? `<a class="btn small" href="#/evals/new?cadet=${c.id}" target="_blank" rel="noopener">New evaluation &nearr;</a>` : ""}</p>
+      <p class="mt-acts"><a class="btn small" href="#/cadet/${c.id}" target="_blank" rel="noopener">Full profile${icon("ext")}</a>${sens ? `<a class="btn small" href="#/evals/new?cadet=${c.id}" target="_blank" rel="noopener">New evaluation${icon("ext")}</a>` : ""}</p>
       ${tiles([pc("PT"), pc("LLAB"),
         ["Unexcused", String(st.PT.unx + st.LLAB.unx), esc([lp && `PT: ${lp.action}`, ll && `LLAB: ${ll.action}`].filter(Boolean).join(" · ") || "None"), st.PT.unx + st.LLAB.unx > 0],
         ["PFRA", P.latest == null ? "—" : fs(P.latest), P.delta != null ? `${signed(P.delta)} since first` : P.latest == null ? "No score" : "One score", P.latest == null || P.latest < s.pfa_pass],
@@ -594,9 +596,9 @@ const DRAWERS = {
       ${sens ? `<h4>Evaluations</h4>${evs.length ? evs.slice(0, 3).map((e) => { const o = overallOf(e, items); const fl = Object.entries(e.scores || {}).filter(([, x]) => x === "yellow" || x === "red");
         return `<div class="mt-ec" style="--c:${dot[o] || "var(--line)"}"><p><b>${esc(fmtDay(e.eval_date))}</b> ${esc(e.event_label || "")} <span class="mut">· ${esc(e.evaluator_label || "")}</span> ${o ? `<span class="chip ${RATING[o].cls}">${RATING[o].label}</span>` : ""}${e.follow_up !== "none" ? ` <span class="tag ${e.follow_up === "significant" ? "bad" : "warn"}">${esc(e.follow_up)} follow-up</span>` : ""}</p>
           ${fl.length ? `<p>${fl.map(([k, x]) => `<span class="chip ${RATING[x].cls}" title="${esc((e.comments || {})[k] || "")}">${esc(lab[k] || k)}</span>`).join(" ")}</p>` : ""}
-          ${e.did_well ? `<p><b>Did well:</b> ${esc(e.did_well)}</p>` : ""}${e.focus_area ? `<p><b>Focus on:</b> ${esc(e.focus_area)}</p>` : ""}<p><a class="small" href="#/evals/${e.id}" target="_blank" rel="noopener">Open &nearr;</a></p></div>`; }).join("") + (evs.length > 3 ? `<p class="mut small">${evs.length - 3} more on the full profile.</p>` : "") : none("None this semester.")}` : ""}
+          ${e.did_well ? `<p><b>Did well:</b> ${esc(e.did_well)}</p>` : ""}${e.focus_area ? `<p><b>Focus on:</b> ${esc(e.focus_area)}</p>` : ""}<p><a class="small" href="#/evals/${e.id}" target="_blank" rel="noopener">Open${icon("ext")}</a></p></div>`; }).join("") + (evs.length > 3 ? `<p class="mut small">${evs.length - 3} more on the full profile.</p>` : "") : none("None this semester.")}` : ""}
       ${insp.length ? `<h4>Inspections</h4>${insp.slice(0, 3).map((x) => `<p class="mt-li"><b>${esc(fmtDay(x.inspection_date))}</b> ${resultPill(x)} ${esc(x.event_label || "")} · ${esc(uniformName(x.uniform))}<br><span class="mut">${esc(marksText(x))}${x.comments ? ` · ${esc(x.comments)}` : ""}</span></p>`).join("")}${insp.length > 3 ? `<p class="mut small">${insp.length - 3} more on the full profile.</p>` : ""}` : ""}
-      ${disc.length ? `<h4>Discipline</h4>${disc.map((x) => `<p class="mt-li"><b>${esc(fmtDay(x.incident_date))}</b>${x.opord ? ` · OPORD ${esc(x.opord)}` : ""} · ${esc(x.reason || "")}${x.action ? ` &rarr; ${esc(x.action)}` : ""}</p>`).join("")}` : ""}
+      ${disc.length ? `<h4>Discipline</h4>${disc.map((x) => `<p class="mt-li"><b>${esc(fmtDay(x.incident_date))}</b>${x.opord ? ` · OPORD ${esc(x.opord)}` : ""} · ${esc(x.reason || "")}${x.action ? ` · ${esc(x.action)}` : ""}</p>`).join("")}` : ""}
       ${sens ? `<h4>Observations</h4>${notes.slice(0, 4).map((x) => `<p class="mt-li"><b>${esc(fmtDay(x.created_at.slice(0, 10)))}</b> <span class="mut">${esc(x.source || "")}</span><br>${esc(x.body)}</p>`).join("")}${notes.length > 4 ? `<p class="mut small">${notes.length - 4} more on the full profile.</p>` : ""}
         <form class="mt-obs" data-obs="${c.id}"><textarea name="body" required placeholder="Add an observation. Staff can read it; the cadet can't." aria-label="New observation"></textarea><div><button class="btn small primary">Save observation</button> <span class="mt-ok mut small"></span></div></form>` : ""}`;
   },
@@ -609,8 +611,8 @@ const DRAWERS = {
       const names = `<div data-list>${l.map((c) => { const r = X.A[e.id + "|" + c.id]; return nb(X, c, r && r.note ? ` <small>${esc(r.note)}</small>` : ""); }).join("")}</div>`;
       return open ? `<h4><i class="sw ${cls}"></i>${label} <span class="mut">${l.length}</span></h4>${names}` : `<details class="mt-more"><summary><i class="sw ${cls}"></i>${label} <span class="mut">${l.length}</span></summary>${names}</details>`;
     };
-    return `<p class="mt-eb">${esc(e.kind)} · ${esc(fmtDayY(e.event_date))}${e.counts ? "" : " · not counted"}</p><h3 class="nm">${esc(e.name)}</h3>
-      <p class="mt-acts"><a class="btn small" href="#/attendance/event/${e.id}" target="_blank" rel="noopener">Take or fix attendance &nearr;</a></p>
+    return `<h3 class="nm">${esc(e.name)}</h3><p class="mt-eb">${esc(e.kind)} · ${esc(fmtDayY(e.event_date))}${e.counts ? "" : " · not counted"}</p>
+      <p class="mt-acts"><a class="btn small" href="#/attendance/event/${e.id}" target="_blank" rel="noopener">Take or fix attendance${icon("ext")}</a></p>
       ${tiles([["Attended", s.pct == null ? "—" : pct(s.pct), `${s.att} of ${s.cs.length}`, s.pct != null && s.pct < X.s.attendance_goal], ["Unexcused", String(s.unx), "", s.unx > 0], ["Excused", String(s.g.excused.length), s.g.pending.length ? `${s.g.pending.length} pending` : ""]])}
       ${grp("unexcused", "Unexcused", "a-u")}${grp("pending", "Pending", "a-pe")}${grp("excused", "Excused", "a-e")}${grp("late", "Late", "a-l")}${grp("none", "Not marked yet", "none")}${grp("present", "Present", "a-p", false)}`;
   },
@@ -622,7 +624,7 @@ const DRAWERS = {
     const s = ev ? evStats(X, ev) : null;
     const su = oe.signup ? counts[oe.id] || { n: 0 } : null;
     const row = (l, x) => (x ? `<div><span>${l}</span><p>${esc(x)}</p></div>` : "");
-    return `<p class="mt-eb">${esc(oe.kind)} · ${oe.mandatory ? "Mandatory" : "Voluntary"}</p><h3 class="nm">${esc(oe.name)}</h3>
+    return `<h3 class="nm">${esc(oe.name)}</h3><p class="mt-eb">${esc(oe.kind)} · ${oe.mandatory ? "Mandatory" : "Voluntary"}</p>
       <div class="mt-kv">${row("When", [fmtDayY(oe.event_date), oe.time_text].filter(Boolean).join(" · "))}${row("Where", [oe.location, oe.address].filter(Boolean).join(", "))}${row("Uniform", oe.uod)}
         ${su ? `<div><span>Sign-ups</span><p>${su.n}${oe.signup_cap ? ` of ${oe.signup_cap}` : ""} signed up</p></div>` : ""}
         ${row("Background", d.background)}${row("References", d.refs)}${row("SOB", d.sob)}${row("Admin", d.admin)}${row("Point of contact", d.contact)}</div>
@@ -634,14 +636,14 @@ const DRAWERS = {
     const it = items.find((i) => i.code === v.id);
     const pool = v.mode === "week" ? sensEvals(X).filter((e) => e.eval_date >= ws && e.eval_date <= X.we) : Object.values(latestColors(sensEvals(X), items, evalWindow(X, v.mode))).map((x) => x.ev);
     const hit = pool.filter((e) => ["yellow", "red"].includes((e.scores || {})[v.id])).sort(by((e) => (e.scores[v.id] === "red" ? "0" : "1") + X.C[e.cadet_id].last_name));
-    return `<p class="mt-eb">${it && it.kind === "sob" ? "SOB" : "Trait"} · ${v.mode === "week" ? "dated this week" : "latest to date"}</p><h3 class="nm">${esc(it ? (it.kind === "sob" ? `${it.code} ${it.label}` : it.label) : v.id)}</h3><p class="mt-sub">${plural(hit.length, "cadet")} below green</p>
+    return `<h3 class="nm">${esc(it ? (it.kind === "sob" ? `${it.code} ${it.label}` : it.label) : v.id)}</h3><p class="mt-eb">${it && it.kind === "sob" ? "SOB" : "Trait"} · ${v.mode === "week" ? "dated this week" : "latest to date"}</p><p class="mt-sub">${plural(hit.length, "cadet")} below green</p>
       <div data-list>${hit.map((e) => { const c = X.C[e.cadet_id], r = e.scores[v.id], cm = (e.comments || {})[v.id]; return `<div class="mt-ec" style="--c:${r === "red" ? "var(--red)" : "#E2A400"}"><p>${nb(X, c)} <span class="chip ${RATING[r].cls}">${RATING[r].label}</span> <span class="mut small">${esc(fmtDay(e.eval_date))} · ${esc(e.event_label || "")}</span></p>${cm ? `<p>${esc(cm)}</p>` : ""}</div>`; }).join("") || none("Nobody.")}</div>`;
   },
 
   insp(X, v) {
     const I = inspData(X), pool = I.scope === "week" ? I.wk : I.term;
     const hit = pool.filter((i) => (v.id === "Knowledge question" ? i.missed > 0 : (i.marks || []).includes(v.id))).sort(by((i) => X.C[i.cadet_id].last_name + i.inspection_date));
-    return `<p class="mt-eb">Inspection discrepancy · ${I.scope === "week" ? "this week" : "this semester"}</p><h3 class="nm">${esc(v.id === "Knowledge question" ? "Knowledge questions missed" : v.id)}</h3><p class="mt-sub">${plural(hit.length, "inspection")}</p>
+    return `<h3 class="nm">${esc(v.id === "Knowledge question" ? "Knowledge questions missed" : v.id)}</h3><p class="mt-eb">Inspection discrepancy · ${I.scope === "week" ? "this week" : "this semester"}</p><p class="mt-sub">${plural(hit.length, "inspection")}</p>
       <div data-list>${hit.map((i) => `<div class="mt-ec" style="--c:${i.passed ? "#E2A400" : "var(--red)"}"><p>${nb(X, X.C[i.cadet_id])} ${resultPill(i)} <span class="mut small">${esc(fmtDay(i.inspection_date))} · ${esc(i.event_label || "")} · ${esc(uniformName(i.uniform))}</span></p>${i.comments ? `<p>${esc(i.comments)}</p>` : ""}</div>`).join("") || none("Nobody.")}</div>`;
   },
 
@@ -649,7 +651,7 @@ const DRAWERS = {
     const b = bins(X.s)[v.id];
     const P = pfaSummary(X.cad, pfraTests(X), T("pfa_results"));
     const l = X.cad.filter((c) => b.has(P.by[c.id].latest)).sort(by((c) => (P.by[c.id].latest ?? -1)));
-    return `<p class="mt-eb">PFRA · latest score</p><h3 class="nm">${esc(b.label === "None" ? "No complete score" : b.label)}</h3><p class="mt-sub">${plural(l.length, "cadet")}</p>
+    return `<h3 class="nm">${esc(b.label === "None" ? "No complete score" : b.label)}</h3><p class="mt-eb">PFRA · latest score</p><p class="mt-sub">${plural(l.length, "cadet")}</p>
       <div data-list>${l.map((c) => nb(X, c, P.by[c.id].latest != null ? ` <small>${fs(P.by[c.id].latest)}${P.by[c.id].delta ? ` · ${signed(P.by[c.id].delta)}` : ""}</small>` : "")).join("") || none("Nobody.")}</div>`;
   },
 };

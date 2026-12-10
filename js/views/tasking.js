@@ -1,7 +1,8 @@
 // One tasking: its routing slip, what's needed from you right now, the details (or the RFF itself), and the log.
 import { sb, S, T, need, stale, ok, isCadre, defaultDet } from "../lib/data.js";
 import { esc, by, fmtDay, fmtWhen, plural, toast } from "../lib/util.js";
-import { eyebrow, menu, mi, confirmDialog } from "../lib/ui.js";
+import { menu, mi, confirmDialog } from "../lib/ui.js";
+import { icon } from "../lib/icons.js";
 import { linkify, safeUrl } from "../lib/portal.js";
 import { logOf, curStep, myAssignment, isMine, isOpen, myTurn, statusPill, dueText, slip, act, KIND_LABEL, stepWho, pendingAccept, whoText, meCid, changed, submitPlan, jobsSetup } from "../lib/jobs.js";
 import { taskDialog, doAction } from "../lib/taskform.js";
@@ -13,7 +14,7 @@ export async function render(el, r) {
   await need("org_positions", "det_settings", "taskings", "tasking_log");
   if (S.missing.jobs) return jobsSetup(el, "Tasking");
   const t = T("taskings").find((x) => x.id === r.args[0]);
-  if (!t) { el.innerHTML = `<div class="panel empty" style="margin-top:30px">That tasking isn't here, or it isn't shared with you. <a href="#/jobs">Back to My jobs</a></div>`; return; }
+  if (!t) { el.innerHTML = `<div class="panel empty" style="margin-top:30px">That tasking isn't here, or it isn't shared with you. <a href="#/todo">Back to My to-do</a></div>`; return; }
   const redraw = () => render(el, r);
   const owner = isMine(t), cadre = isCadre(), boss = owner || cadre;
   const log = logOf(t.id).sort(by((l) => l.at));
@@ -26,20 +27,20 @@ export async function render(el, r) {
     ["draft", "cancelled"].includes(t.status) || cadre ? "<hr>" + mi('data-x="delete"', "Delete for good", { danger: true }) : "",
   ].join("") : "";
 
-  el.innerHTML = `<div class="ph tg-ph"><div>${eyebrow(KIND_LABEL[t.kind], t.from_title ? `From ${t.from_title}` : "")}
+  el.innerHTML = `<div class="ph tg-ph"><div>
       <h1 class="tg-h1">${esc(t.title)}</h1>
-      <p class="tg-sub">${statusPill(t)} ${dueText(t)}<span>From <b>${esc(t.from_name || "")}</b>${t.created_at ? ` · ${esc(fmtDay(t.created_at.slice(0, 10)))}` : ""}</span>${!rff && t.assignees.length ? `<span>To <b>${esc(whoText(t))}</b></span>` : ""}</p></div>
-      <div class="toolbar no-print" style="margin:0"><a class="btn" href="${rff ? "#/rff" : "#/jobs"}">&larr; ${rff ? "All RFFs" : "My jobs"}</a>${rff ? `<button class="btn" id="print">Print</button>` : ""}${menu("More", more)}</div></div>
+      <p class="tg-sub">${statusPill(t)} ${dueText(t)}<span>${esc(KIND_LABEL[t.kind])} from <b>${esc(t.from_name || "")}</b>${t.from_title ? `, ${esc(t.from_title)}` : ""}${t.created_at ? ` · ${esc(fmtDay(t.created_at.slice(0, 10)))}` : ""}</span>${!rff && t.assignees.length ? `<span>To <b>${esc(whoText(t))}</b></span>` : ""}</p></div>
+      <div class="toolbar no-print" style="margin:0"><a class="btn" href="${rff ? "#/rff" : "#/todo"}">${icon("back")}${rff ? "All RFFs" : "My to-do"}</a>${rff ? `<button class="btn" id="print">Print</button>` : ""}${menu("More", more)}</div></div>
     <div class="tg-top"><div class="panel tg-slip no-print">${slip(t)}</div>
     ${nowBox(t)}</div>
     <div class="tg">
       <div class="tg-main">
         ${rff ? rffDoc(t, { marks: true }) : `<div class="panel"><h2>The tasking</h2>
           ${t.details ? `<div class="tg-d">${linkify(t.details)}</div>` : `<p class="mut">No details written.</p>`}
-          ${t.link ? `<p class="tg-link"><a class="btn" href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">Open the work &#8599;</a><span class="mut small">${esc(t.link)}</span></p>` : ""}
+          ${t.link ? `<p class="tg-link"><a class="btn" href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">Open the work${icon("ext")}</a><span class="mut small">${esc(t.link)}</span></p>` : ""}
           <dl class="tg-f">${t.due ? `<dt>Suspense</dt><dd>${esc(fmtDay(t.due))}</dd>` : ""}
             <dt>Assigned to</dt><dd><ul class="tg-ppl">${t.assignees.map((a) => `<li><b>${esc(a.label)}</b>${a.accepted_at ? `<span class="tag good">Accepted ${esc(fmtDay(a.accepted_at.slice(0, 10)))}</span>` : a.declined_at ? `<span class="tag bad">Declined</span>` : `<span class="tag warn">Not accepted yet</span>`}</li>`).join("")}</ul></dd>
-            <dt>Greenlights</dt><dd>${t.route.length ? t.route.map((s) => esc(s.label)).join(" &rarr; ") : "None: it's done when it's submitted."}</dd></dl></div>`}
+            <dt>Greenlights</dt><dd>${t.route.length ? t.route.map((s) => esc(s.label)).join(icon("chev", "sep")) : "None: it's done when it's submitted."}</dd></dl></div>`}
       </div>
       <aside class="tg-side no-print">
         ${rff ? `<div class="panel"><h2>People on it · ${t.assignees.length}</h2>${t.assignees.length ? `<ul class="tg-ppl">${t.assignees.map((a) => `<li><b>${esc(a.label)}</b>${a.accepted_at ? `<span class="tag good">Accepted</span>` : a.declined_at ? `<span class="tag bad">Declined</span>` : `<span class="tag warn">${t.status === "draft" ? "Not sent yet" : "Not yet"}</span>`}</li>`).join("")}</ul>` : `<p class="mut">No one named on the roster yet.</p>`}</div>` : ""}
@@ -62,7 +63,7 @@ export async function render(el, r) {
     if (x === "edit") { if (rff) location.hash = `#/rff/edit/${t.id}`; else if (await taskDialog(defaultDet(), t)) redraw(); return; }
     if (x === "cancel" || x === "reopen") { if (await doAction(t, x)) redraw(); return; }
     if (x === "delete" && (await confirmDialog("Delete this for good?", `“${esc(t.title)}” and its activity are deleted for everyone. This can't be undone. To keep a record, cancel it instead.`, "Delete for good"))) {
-      try { ok(await sb.from("taskings").delete().eq("id", t.id)); stale("taskings", "tasking_log"); await need("taskings", "tasking_log"); changed(); toast("Deleted."); location.hash = rff ? "#/rff" : "#/jobs"; } catch (y) { toast(y.message, "err"); }
+      try { ok(await sb.from("taskings").delete().eq("id", t.id)); stale("taskings", "tasking_log"); await need("taskings", "tasking_log"); changed(); toast("Deleted."); location.hash = rff ? "#/rff" : "#/todo"; } catch (y) { toast(y.message, "err"); }
     }
   }));
 }

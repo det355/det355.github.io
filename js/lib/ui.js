@@ -1,22 +1,17 @@
 // Shared page pieces: headers, cadet filters, dialogs, exports.
 import { esc, toCSV, download, AS_LEVELS, uniq } from "./util.js";
 import { S, detName, multiDet } from "./data.js";
+import { icon } from "./icons.js";
 
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const eyebrow = (...extra) => {
-  const d = new Date();
-  const scope = S.det === "all" ? "All detachments" : detName(Number(S.det)) || (S.me ? detName(S.me.detachment_id) : "");
-  return `<div class="eyebrow">${[scope, `${String(d.getDate()).padStart(2, "0")} ${MON[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, ...extra].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("")}</div>`;
-};
 // Page header: title, one short line, actions on the right. Longer explanations go in `help`,
 // a "How this works" note that stays closed until someone wants it.
 export const pageHead = (title, sub, right = "", help = "") =>
-  `<div class="ph"><div>${eyebrow()}<h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ""}${help ? `<details class="ph-help"><summary>How this works</summary><div>${help}</div></details>` : ""}</div>${right ? `<div class="toolbar" style="margin:0">${right}</div>` : ""}</div>`;
+  `<div class="ph"><div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ""}${help ? `<details class="ph-help"><summary>${icon("help")}How this works</summary><div>${help}</div></details>` : ""}</div>${right ? `<div class="toolbar" style="margin:0">${right}</div>` : ""}</div>`;
 
 // A dropdown for the less-used actions on a page, so each page shows one or two buttons.
 // items: menu entries from mi() (and "<hr>" between groups). Handlers attach to the entries as usual.
 export const menu = (label, items, { align = "right", primary = false } = {}) =>
-  items ? `<details class="dd no-print"><summary class="btn${primary ? " primary" : ""}">${label}<i class="dd-c" aria-hidden="true"></i></summary><div class="dd-m${align === "left" ? " l" : ""}" role="menu">${items}</div></details>` : "";
+  items ? `<details class="dd no-print"><summary class="btn${primary ? " primary" : ""}">${label}${icon("chevd", "dd-c")}</summary><div class="dd-m${align === "left" ? " l" : ""}" role="menu">${items}</div></details>` : "";
 export const mi = (attrs, label, { danger = false, href = "" } = {}) =>
   href ? `<a role="menuitem" class="dd-i${danger ? " danger" : ""}" href="${href}" ${attrs}>${label}</a>`
     : `<button type="button" role="menuitem" class="dd-i${danger ? " danger" : ""}" ${attrs}>${label}</button>`;

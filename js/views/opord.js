@@ -1,9 +1,10 @@
-// OPORDs: A3 types the week's order here. Publishing shows it on This week, opens sign-ups and makes the
+// OPORDs: A3 types the week's order here. Publishing shows it on Today and This week, opens sign-ups and makes the
 // attendance events. The document view prints (or saves as PDF) in the detachment's OPORD layout.
 import { sb, S, need, stale, T, ok, isStaff, defaultDet } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, parseDay, by, plural } from "../lib/util.js";
 import { pageHead, confirmDialog, menu, mi } from "../lib/ui.js";
 import { DOW, opordsOf, opordFor, opordOf, eventsOf, kindOf, signupCounts, signupBox, wireSignups, linkify, safeUrl, portalSetup } from "../lib/portal.js";
+import { icon } from "../lib/icons.js";
 
 const LONG_MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LONG_DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -83,7 +84,7 @@ async function docView(el, o) {
   const sus = evs.filter((e) => e.signup);
   if (isStaff() && sus.length) { stale("signups"); await need("signups"); }
   const names = (e) => T("signups").filter((s) => s.opord_event_id === e.id).sort(by((s) => s.created_at));
-  el.innerHTML = `<div class="toolbar no-print" style="padding-top:22px"><a class="btn" href="#/opord">&larr; All OPORDs</a><span class="sp"></span>
+  el.innerHTML = `<div class="toolbar no-print" style="padding-top:22px"><a class="btn" href="#/opord">${icon("back")}All OPORDs</a><span class="sp"></span>
       ${isStaff() ? `${o.published ? `<span class="tag good">Published${o.published_at ? " " + esc(fmtDay(o.published_at.slice(0, 10))) : ""}</span>` : `<span class="tag warn">Draft: only staff see it</span>`}
         ${menu("More", (o.published ? mi('id="unpub"', "Unpublish (back to a draft)") : "") + mi('id="del"', "Delete this OPORD", { danger: true }))}
         <a class="btn" href="#/opord/${o.id}/edit">Edit</a>${o.published ? "" : `<button class="btn primary" id="pub">Publish</button>`}` : ""}
@@ -173,7 +174,7 @@ function editor(el, o, weekArg) {
       <div class="ee-h"><span class="ee-no">${i + 1}</span><input type="text" data-k="name" class="ee-n" value="${esc(e.name)}" placeholder="Event name: PT 9.1, LLAB 9, Extra Drill" maxlength="80" aria-label="Event name">
         <select data-k="kind" aria-label="Type">${["PT", "LLAB", "Other"].map((k) => `<option value="${k}"${e.kind === k ? " selected" : ""}>${k}</option>`).join("")}</select>
         <select data-k="mandatory" aria-label="Mandatory or voluntary"><option value="1"${e.mandatory ? " selected" : ""}>Mandatory PMT</option><option value="0"${e.mandatory ? "" : " selected"}>Voluntary PMT</option></select>
-        <span class="ee-a"><button type="button" data-mv="-1" title="Move up" aria-label="Move up"${i ? "" : " disabled"}>&uarr;</button><button type="button" data-mv="1" title="Move down" aria-label="Move down"${i < st.evs.length - 1 ? "" : " disabled"}>&darr;</button><button type="button" data-rm title="Remove" aria-label="Remove">&times;</button></span></div>
+        <span class="ee-a"><button type="button" data-mv="-1" title="Move up" aria-label="Move up"${i ? "" : " disabled"}>${icon("chevu")}</button><button type="button" data-mv="1" title="Move down" aria-label="Move down"${i < st.evs.length - 1 ? "" : " disabled"}>${icon("chevd")}</button><button type="button" data-rm title="Remove" aria-label="Remove">${icon("x")}</button></span></div>
       <div class="form ee-f">
         <label class="f">Date<input type="date" data-k="event_date" value="${e.event_date || ""}"></label>
         <label class="f">Time<input type="text" data-k="time_text" value="${esc(e.time_text || "")}" placeholder="0630-0730" maxlength="40"></label>
@@ -188,7 +189,7 @@ function editor(el, o, weekArg) {
   const draw = () => {
     const s = sched(st.o.week_start);
     const missing = s.filter((x) => !st.evs.some((e) => e.name.trim().toLowerCase() === x.name.trim().toLowerCase() && e.event_date === x.event_date));
-    el.innerHTML = pageHead(o ? `Edit OPORD ${st.o.number}` : `Write OPORD ${st.o.number}`, `Type it once: cadets read it on This week and sign up there, and Print makes the OPORD document. ${o ? "" : "It starts from the master schedule, with times and places from the last OPORD."}`,
+    el.innerHTML = pageHead(o ? `Edit OPORD ${st.o.number}` : `Write OPORD ${st.o.number}`, `Type it once: cadets read it on Today and This week and sign up there, and Print makes the OPORD document. ${o ? "" : "It starts from the master schedule, with times and places from the last OPORD."}`,
       `<a class="btn" href="${o ? `#/opord/${o.id}` : "#/opord"}">Cancel</a>`) + `
     <form id="of" autocomplete="off">
       <div class="panel section"><h2>The order</h2><div class="form">
@@ -202,7 +203,7 @@ function editor(el, o, weekArg) {
       </div></div>
       <div class="panel section"><h2>Events · ${st.evs.length}</h2>
         <div class="ees">${st.evs.map(evHTML).join("") || `<p class="mut">No events yet.</p>`}</div>
-        <div class="toolbar" style="margin:14px 0 0"><button type="button" class="btn" id="addEv">+ Add event</button>${missing.length ? `<button type="button" class="btn" id="fill">+ Add ${plural(missing.length, "event")} from the master schedule</button>` : ""}</div></div>
+        <div class="toolbar" style="margin:14px 0 0"><button type="button" class="btn" id="addEv">${icon("plus")}Add event</button>${missing.length ? `<button type="button" class="btn" id="fill">+ Add ${plural(missing.length, "event")} from the master schedule</button>` : ""}</div></div>
       <div class="savebar"><span class="st" id="st">${o ? (o.published ? "Published. Saving updates what cadets see." : "Draft. Only staff can see it.") : "Not saved yet."}</span><span class="sp" style="flex:1"></span>
         <button type="submit" class="btn" data-pub="0">Save${o && o.published ? "" : " draft"}</button>${o && o.published ? "" : `<button type="submit" class="btn primary" data-pub="1">Save and publish</button>`}</div>
     </form>`;

@@ -4,6 +4,7 @@ import { sb, S, need, stale, T, ok, isStaff, defaultDet } from "../lib/data.js";
 import { esc, toast, uniq } from "../lib/util.js";
 import { pageHead, editDialog, confirmDialog } from "../lib/ui.js";
 import { audTags, audiencePicker, wireAudience, readAud, portalSetup, safeUrl } from "../lib/portal.js";
+import { icon } from "../lib/icons.js";
 
 let q = "";
 
@@ -20,7 +21,7 @@ export async function render(el) {
     const kindOf = (u) => (/docs\.google\.com\/spreadsheets/.test(u) ? "Sheet" : /docs\.google\.com\/document/.test(u) ? "Doc" : /docs\.google\.com\/presentation/.test(u) ? "Slides" : /forms\.gle|docs\.google\.com\/forms/.test(u) ? "Form" : /drive\.google\.com/.test(u) ? "Drive" : /\.pdf(\?|$)/i.test(u) ? "PDF" : "Link");
     el.querySelector("#rb").innerHTML = cats.length ? cats.map((c) => `<section class="res-cat"><h2>${esc(c)}</h2><div class="res-grid">
       ${list.filter((r) => r.category === c).sort((a, b) => a.sort - b.sort || a.title.localeCompare(b.title)).map((r) => `<div class="res">
-        <a class="res-a" href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener"><span class="res-k">${kindOf(r.url)}</span><b>${esc(r.title)}</b>${r.note ? `<span class="res-n">${esc(r.note)}</span>` : ""}<span class="res-h">${esc(host(r.url))} &nearr;</span></a>
+        <a class="res-a" href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener"><span class="res-k">${kindOf(r.url)}</span><b>${esc(r.title)}</b>${r.note ? `<span class="res-n">${esc(r.note)}</span>` : ""}<span class="res-h">${esc(host(r.url))}${icon("ext")}</span></a>
         ${isStaff() ? `<div class="res-s">${audTags(r.audience)}<span class="sp"></span><button class="btn small" data-ed="${r.id}">Edit</button></div>` : ""}</div>`).join("")}</div></section>`).join("")
       : `<div class="panel empty">${all.length ? "Nothing matches." : isStaff() ? "No links yet. Click <b>Add a link</b> to post the cadet guide, knowledge sheets, sign-up sheets and forms." : "No links posted yet."}</div>`;
     el.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => dialog(det, all.find((r) => r.id === b.dataset.ed))));

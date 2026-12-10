@@ -50,7 +50,7 @@ export async function render(el, r) {
       </nav>
       <select id="po" class="poam-sel" aria-label="Office"><option value="">Whole wing</option>${offices.map((n) => `<option value="${n.id}"${off === n.id ? " selected" : ""}>${" ".repeat(dep(n))}${esc(n.title)}</option>`).join("")}</select>
       <div class="poam-b">
-        <div class="poam-h"><div><span class="lbl">${who ? "Taskings for" : "POAM"}</span><h2 class="poam-name">${esc(name)}</h2>
+        <div class="poam-h"><div><h2 class="poam-name">${who ? "Taskings for " : ""}${esc(name)}</h2>
           ${node ? `<p class="mut small">${esc(node.holders.map((h) => h.label).join(", ") || "Open")}${node.kids.length ? ` · with the ${plural(members.get(node.id).size, "person", "people")} under it` : ""}</p>` : ""}
           ${who ? `<p class="small"><a href="#/poam">Show every office</a></p>` : ""}</div>
           <div class="poam-k"><span><b>${scope.filter(isOpen).length}</b> open</span><span class="${late ? "bad" : ""}"><b>${late}</b> late</span><span><b>${scope.filter((t) => t.status === "in_review").length}</b> in review</span><span><b>${scope.filter((t) => t.status === "approved").length}</b> approved</span></div></div>

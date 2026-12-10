@@ -26,8 +26,8 @@ export async function render(el) {
   const insp = T("inspections").filter((i) => i.cadet_id === c.id && inT(i.inspection_date)).sort(by((i) => i.inspection_date + i.created_at)).reverse();
   const disc = T("discipline").filter((d) => d.cadet_id === c.id).sort(by((d) => d.incident_date + d.created_at)).reverse();
 
-  el.innerHTML = `<header class="prof-h"><div><div class="eyebrow"><span>My record</span><span>${esc(term.name)}</span></div><h1>${esc(c.last_name)}${c.first_name ? `, ${esc(c.first_name)}` : ""}</h1>
-      <div class="sub">${[c.as_level, c.tier, c.flight, c.squadron, c.directorate].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` · ${statusTag(c)}` : ""}</div></div>
+  el.innerHTML = `<header class="prof-h"><div><h1>${esc(c.last_name)}${c.first_name ? `, ${esc(c.first_name)}` : ""}</h1>
+      <div class="sub">${["My record", term.name, c.as_level, c.tier, c.flight, c.squadron, c.directorate].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` · ${statusTag(c)}` : ""}</div></div>
     <div class="keys"><div><span>PT attendance</span><b class="${cls(st.PT.pct)}">${pct(st.PT.pct)}</b></div><div><span>LLAB attendance</span><b class="${cls(st.LLAB.pct)}">${pct(st.LLAB.pct)}</b></div>
       <div><span>Unexcused</span><b class="${st.PT.unx + st.LLAB.unx ? "neg" : ""}">${st.PT.unx + st.LLAB.unx}</b></div><div><span>Latest PFRA</span><b class="${p.latest != null && p.latest < s.pfa_pass ? "neg" : ""}">${p.latest == null ? "None" : fs(p.latest)}</b></div>
       <div><span>Latest inspection</span><b class="${insp.length && !insp[0].passed ? "neg" : ""}">${insp.length ? `${fs(+insp[0].score)}` : "None"}</b></div></div></header>

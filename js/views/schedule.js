@@ -5,6 +5,7 @@ import { pageHead, confirmDialog, editDialog, exportRows, readWorkbook, menu, mi
 import { parseSchedule } from "../lib/schedparse.js";
 import { CONFIG } from "../config.js";
 import { newSemester } from "./admin.js";
+import { icon } from "../lib/icons.js";
 
 let termRef = null; // a date inside the semester on screen (null = the current one)
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -46,9 +47,9 @@ export async function render(el) {
         return `<section class="op${cls}" data-op="${g.opord ?? ""}">
           <div class="op-n"><small>${g.opord != null ? "OPORD" : "No OPORD"}</small><b>${g.opord != null ? String(g.opord).padStart(2, "0") : "—"}</b><small>${ws ? `${esc(fmtDay(ws))} to ${esc(fmtDay(addDays(ws, 6)))}` : "No dates yet"}${cls === " now" ? `<br><span class="op-now">This week</span>` : ""}</small></div>
           <div class="op-rows">${g.list.map(row).join("")}
-            <button type="button" class="op-add" data-add="${g.opord ?? ""}">+ Add event${g.opord != null ? ` to OPORD ${g.opord}` : ""}</button></div></section>`;
+            <button type="button" class="op-add" data-add="${g.opord ?? ""}">${icon("plus")}Add event${g.opord != null ? ` to OPORD ${g.opord}` : ""}</button></div></section>`;
       }).join("") : `<div class="panel empty">Nothing on the ${esc(v.name)} schedule yet. Click <b>Add OPORD</b> to start with OPORD 1, or upload your master schedule spreadsheet.</div>`}</div>
-      ${gs.length ? `<p style="margin-top:14px"><button class="btn" id="newOp2">+ Add OPORD ${nextOp()}</button></p>` : ""}`;
+      ${gs.length ? `<p style="margin-top:14px"><button class="btn" id="newOp2">${icon("plus")}Add OPORD ${nextOp()}</button></p>` : ""}`;
     wire();
     if (focusId) { const i = el.querySelector(`[data-id="${focusId}"] input.nm`); if (i) { i.focus(); i.scrollIntoView({ block: "nearest" }); } }
   };
@@ -57,7 +58,7 @@ export async function render(el) {
       <input type="date" class="dt" value="${x.event_date || ""}" aria-label="Date">
       <input type="text" class="nm" value="${esc(x.name)}" placeholder="Event" maxlength="120" aria-label="Event">
       <label class="opn" title="OPORD number">OPORD<input type="number" class="opi" min="0" max="99" value="${x.opord ?? ""}" aria-label="OPORD number"></label>
-      <button type="button" class="del" title="Remove" aria-label="Remove">×</button></div>`;
+      <button type="button" class="del" title="Remove" aria-label="Remove">${icon("x")}</button></div>`;
   // Cadets see the schedule without the editing.
   const readOnly = (gs, ts, v, now) => {
     const picker = ts.length > 1 ? `<select id="term" aria-label="Semester">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === v.start ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : "";

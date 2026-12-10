@@ -2,6 +2,7 @@ import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, setti
 import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural, parseDay } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, menu, mi } from "../lib/ui.js";
 import { ATT, ATT_ORDER, ATTENDED, attendanceStats, attKey, eventApplies, ladderAction } from "../lib/calc.js";
+import { icon } from "../lib/icons.js";
 
 const st = { q: "", as: "", tier: "", school: "" };
 let tab = "events", asOf = today(), termRef = null; // termRef: a date inside the semester being viewed (null = the current one)
@@ -139,12 +140,12 @@ function eventView(el, id) {
     const base = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
     const list = applyFilter(base, fst).sort(by((c) => (c.school || "~") + "|" + c.last_name));
     const counts = {}; base.forEach((c) => { const a = A[ev.id + "|" + c.id]; const k = a ? a.status : "unmarked"; counts[k] = (counts[k] || 0) + 1; });
-    el.innerHTML = `<div class="ph"><div><p style="margin:0"><a href="#/attendance">Attendance</a></p><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}. Tap a status to save it right away.</p></div></div>
+    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}. Tap a status to save it right away.</p></div><div class="toolbar" style="margin:0"><a class="btn" href="#/attendance">${icon("back")}Attendance</a></div></div>
       <div class="facts">${["unmarked", ...ATT_ORDER].filter((k) => counts[k]).map((k) => `<div class="fact${k === "unexcused" ? " bad" : ""}"><div class="v">${counts[k]}</div><div class="l">${k === "unmarked" ? "Not marked yet" : `<i class="sw ${ATT[k].cls}"></i>${ATT[k].label}`}</div></div>`).join("")}</div>
       ${filterBar(base, fst, `<span class="sp"></span><button class="btn" id="allP">Mark everyone not marked as Present</button>`)}
       <div class="panel tablewrap"><table class="t"><thead><tr><th>Cadet</th><th>AS</th><th>School</th><th>Status</th><th>Note</th></tr></thead><tbody>
       ${list.map((c) => { const a = A[ev.id + "|" + c.id]; return `<tr><td>${nameCell(c)}</td><td>${asTag(c)}</td><td>${esc(c.school || "")}</td>
-        <td><div class="stat-row" role="group" aria-label="Status for ${esc(c.last_name)}">${ATT_ORDER.map((k) => `<button type="button" data-c="${c.id}" data-s="${k}" aria-pressed="${a && a.status === k}" class="${a && a.status === k ? ATT[k].cls : ""}" title="${ATT[k].label}">${ATT[k].short}</button>`).join("")}${a ? `<button type="button" data-c="${c.id}" data-s="" title="Clear">×</button>` : ""}</div></td>
+        <td><div class="stat-row" role="group" aria-label="Status for ${esc(c.last_name)}">${ATT_ORDER.map((k) => `<button type="button" data-c="${c.id}" data-s="${k}" aria-pressed="${a && a.status === k}" class="${a && a.status === k ? ATT[k].cls : ""}" title="${ATT[k].label}">${ATT[k].short}</button>`).join("")}${a ? `<button type="button" data-c="${c.id}" data-s="" title="Clear" aria-label="Clear">${icon("x")}</button>` : ""}</div></td>
         <td><input type="text" data-note="${c.id}" value="${esc(a ? a.note || "" : "")}" placeholder="optional" ${a ? "" : "disabled"} style="width:100%;min-width:120px"></td></tr>`; }).join("")}
       </tbody></table>${list.length ? "" : `<div class="empty">No cadets match.</div>`}</div>
       <p class="legend">${ATT_ORDER.map((k) => `<span><span class="chip ${ATT[k].cls}">${ATT[k].short}</span> ${ATT[k].label}</span>`).join("")}</p>`;

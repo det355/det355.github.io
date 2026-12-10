@@ -122,7 +122,8 @@ export async function render(el, r) {
     if (idle) { box.innerHTML = ""; return; }
     const c = T("cadets").find((x) => x.id === cur.cadetId), U = UNIFORMS[cur.uniform];
     const hist = T("inspections").filter((i) => i.cadet_id === c.id && i.id !== cur.editId).sort(by((i) => i.inspection_date + i.created_at)).reverse().slice(0, 4);
-    box.innerHTML = `<header class="insp-h"><div><p class="insp-eb">${cur.editId ? "Editing" : "Inspecting"}${X.ev ? ` · ${esc(X.ev.name)}` : ""} · ${esc(fmtDay(st.date))}</p><h2>${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h2>
+    box.innerHTML = `<header class="insp-h"><div><h2>${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h2>
+        <p class="mut small">${esc([cur.editId ? "Editing" : "Inspecting", X.ev && X.ev.name, fmtDay(st.date)].filter(Boolean).join(" · "))}</p>
         <p class="mut small">${esc([c.as_level, c.flight && c.flight + " Flight", c.school].filter(Boolean).join(" · "))} · <a href="#/cadet/${c.id}">Profile</a></p></div>
         ${hist.length ? `<div class="insp-hist"><span>Before</span>${hist.map((i) => `<span title="${esc(fmtDay(i.inspection_date) + " · " + (i.event_label || "") + " · " + uniformName(i.uniform) + ": " + marksText(i))}">${resultPill(i)}<small>${esc(i.event_label || fmtDay(i.inspection_date))}</small></span>`).join("")}</div>` : ""}</header>
       <div class="seg insp-u" role="group" aria-label="Uniform">${UNIFORM_KEYS.map((u) => `<button type="button" data-uni="${u}" aria-pressed="${u === cur.uniform}">${esc(UNIFORMS[u].label)}</button>`).join("")}</div>
