@@ -20,7 +20,7 @@ export async function render(el, r) {
     const top = withScore.filter((c) => P.by[c.id].latest >= cut.top);
     const avg = withScore.length ? withScore.reduce((a, c) => a + P.by[c.id].latest, 0) / withScore.length : null;
     const tabs = [["chart", "Chart"], ["table", "All scores"], ["tests", "Tests"]];
-    el.innerHTML = pageHead("PFRA", `Each cadet's latest complete score and the change since their first.`,
+    el.innerHTML = pageHead("Fitness (PFRA)", `Physical Fitness Readiness Assessment: each cadet's latest complete score and the change since their first.`,
       `<span class="seg" role="group">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span><button class="btn primary" id="newTest">New test</button>`) +
       `<div class="facts"><div class="fact"><div class="v">${avg == null ? "n/a" : fs(avg)}</div><div class="l">Average latest score</div></div>
         <div class="fact bad"><div class="v">${below.length}</div><div class="l">Below ${fs(cut.pass)} or no score</div></div>

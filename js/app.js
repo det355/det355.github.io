@@ -44,7 +44,7 @@ const ROUTES = {
   staff: { mod: "dashboard", sec: "staff", label: "Overview", icon: "grid", kw: "staff dashboard" },
   attendance: { mod: "attendance", sec: "staff", label: "Attendance", icon: "att", kw: "pt llab take attendance excused" },
   evals: { mod: "evals", sec: "staff", label: "Evaluations", icon: "eval", kw: "feedback ratings" },
-  pfra: { mod: "pfra", sec: "staff", label: "PFRA", icon: "fit", kw: "fitness test pfa scores physical" },
+  pfra: { mod: "pfra", sec: "staff", label: "Fitness (PFRA)", icon: "fit", kw: "pfra physical fitness readiness assessment test pfa scores" },
   rankings: { mod: "rankings", sec: "staff", label: "Rankings", icon: "rank", kw: "rank order merit" },
   discipline: { mod: "discipline", sec: "staff", label: "Discipline", icon: "disc", kw: "loc conduct" },
   inspections: { mod: "inspections", sec: "staff", label: "Inspections", icon: "insp", kw: "uniform ocps blues" },

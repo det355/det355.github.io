@@ -19,7 +19,7 @@ const wireTerm = (el, redraw) => { const t = el.querySelector("#term"); if (t) t
 
 export async function render(el, r) {
   await need("cadets", "events", "attendance", "det_settings");
-  if (r.args[0] === "event" && r.args[1]) return eventView(el, r.args[1]);
+  if (r.args[0] === "event" && r.args[1]) return r.query.get("mode") === "checkin" ? checkinView(el, r.args[1]) : eventView(el, r.args[1]);
   tab = r.query.get("tab") || tab;
   const draw = () => {
     const tabs = [["events", "Events"], ["tracker", "Tracker"], ["ladder", "Unexcused ladder"]];
@@ -45,8 +45,7 @@ function eventsView(el) {
   const A = attKey(T("attendance"));
   const weeks = groupBy(evs, (e) => weekStart(e.event_date));
   const draw = () => {
-    el.innerHTML = `<div class="toolbar">${termPicker()}<span class="sp"></span>${menu("More", mi('id="addEv"', "Add one event") + mi("", "Import the attendance tracker", { href: "#/import" }))}<button class="btn primary" id="addWeek">Add a week of events</button></div>` +
-      (evs.length ? Object.entries(weeks).map(([ws, list]) => `<div class="panel section"><h2>${esc(fmtWeek(ws))}</h2><div class="tablewrap"><table class="t"><thead><tr><th>Date</th><th>Event</th><th>Type</th>${multiDet() ? "<th>Det</th>" : ""}<th class="num">Marked</th><th class="num">Attended</th><th class="num">Unexcused</th><th></th></tr></thead><tbody>
+    const week = ([ws, list]) => `<div class="panel section"><h2>${esc(fmtWeek(ws))}</h2><div class="tablewrap"><table class="t"><thead><tr><th>Date</th><th>Event</th><th>Type</th>${multiDet() ? "<th>Det</th>" : ""}<th class="num">Marked</th><th class="num">Attended</th><th class="num">Unexcused</th><th></th></tr></thead><tbody>
         ${list.map((ev) => {
           const cs = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
           const marks = cs.map((c) => A[ev.id + "|" + c.id]).filter(Boolean);
@@ -55,8 +54,14 @@ function eventsView(el) {
           const denom = marks.filter((a) => ATTENDED.has(a.status) || a.status === "unexcused").length;
           return `<tr data-href="#/attendance/event/${ev.id}" tabindex="0"><td class="nowrap">${esc(fmtDay(ev.event_date))}</td><td><b>${esc(ev.name)}</b>${ev.counts ? "" : ' <span class="tag">not counted</span>'}${ev.required_levels && ev.required_levels.length ? ` <span class="mut small">${esc(ev.required_levels.join(", "))}</span>` : ""}</td><td>${esc(ev.kind)}</td>${multiDet() ? `<td>${esc(detName(ev.detachment_id))}</td>` : ""}
             <td class="num">${marks.length} of ${cs.length}</td><td class="num">${denom ? pct(att / denom) : ""}</td><td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>
-            <td class="num nowrap"><a class="btn small${!marks.length && cs.length && ev.event_date <= today() ? " primary" : ""}" href="#/attendance/event/${ev.id}">${marks.length ? "Open" : "Take attendance"}</a> <button class="btn small" data-edit="${ev.id}">Edit</button></td></tr>`;
-        }).join("")}</tbody></table></div></div>`).join("")
+            <td class="num nowrap"><a class="btn small" href="#/attendance/event/${ev.id}">${marks.length ? "Open" : "Take attendance"}</a> <button class="btn small" data-edit="${ev.id}">Edit</button></td></tr>`;
+        }).join("")}</tbody></table></div></div>`;
+    const cutoff = addDays(weekStart(today()), -7);
+    let recent = Object.entries(weeks).filter(([ws]) => ws >= cutoff), earlier = Object.entries(weeks).filter(([ws]) => ws < cutoff);
+    if (!recent.length) [recent, earlier] = [earlier, []]; // a past semester: nothing to fold away
+    el.innerHTML = `<div class="toolbar">${termPicker()}<span class="sp"></span>${menu("More", mi('id="addEv"', "Add one event") + mi("", "Import the attendance tracker", { href: "#/import" }))}<button class="btn" id="addWeek">${icon("plus")}Add a week of events</button></div>` +
+      nextCard(evs, A) +
+      (evs.length ? recent.map(week).join("") + (earlier.length ? `<details class="panel fold at-old"><summary><h2>Earlier weeks</h2><span class="mut small">${plural(earlier.length, "week")}</span>${icon("chevd", "dd-c")}</summary>${earlier.map(week).join("")}</details>` : "")
         : `<div class="panel empty">No events yet. Add this week's PT and LLAB, or import the F2026 attendance tracker on the Import page.</div>`);
     el.querySelector("#addWeek").onclick = () => addWeekDialog().then((x) => x && rerender(el));
     wireTerm(el, () => rerender(el));
@@ -66,6 +71,20 @@ function eventsView(el) {
   draw();
 }
 const rerender = (el) => eventsView(el);
+
+// The event to take next: the latest one up to today that isn't fully marked, else the next one coming.
+function nextCard(evs, A) {
+  const td = today();
+  const left = (ev) => applicable(ev).filter((c) => c.status === "active" && !A[ev.id + "|" + c.id]).length;
+  const past = evs.filter((e) => e.event_date <= td && left(e)).sort(by((e) => e.event_date)).pop();
+  const ev = past || evs.filter((e) => e.event_date > td).sort(by((e) => e.event_date))[0];
+  if (!ev) return "";
+  const n = applicable(ev).filter((c) => c.status === "active").length, l = left(ev);
+  const when = ev.event_date === td ? "Today" : fmtDay(ev.event_date);
+  return `<section class="panel at-next"><div><h2>${past ? "Take next" : "Coming up"}: ${esc(ev.name)}</h2>
+      <p class="mut">${esc(when)} · ${plural(n, "cadet")} · ${l === n ? "nobody marked yet" : `${l} still to mark`}</p></div>
+    <div class="at-na"><a class="btn" href="#/attendance/event/${ev.id}?mode=checkin">Check-in mode</a><a class="btn primary" href="#/attendance/event/${ev.id}">Take attendance</a></div></section>`;
+}
 
 function nextWeekNumber() {
   // Counts within the current semester, so a new semester starts again at week 1.
@@ -140,7 +159,7 @@ function eventView(el, id) {
     const base = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
     const list = applyFilter(base, fst).sort(by((c) => (c.school || "~") + "|" + c.last_name));
     const counts = {}; base.forEach((c) => { const a = A[ev.id + "|" + c.id]; const k = a ? a.status : "unmarked"; counts[k] = (counts[k] || 0) + 1; });
-    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}. Tap a status to save it right away.</p></div><div class="toolbar" style="margin:0"><a class="btn" href="#/attendance">${icon("back")}Attendance</a></div></div>
+    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}. Tap a status to save it right away.</p></div><div class="toolbar" style="margin:0"><a class="btn" href="#/attendance">${icon("back")}Attendance</a><a class="btn" href="#/attendance/event/${ev.id}?mode=checkin">Check-in mode</a></div></div>
       <div class="facts">${["unmarked", ...ATT_ORDER].filter((k) => counts[k]).map((k) => `<div class="fact${k === "unexcused" ? " bad" : ""}"><div class="v">${counts[k]}</div><div class="l">${k === "unmarked" ? "Not marked yet" : `<i class="sw ${ATT[k].cls}"></i>${ATT[k].label}`}</div></div>`).join("")}</div>
       ${filterBar(base, fst, `<span class="sp"></span><button class="btn" id="allP">Mark everyone not marked as Present</button>`)}
       <div class="panel tablewrap"><table class="t"><thead><tr><th>Cadet</th><th>AS</th><th>School</th><th>Status</th><th>Note</th></tr></thead><tbody>
@@ -172,6 +191,40 @@ function eventView(el, id) {
         toast(`${plural(todo.length, "cadet")} marked present.`); draw();
       } catch (e) { toast(e.message, "err"); }
     };
+  };
+  draw();
+}
+// Check-in mode, for a phone at the door: tap a name and they're Present. Everything else is on the full sheet.
+const cst = { q: "", show: "todo" };
+function checkinView(el, id) {
+  const ev = T("events").find((e) => e.id === id);
+  if (!ev) { el.innerHTML = `<div class="panel empty">That event was not found. <a href="#/attendance">Back to attendance</a></div>`; return; }
+  const draw = () => {
+    const A = attKey(T("attendance"));
+    const base = applicable(ev).filter((c) => c.status === "active").sort(by((c) => c.last_name + "|" + c.first_name));
+    const q = cst.q.trim().toLowerCase();
+    const mark = (c) => A[ev.id + "|" + c.id];
+    const list = base.filter((c) => (cst.show === "all" || !mark(c)) && (!q || `${c.last_name} ${c.first_name}`.toLowerCase().includes(q)));
+    const done = base.filter(mark).length;
+    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>Check-in · ${esc(fmtDayY(ev.event_date))}. Tap a name to mark them Present.</p></div>
+        <div class="toolbar" style="margin:0"><a class="btn" href="#/attendance/event/${ev.id}">${icon("back")}Full sheet</a></div></div>
+      <div class="ci-top"><div class="ci-n"><b>${done}</b> of ${base.length} marked</div><div class="ci-bar" aria-hidden="true"><i style="width:${base.length ? (100 * done) / base.length : 0}%"></i></div></div>
+      <div class="toolbar ci-tools"><input type="search" id="ciq" placeholder="Find a name" value="${esc(cst.q)}" aria-label="Find a name">
+        <span class="seg" role="group" aria-label="Show">${[["todo", "Not marked"], ["all", "Everyone"]].map(([k, l]) => `<button data-show="${k}" aria-pressed="${cst.show === k}">${l}</button>`).join("")}</span></div>
+      <ul class="ci">${list.map((c) => { const a = mark(c); return `<li class="${a ? "on " + ATT[a.status].cls : ""}"><button type="button" data-ci="${c.id}"${a ? " disabled" : ""}><span class="nm"><b>${esc(c.last_name)}</b> ${esc(c.first_name || "")}</span>${asTag(c)}<span class="ci-s">${a ? ATT[a.status].label : "Tap for Present"}</span></button>${a ? `<button type="button" class="ci-u" data-undo="${c.id}" aria-label="Undo ${esc(c.last_name)}">Undo</button>` : ""}</li>`; }).join("")}</ul>
+      ${list.length ? "" : `<div class="panel empty">${base.length && !q ? `Everyone is marked. <a href="#/attendance/event/${ev.id}">Open the full sheet</a> to change anyone to Late, Excused or Unexcused.` : "No one matches."}</div>`}`;
+    const qi = el.querySelector("#ciq");
+    qi.addEventListener("input", () => { cst.q = qi.value; const pos = qi.selectionStart; draw(); const n = el.querySelector("#ciq"); n.focus(); n.setSelectionRange(pos, pos); });
+    el.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { cst.show = b.dataset.show; draw(); }));
+    el.querySelectorAll("[data-ci]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try { ok(await sb.from("attendance").upsert({ event_id: ev.id, cadet_id: b.dataset.ci, status: "present", updated_by: S.me.id }, { onConflict: "event_id,cadet_id" })); patchLocal(ev.id, b.dataset.ci, { status: "present" }); draw(); }
+      catch (e) { toast(e.message, "err"); b.disabled = false; }
+    }));
+    el.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = async () => {
+      try { ok(await sb.from("attendance").delete().eq("event_id", ev.id).eq("cadet_id", b.dataset.undo)); patchLocal(ev.id, b.dataset.undo, null); draw(); }
+      catch (e) { toast(e.message, "err"); }
+    }));
   };
   draw();
 }

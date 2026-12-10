@@ -1831,3 +1831,51 @@ a.op-n:hover b{color:var(--orange-ink)}
 /* POAMs: the office is a dropdown in the header, so the tracker gets the full width */
 .poam.solo{grid-template-columns:minmax(0,1fr)}
 .poam-sel{display:block;max-width:260px}
+
+/* ---------- Phase 3 ---------- */
+/* one Filters button instead of a row of dropdowns */
+.flt>summary.on{border-color:var(--ink2)}
+.flt-n{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--ink);color:var(--surface);font:700 11.5px/1 var(--sans);font-style:normal}
+.flt-m{padding:12px;gap:12px;min-width:250px}
+.flt-m .f{display:flex;flex-direction:column;gap:5px;font:600 12.5px var(--sans);color:var(--ink2)}
+.flt-m .f select{width:100%}
+.flt-m .linkbtn{align-self:flex-start}
+/* row buttons show on hover (always on touch screens and when a row has focus) */
+@media (hover:hover) and (pointer:fine){
+  tr .row-acts>*{opacity:0;transition:opacity .12s}
+  tr:hover .row-acts>*,tr:focus-within .row-acts>*{opacity:1}
+}
+/* attendance: the next event leads; earlier weeks fold away */
+.at-next{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.at-next>div:first-child{flex:1;min-width:220px}
+.at-next h2{margin:0 0 4px}
+.at-next p{margin:0;font-size:14px}
+.at-na{display:flex;gap:8px;flex-wrap:wrap}
+.at-old>summary h2{flex:none}
+.at-old>summary .mut{flex:1}
+.at-old .panel{border:0;padding:0;margin:14px 0 0}
+/* check-in mode: big rows to tap at the door */
+.ci-top{display:flex;align-items:center;gap:14px;margin:0 0 14px}
+.ci-n{font-size:15px;color:var(--ink2);white-space:nowrap}
+.ci-n b{font:700 22px/1 var(--sans);color:var(--ink)}
+.ci-bar{flex:1;height:6px;background:var(--line2);border-radius:3px;overflow:hidden}
+.ci-bar i{display:block;height:100%;background:var(--green);transition:width .2s}
+.ci-tools input[type=search]{flex:1;min-width:180px}
+.ci{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ci li{display:flex;gap:8px}
+.ci li>button[data-ci]{flex:1;display:flex;align-items:center;gap:10px;min-height:58px;padding:10px 16px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);font:inherit;color:var(--ink);cursor:pointer}
+.ci li>button[data-ci]:hover{border-color:var(--ink2)}
+.ci li>button[data-ci]:active{transform:scale(.99)}
+.ci .nm{font-size:16px;flex:1}
+.ci .nm b{font-weight:700}
+.ci-s{font-size:13px;color:var(--muted)}
+.ci li.on>button[data-ci]{background:var(--green-soft,var(--surface-2));border-color:transparent;cursor:default}
+.ci li.on .ci-s{color:var(--ink);font-weight:650}
+.ci-u{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:0 14px;font:600 13px var(--sans);color:var(--ink2);cursor:pointer}
+.ci-u:hover{color:var(--ink);border-color:var(--ink2)}
+/* cadet profile: empty sections are one line */
+.pf-none{margin:-8px 0 18px;color:var(--muted);font-size:14px}
+.pf-none a{margin-left:6px}
+.pf.solo{grid-template-columns:minmax(0,1fr)}
+/* a dialog's destructive action sits apart from Save */
+.dlg-danger{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line2)}

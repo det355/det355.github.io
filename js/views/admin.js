@@ -29,7 +29,7 @@ function accounts(el, redraw) {
   el.innerHTML = `<div class="toolbar"><button class="btn primary" id="new">New account</button><button class="btn" id="bulk">Create several</button><span class="sp"></span><span class="mut small">Logins are usernames. People change their own password from the menu under their name.</span></div>
     <div class="panel tablewrap"><table class="t"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Roster row</th><th>Detachment</th><th>Group</th><th></th></tr></thead><tbody>
     ${ps.map((p) => `<tr><td><b>${esc(p.display_name)}</b>${p.active ? "" : ' <span class="tag bad">disabled</span>'}</td><td>${esc(p.username)}</td><td>${esc(ROLE_LABEL[p.role])}</td><td>${p.cadet_id ? esc(rosterName(p.cadet_id)) : p.role === "gmc" || p.role === "poc" ? '<span class="tag warn">not linked</span>' : ""}</td><td>${p.all_detachments ? "All" : esc(detName(p.detachment_id))}</td><td>${esc(p.staff_group || "")}</td>
-      <td class="num nowrap"><button class="btn small" data-edit="${p.id}">Edit</button> <button class="btn small" data-pw="${p.id}">Reset password</button>${p.id !== S.me.id ? ` <button class="btn small danger" data-del="${p.id}">Delete</button>` : ""}</td></tr>`).join("")}
+      <td class="num nowrap row-acts"><button class="btn small" data-edit="${p.id}">Edit</button> <button class="btn small" data-pw="${p.id}">Reset password</button></td></tr>`).join("")}
     </tbody></table></div>
     <p class="note" style="margin-top:12px">Link each cadet's account to their roster row (Edit, or Admin &rsaquo; Units) so they see their own attendance and PFRA, their position, and posts aimed at their class, squadron, flight or directorate.</p>
     <p class="note">Group is what the rankings use for "each group equal" (for example A3/A1, A2/A5, Cadre). A shared login for a whole group works, but its ranking counts as one person.</p>`;
@@ -108,9 +108,16 @@ function accounts(el, redraw) {
       <label class="f">Detachment<select name="detachment_id">${detOpts(p.detachment_id)}</select></label>
       <label class="check"><input type="checkbox" name="all"${p.all_detachments ? " checked" : ""}> Sees every detachment</label>
       <label class="check"><input type="checkbox" name="active"${p.active ? " checked" : ""}> Can sign in and see data</label></div>
-      ${p.id === S.me.id ? `<p class="note">This is your own account. Keep at least one admin.</p>` : ""}`, async (f) => {
+      ${p.id === S.me.id ? `<p class="note">This is your own account. Keep at least one admin.</p>` : `<p class="dlg-danger"><button type="button" class="btn small danger" id="delAcct">Delete this account</button><span class="mut small">To keep their history, untick "Can sign in" instead.</span></p>`}`, async (f) => {
       ok(await sb.from("profiles").update({ display_name: f.display_name.trim(), staff_group: f.staff_group.trim() || null, role: f.role, detachment_id: Number(f.detachment_id), all_detachments: !!f.all, active: !!f.active, ...(S.missing.portal ? {} : { cadet_id: f.cadet_id || null }) }).eq("id", p.id));
-    }, { wide: true });
+    }, { wide: true, onOpen: (d) => {
+      const del = d.querySelector("#delAcct");
+      if (del) del.onclick = async () => {
+        d.close(); d.remove();
+        if (!(await confirmDialog(`Delete ${p.display_name}'s account?`, "Their login is removed and their ranking lists are deleted. Evaluations and notes they wrote stay. To keep everything, edit the account and untick 'Can sign in' instead."))) return;
+        try { ok(await sb.rpc("admin_delete_user", { p_user: p.id })); toast("Deleted."); refresh(); } catch (e) { toast(e.message, "err"); }
+      };
+    } });
     if (okd) { toast("Saved."); refresh(); }
   }));
   el.querySelectorAll("[data-pw]").forEach((b) => (b.onclick = async () => {
@@ -120,11 +127,6 @@ function accounts(el, redraw) {
       ok(await sb.rpc("admin_set_password", { p_user: p.id, p_password: f.password })); pw = f.password;
     }, { okText: "Set password" });
     if (pw) toast(`Password reset for ${p.username}.`);
-  }));
-  el.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
-    const p = T("profiles").find((x) => x.id === b.dataset.del);
-    if (!(await confirmDialog(`Delete ${p.display_name}'s account?`, "Their login is removed and their ranking lists are deleted. Evaluations and notes they wrote stay. To keep everything, edit the account and untick 'Can sign in' instead."))) return;
-    try { ok(await sb.rpc("admin_delete_user", { p_user: p.id })); toast("Deleted."); refresh(); } catch (e) { toast(e.message, "err"); }
   }));
 }
 

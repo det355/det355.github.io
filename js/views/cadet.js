@@ -85,6 +85,12 @@ export async function render(el, r) {
   const jobs = S.missing.jobs ? [] : positionsOf(c.id, c.detachment_id);
   const more = (jobsAccess() ? mi("", "Task them", { href: `#/todo?task=${c.id}` }) + mi("", "Their taskings and POAM", { href: `#/poam?who=${c.id}` }) + "<hr>" : "") + (sens && c.status === "active" ? mi("", "Score an inspection", { href: `#/inspections?cadet=${c.id}` }) : "") + (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
     + (isCadre() || c.tier === "GMC" ? "<hr>" + mi('id="edit"', "Edit details (class, flight, status)") : "") + (isCadre() ? mi('id="del"', "Delete cadet", { danger: true }) : "");
+  // Only sections with something in them; the empty ones become one line under the tiles.
+  const side = `        ${P.tests.length ? pfraPanel(P, p, s) : ""}
+        ${sens && insp.length ? inspPanel(c, insp, scope) : ""}
+        ${roles.length ? `<section class="panel"><h2>Flight positions</h2>${`<table class="t"><tbody>${roles.map((x) => `<tr><td class="nowrap mono small">${esc(fmtDay(x.week_start))}</td><td><b>${esc(x.position)}</b></td><td class="mut small">${esc(x.flight)}</td></tr>`).join("")}</tbody></table>`}</section>` : ""}
+        ${prof && susp.length ? `<section class="panel"><h2>Suspenses</h2>${`<ul class="pf-sus">${susp.map((t) => { const d = doneSet.has(t.id), o = !d && t.due && t.due < now; return `<li class="${d ? "done" : o ? "late" : ""}"><span>${d ? "Done" : o ? "Overdue" : "Open"}</span>${esc(t.title)}${t.due ? ` <small>due ${esc(fmtDay(t.due))}</small>` : ""}</li>`; }).join("")}</ul>`}<p class="small" style="margin:10px 0 0"><a href="#/tasks">Suspense tracker</a></p></section>` : ""}`;
+  const empties = [sens && !ev.length && "evaluations", !P.tests.length && "PFRA tests", sens && !insp.length && "inspections", !roles.length && "flight positions", prof && !susp.length && "suspenses"].filter(Boolean);
   el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">${icon("back")}People</a>
       <label class="pf-term">Semester <select id="term">${terms.map((t, i) => `<option value="${i}"${i === ti ? " selected" : ""}>${esc(t.name)}${i === curIdx ? " (now)" : ""}</option>`).join("")}<option value="all"${all ? " selected" : ""}>All semesters</option></select></label>
       <span class="sp"></span>${menu("More", more)}
@@ -105,18 +111,14 @@ export async function render(el, r) {
       ${prof && susp.length ? tile("Suspenses", `${susp.filter((t) => doneSet.has(t.id)).length}/${susp.length}`, late.length ? plural(late.length, "overdue", "overdue") : "None overdue", late.length ? "bad" : "") : ""}
     </div>
     <div id="rk"></div>
-    <div class="pf">
+    ${empties.length ? `<p class="pf-none">No ${orList(empties)} ${scope}.${c.status === "active" && sens && !insp.length ? ` <a class="no-print" href="#/inspections?cadet=${c.id}">Score an inspection</a>` : ""}</p>` : ""}
+    <div class="pf${side.trim() ? "" : " solo"}">
       <div class="pf-main">
-        ${sens ? evalPanel(ev, col, items, termName) : ""}
+        ${sens && ev.length ? evalPanel(ev, col, items, termName) : ""}
         ${sens ? `<section class="panel section"><h2>Comments and observations</h2><div class="seg no-print" role="group" aria-label="Show" id="feedSeg"></div><div id="feed" class="feed"></div></section>` : ""}
         ${attPanel(c, counted, A, at, termName)}
       </div>
-      <aside class="pf-side">
-        ${pfraPanel(P, p, s)}
-        ${sens ? inspPanel(c, insp, scope) : ""}
-        <section class="panel"><h2>Flight positions</h2>${roles.length ? `<table class="t"><tbody>${roles.map((x) => `<tr><td class="nowrap mono small">${esc(fmtDay(x.week_start))}</td><td><b>${esc(x.position)}</b></td><td class="mut small">${esc(x.flight)}</td></tr>`).join("")}</tbody></table>` : `<p class="mut small" style="margin:0">None ${scope}. <a href="#/flights">Rotation</a></p>`}</section>
-        ${prof ? `<section class="panel"><h2>Suspenses</h2>${susp.length ? `<ul class="pf-sus">${susp.map((t) => { const d = doneSet.has(t.id), o = !d && t.due && t.due < now; return `<li class="${d ? "done" : o ? "late" : ""}"><span>${d ? "Done" : o ? "Overdue" : "Open"}</span>${esc(t.title)}${t.due ? ` <small>due ${esc(fmtDay(t.due))}</small>` : ""}</li>`; }).join("")}</ul>` : `<p class="mut small" style="margin:0">None aimed at this cadet ${scope}.</p>`}<p class="small" style="margin:10px 0 0"><a href="#/tasks">Suspense tracker</a></p></section>` : ""}
-      </aside>
+      ${side.trim() ? `<aside class="pf-side">${side}</aside>` : ""}
     </div>`;
 
   // ---- feed (ranking notes join it once they load)
@@ -248,3 +250,4 @@ function pfraPanel(P, p, s) {
   }
   return `<section class="panel"><h2>PFRA</h2>${spark}<table class="t pf-pfa"><thead><tr><th>Test</th><th class="num">Push</th><th class="num">Sit</th><th>Run</th><th class="num">Score</th></tr></thead><tbody>${P.tests.map((t, i) => { const r0 = p.recs[i]; return `<tr><td>${esc(t.name)}<br><small class="mut">${esc(fmtDay(t.test_date))}</small></td><td class="num">${r0 ? fs(r0.pushups) : ""}</td><td class="num">${r0 ? fs(r0.situps) : ""}</td><td>${r0 ? esc(r0.run_time || "") : ""}</td><td class="num">${p.sc[i] != null ? `<b class="${p.sc[i] < s.pfa_pass ? "neg" : ""}">${fs(p.sc[i])}</b>` : r0 ? `<span class="mut small">${esc(r0.status)}</span>` : '<span class="mut small">none</span>'}</td></tr>`; }).join("")}</tbody></table>${p.delta != null ? `<p class="note" style="margin:10px 0 0">Change since first complete score: <b class="${p.delta > 0 ? "pos" : p.delta < 0 ? "neg" : ""}">${signed(p.delta)}</b></p>` : ""}</section>`;
 }
+const orList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`);

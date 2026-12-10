@@ -21,7 +21,7 @@ export async function render(el) {
       ${list.map((c) => `<tr data-href="#/cadet/${c.id}" tabindex="0"><td>${nameCell(c)} ${tierTag(c)}</td><td>${asTag(c)}</td><td>${esc(c.school || "")}</td><td>${esc(c.flight || "")}</td><td>${esc(c.squadron || "")}</td>${multiDet() ? `<td>${esc(detName(c.detachment_id))}</td>` : ""}
         <td class="nowrap">${lastInsp[c.id] ? `<span title="${esc(uniformName(lastInsp[c.id].uniform) + ": " + marksText(lastInsp[c.id]))}">${resultPill(lastInsp[c.id])}</span> <span class="mut small">${esc(fmtDay(lastInsp[c.id].inspection_date))}</span>` : ""}</td>
         <td>${statusTag(c)}</td>
-        <td class="num nowrap">${c.status === "active" && canSeeSensitive(c) && !S.missing.inspections ? `<a class="btn small" href="#/inspections?cadet=${c.id}" title="Score an inspection for C/${esc(c.last_name)}">Inspect</a> ` : ""}${canEdit(c) ? `<button class="btn small" data-edit="${c.id}">Edit</button>` : ""}</td></tr>`).join("")}
+        <td class="num nowrap row-acts">${c.status === "active" && canSeeSensitive(c) && !S.missing.inspections ? `<a class="btn small" href="#/inspections?cadet=${c.id}" title="Score an inspection for C/${esc(c.last_name)}">Inspect</a> ` : ""}${canEdit(c) ? `<button class="btn small" data-edit="${c.id}">Edit</button>` : ""}</td></tr>`).join("")}
       </tbody></table>` : `<div class="empty">${all.length ? "No cadets match these filters." : "No cadets yet. Add them one at a time, or import your attendance tracker or PFRA file on the Import page."}</div>`}</div>`;
     wireFilter(el, st, draw);
     el.querySelector("#add").onclick = () => cadetDialog(null).then((x) => x && draw());

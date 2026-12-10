@@ -23,18 +23,25 @@ export const nameCell = (c) =>
   `<span class="nm"><b>${esc(c.last_name)}</b>${c.first_name ? `<span>${esc(c.first_name)}</span>` : ""}</span>`;
 export const cadetLink = (c, text) => `<a href="#/cadet/${c.id}">${text || esc(c.last_name)}</a>`;
 
-// Filter bar for lists of cadets. state: {q, as, school, status, tier}
+// Filter bar for lists of cadets: a name search, and the rest folded into one Filters button that says how many
+// are on. state: {q, as, school, status, tier}
+const FKEYS = ["tier", "as", "school", "status"];
 export function filterBar(cadets, st, extra = "") {
   const levels = AS_LEVELS.filter((a) => cadets.some((c) => c.as_level === a));
   const schools = uniq(cadets.map((c) => c.school).filter(Boolean)).sort();
-  const sel = (k, label, opts) =>
-    `<select data-f="${k}" aria-label="${label}"><option value="">${label}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${st[k] === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const sel = (k, label, all, opts) =>
+    `<label class="f">${label}<select data-f="${k}"><option value="">${all}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${st[k] === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+  const on = FKEYS.filter((k) => st[k] !== undefined && st[k]).length;
   return `<div class="toolbar">
     <input type="search" data-f="q" placeholder="Search names" value="${esc(st.q || "")}" aria-label="Search names">
-    ${sel("tier", "GMC and POC", [["GMC", "GMC only"], ["POC", "POC only"]])}
-    ${sel("as", "All AS levels", levels.map((a) => [a, a]))}
-    ${schools.length ? sel("school", "All schools", schools.map((s) => [s, s])) : ""}
-    ${st.status !== undefined ? sel("status", "Active only", [["all", "Everyone"], ["inactive", "Away this semester"], ["dropped", "Dropped"]]) : ""}
+    <details class="dd flt no-print"><summary class="btn${on ? " on" : ""}">Filters${on ? `<i class="flt-n" aria-label="${on} on">${on}</i>` : ""}${icon("chevd", "dd-c")}</summary>
+      <div class="dd-m l flt-m" role="group" aria-label="Filters">
+        ${sel("tier", "Group", "GMC and POC", [["GMC", "GMC only"], ["POC", "POC only"]])}
+        ${levels.length > 1 ? sel("as", "AS level", "All AS levels", levels.map((a) => [a, a])) : ""}
+        ${schools.length > 1 ? sel("school", "School", "All schools", schools.map((s) => [s, s])) : ""}
+        ${st.status !== undefined ? sel("status", "Status", "Active only", [["all", "Everyone"], ["inactive", "Away this semester"], ["dropped", "Dropped"]]) : ""}
+        ${on ? `<button type="button" class="linkbtn" data-fclear>Clear filters</button>` : ""}
+      </div></details>
     ${extra}</div>`;
 }
 export function applyFilter(cadets, st) {
@@ -55,7 +62,13 @@ export function wireFilter(root, st, rerender) {
       rerender();
       const again = root.querySelector(`[data-f="${el.dataset.f}"]`);
       if (again && el.tagName === "INPUT") { again.focus(); try { again.setSelectionRange(pos, pos); } catch {} }
+      // A change inside the Filters menu redraws the page; keep the menu open so several can be set in a row.
+      if (again && el.closest(".flt")) { again.closest(".flt").open = true; again.focus(); }
     });
+  });
+  root.querySelector("[data-fclear]")?.addEventListener("click", () => {
+    FKEYS.forEach((k) => { if (st[k] !== undefined) st[k] = ""; });
+    rerender();
   });
 }
 
