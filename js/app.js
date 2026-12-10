@@ -5,6 +5,7 @@ import { esc, $ } from "./lib/util.js";
 import { openFinder, setPages } from "./lib/finder.js";
 import { jobsAccess } from "./lib/jobs.js";
 import { needsMe } from "./lib/needs.js";
+import { DUTY_TABLES } from "./lib/duties.js";
 import { icon } from "./lib/icons.js";
 import { MARK, SHARK } from "./lib/art.js";
 import { maybeTour, startTour, closeTour } from "./lib/tour.js";
@@ -54,6 +55,7 @@ const ROUTES = {
   account: { mod: "account", sec: "me", label: "Password", who: "any", kw: "change password" },
   import: { mod: "import", sec: "settings", label: "Import", kw: "upload spreadsheet excel csv" },
   admin: { mod: "admin", sec: "settings", label: "Admin", who: "admin", kw: "accounts users logins roles units detachments evaluation items" },
+  duties: { mod: "duties", sec: "settings", label: "To-do owners", kw: "assign attendance roster rotation opord inspections directorate a1 a3 owners standing duties" },
   tours: { mod: "tours", sec: "settings", label: "Welcome tour", kw: "walkthrough walk through onboarding new account help gmc poc tour" },
   terms: { mod: "terms", sec: "terms", label: "Tiger terms", who: "member", kw: "glossary acronyms words" },
 };
@@ -278,7 +280,7 @@ export async function render() {
   shell();
   // The To-do count needs the taskings and suspenses (and, for staff, which events still need attendance);
   // load them without holding up the page. Once loaded they stay, so the count doesn't change from page to page.
-  if (S.me && isMember()) need("taskings", "tasks", "task_done", ...(S.me.cadet_id ? ["cadets"] : []), ...(isStaff() && !S.t.attendance ? ["events", "attendance"] : [])).then(refreshBadge, () => {});
+  if (S.me && isMember()) need("taskings", "tasks", "task_done", ...(S.me.cadet_id ? ["cadets"] : []), ...(isStaff() ? DUTY_TABLES.filter((n) => !S.t[n]) : [])).then(refreshBadge, () => {});
   if (!S.me) { document.title = `Sign in · ${CONFIG.SITE_NAME}`; return loginView(); }
   if (r.name === "account") { const m = await import("./views/account.js"); return m.render(view, r); }
   if (!isMember()) return noAccessView();

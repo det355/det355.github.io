@@ -1914,3 +1914,9 @@ dialog.tour p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.5}
 .tr-s .ic{width:18px;height:18px;color:var(--muted)}
 .tr-c .btn{align-self:flex-start}
 .trs>.panel{margin:0}
+/* Settings > To-do owners */
+.dty td{vertical-align:top}
+.dty td small{display:block;color:var(--muted);font-size:13px;margin-top:2px;max-width:34ch}
+.dty select{max-width:340px;width:100%}
+.dty .check{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13.5px;color:var(--ink2)}
+.dty-w{font-size:13.5px;color:var(--ink2);max-width:36ch}

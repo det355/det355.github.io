@@ -1,0 +1,142 @@
+// Standing duties: to-dos the site makes by itself (attendance nobody has taken, a rotation with open spots, no
+// OPORD for next week). Each goes to an office on the org chart, picked in Settings > To-do owners and kept in
+// det_settings.data.duty_owners, so only the people in that office see it on To-do, Today and the Overview.
+// Anyone on staff can still do the work; this only decides whose list it lands on.
+//
+// An owner is { box: org position id, under: true to include the offices under it }, { fltcc: true } for each
+// flight's own commander, or { box: null } for all staff. An office nobody holds yet falls back to all staff,
+// so nothing goes unseen.
+import { S, T, isStaff, defaultDet, settingsFor, unitsFor, flightRow, flightPositions, cadetsActive } from "./data.js";
+import { esc, by, today, addDays, weekStart, fmtDay, parseDay, plural } from "./util.js";
+import { orgTree, orgOf, meCid } from "./jobs.js";
+import { opordFor } from "./portal.js";
+import { icon } from "./icons.js";
+
+export const DUTY_TABLES = ["events", "attendance", "inspections", "opords", "flight_roles", "flights", "cadets", "det_settings"];
+
+export const DUTIES = [
+  { key: "attendance", label: "Take attendance", what: "An event in the last week that nobody has marked.", def: { code: "A1" } },
+  { key: "inspections", label: "Score inspections", what: "An LLAB this week with no uniform inspections scored.", def: { word: "Standards" } },
+  { key: "roster", label: "Keep the roster current", what: "Active cadets missing an AS level or school, or GMC without a flight.", def: { code: "A1" } },
+  { key: "rotations", label: "Fill the flight rotation", what: "From Wednesday: a flight with open positions next week.", def: { fltcc: true }, fltcc: true },
+  { key: "opord", label: "Write next week's OPORD", what: "From Wednesday: next week has no OPORD yet.", def: { code: "A3" } },
+];
+const DUTY = Object.fromEntries(DUTIES.map((d) => [d.key, d]));
+
+// "A1/3 Operations" is A1 and A3; "A4/7 Support" is A4 and A7; "A33 Current Ops" is A33.
+const codesOf = (title) => { const m = String(title).match(/^([A-Z]+)(\d+(?:\/\d+)*)\b/); return m ? m[2].split("/").map((n) => m[1] + n) : []; };
+const tree = (det) => orgTree(orgOf(det));
+
+export function ownerOf(det, key) {
+  const saved = (settingsFor(det).duty_owners || {})[key];
+  if (saved) return saved;
+  const d = DUTY[key].def;
+  if (d.fltcc) return { fltcc: true };
+  const list = [...tree(det).flat].sort((a, b) => a.depth - b.depth);
+  const hit = list.find((n) => (d.code && codesOf(n.title).includes(d.code)) || (d.word && n.title.toLowerCase().includes(d.word.toLowerCase())));
+  return { box: hit ? hit.id : null, under: true };
+}
+// The boxes an owner covers, and the cadets who hold them.
+export function ownerBoxes(det, o) {
+  if (!o || !o.box) return [];
+  const t = tree(det), b = t.nodes.get(o.box);
+  if (!b) return [];
+  const out = [];
+  const walk = (n) => { out.push(n); if (o.under) n.kids.forEach(walk); };
+  walk(b);
+  return out;
+}
+const holdersOf = (boxes) => boxes.flatMap((n) => n.holders.filter((h) => h.cadet_id));
+// A flight's commander: the account set in Admin > Units, or whoever holds "<Flight> Flight/CC" on the chart.
+function flightCC(det, f) {
+  const r = flightRow(det, f);
+  const box = tree(det).flat.find((n) => new RegExp(`^${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b.*\\bCC\\b`, "i").test(n.title));
+  return { account: r && r.commander_id, cadets: box ? box.holders.filter((h) => h.cadet_id).map((h) => h.cadet_id) : [], label: box ? box.title : `${f} Flight commander` };
+}
+// Does this duty land on my list? flight: which flight, for rotations.
+function mine(det, key, flight) {
+  if (!isStaff()) return false;
+  const o = ownerOf(det, key);
+  if (o.fltcc && flight) {
+    const cc = flightCC(det, flight);
+    if (!cc.account && !cc.cadets.length) return true;
+    return cc.account === S.me.id || cc.cadets.includes(meCid());
+  }
+  const hs = holdersOf(ownerBoxes(det, o));
+  if (!hs.length) return true;
+  return hs.some((h) => h.cadet_id === meCid());
+}
+// How an owner reads: "A1/3 Operations and the offices under it", "Each flight's commander", "All staff".
+export function ownerLabel(det, key) {
+  const o = ownerOf(det, key);
+  if (o.fltcc) return "Each flight's commander";
+  const b = ownerBoxes(det, { ...o, under: false })[0];
+  if (!b) return "All staff";
+  return b.title + (o.under && b.kids.length ? " and the offices under it" : "");
+}
+export const ownerPeople = (det, key) => holdersOf(ownerBoxes(det, ownerOf(det, key)));
+
+const has = (...n) => n.every((x) => S.t[x]);
+const fromWed = () => { const d = parseDay(today()).getDay(); return d === 0 || d >= 3; };
+
+// Events in the last week that nobody has taken attendance for (everyone on staff can see these counted).
+export function unmarked(det = defaultDet()) {
+  if (!isStaff() || !has("events", "attendance")) return [];
+  const now = today(), from = addDays(now, -7);
+  const marked = new Set(T("attendance").map((a) => a.event_id));
+  return T("events").filter((e) => e.detachment_id === det && e.event_date >= from && e.event_date <= now && !marked.has(e.id)).sort(by((e) => e.event_date));
+}
+
+const row = (ic, href, title, meta, btn) => `<div class="wo-r"><span class="wo-i">${icon(ic)}</span>
+  <div class="wo-b"><a class="wo-t" href="${href}">${title}</a><span class="wo-m">${meta}</span></div>
+  <div class="wo-a"><a class="btn small" href="${href}">${btn}</a></div></div>`;
+const forWho = (det, key) => { const l = ownerLabel(det, key); return l === "All staff" ? "" : ` · for ${esc(l.replace(" and the offices under it", ""))}`; };
+
+// Every standing duty that lands on my list: { key, rank, due, late, text, href, html }.
+export function myDuties(det = defaultDet()) {
+  if (!isStaff()) return [];
+  const out = [], now = today();
+  const add = (key, x) => out.push({ key, rank: 1, late: false, ...x });
+
+  if (mine(det, "attendance")) for (const e of unmarked(det)) {
+    const href = `#/attendance/event/${e.id}`;
+    add("attendance", { due: e.event_date, text: `Take attendance for ${e.name}`, href, html: row("att", href, `Take attendance: ${esc(e.name)}`, `${esc(fmtDay(e.event_date))} · nobody has marked it yet${forWho(det, "attendance")}`, "Take it") });
+  }
+
+  if (!S.missing.inspections && has("events", "inspections") && mine(det, "inspections")) {
+    const ws = weekStart(now);
+    for (const e of T("events").filter((x) => x.detachment_id === det && x.kind === "LLAB" && x.event_date >= ws && x.event_date <= now && !T("inspections").some((i) => i.event_id === x.id))) {
+      add("inspections", { due: e.event_date, text: `Score inspections for ${e.name}`, href: "#/inspections", html: row("insp", "#/inspections", `Score inspections: ${esc(e.name)}`, `${esc(fmtDay(e.event_date))} · none scored yet${forWho(det, "inspections")}`, "Score") });
+    }
+  }
+
+  if (has("cadets") && mine(det, "roster")) {
+    const act = cadetsActive().filter((c) => c.detachment_id === det);
+    const gaps = [
+      [act.filter((c) => !c.as_level).length, "no AS level"],
+      [act.filter((c) => !c.school).length, "no school"],
+      [act.filter((c) => c.tier === "GMC" && !c.flight).length, "no flight"],
+    ].filter(([n]) => n);
+    if (gaps.length) {
+      const n = act.filter((c) => !c.as_level || !c.school || (c.tier === "GMC" && !c.flight)).length;
+      add("roster", { rank: 2, due: "", text: `Update the roster (${plural(n, "cadet")})`, href: "#/roster", html: row("users", "#/roster", "Update the roster", `${gaps.map(([k, w]) => `${k} with ${w}`).join(", ")}${forWho(det, "roster")}`, "Open") });
+    }
+  }
+
+  if (fromWed()) {
+    const next = addDays(weekStart(now), 7);
+    if (has("flight_roles", "flights")) for (const f of unitsFor(det).flights) {
+      if (!mine(det, "rotations", f)) continue;
+      const slots = flightPositions(det, f).reduce((a, p) => a + Math.max(1, p.slots || 1), 0);
+      const filled = T("flight_roles").filter((x) => x.detachment_id === det && x.week_start === next && x.flight === f && x.cadet_id).length;
+      if (filled >= slots) continue;
+      const href = `#/flights?view=grid&f=${encodeURIComponent(f)}`;
+      add("rotations", { due: next, text: `Fill ${f} Flight's rotation`, href, html: row("wing", href, `Fill ${esc(f)} Flight's rotation`, `Week of ${esc(fmtDay(next))} · ${slots - filled} of ${slots} open`, "Fill it") });
+    }
+    if (has("opords") && !opordFor(det, next) && mine(det, "opord")) {
+      const href = `#/opord/new?week=${next}`;
+      add("opord", { due: next, text: `Write the OPORD for ${fmtDay(next)}`, href, html: row("cal", href, `Write the OPORD for the week of ${esc(fmtDay(next))}`, `No OPORD for next week yet${forWho(det, "opord")}`, "Write it") });
+    }
+  }
+  return out;
+}

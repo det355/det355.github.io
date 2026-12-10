@@ -890,6 +890,20 @@ Communication lines feed the greenlight chain: when someone in A35 sends a taski
 
 ![Detachment settings](docs/screenshots/admin-settings.jpg)
 
+### To-do owners
+
+Some to-dos come from the site itself, not from a person. **Settings → To-do owners** decides whose list each one lands on:
+
+| To-do | When it shows up | Starts out going to |
+|---|---|---|
+| **Take attendance** | An event in the last week that nobody has marked | The A1 office and the offices under it |
+| **Score inspections** | An LLAB this week with no inspections scored | Standards |
+| **Keep the roster current** | Active cadets missing an AS level or school, or GMC without a flight | The A1 office and the offices under it |
+| **Fill the flight rotation** | From Wednesday, a flight with open positions next week | Each flight's own commander |
+| **Write next week's OPORD** | From Wednesday, no OPORD for next week yet | The A3 office and the offices under it |
+
+Pick any office on the org chart. With **and the offices under it** ticked, the whole directorate gets it; untick it to send it to that one office. Only those people see it on To-do, Today and the staff Overview, though anyone on staff can still do the work. An office nobody holds yet sends it to all staff, so nothing is missed. Cadre and admins get these only if they hold the office. Only admins can change the owners; the rest of the staff can see them.
+
 ### Detachments
 
 **Detachments** lists the detachments the site serves. An account set to *all detachments* sees them together, with a detachment picker in the menu.

@@ -8,6 +8,7 @@ import { opordOf } from "../lib/portal.js";
 import { resultPill, uniformName, marksText } from "../lib/inspect.js";
 import { waitingOnMe, myTurn } from "../lib/jobs.js";
 import { icon } from "../lib/icons.js";
+import { myDuties, DUTY_TABLES } from "../lib/duties.js";
 export { opordOf };
 
 let shown = null; // Monday of the week on screen (null = this week)
@@ -21,7 +22,7 @@ function weekNo(det, ws, list) {
 }
 
 export async function render(el) {
-  await need("cadets", "events", "attendance", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "discipline", "det_settings", "schedule_items", "inspections", "org_positions", "taskings");
+  await need("cadets", "events", "attendance", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "discipline", "det_settings", "schedule_items", "inspections", "org_positions", "taskings", ...DUTY_TABLES);
   const now = weekStart(today());
   const ws = shown || now, we = addDays(ws, 6), cur = ws === now, past = ws < now;
   const word = cur ? "this week" : "that week", asOf = we < today() ? we : today();
@@ -46,12 +47,11 @@ export async function render(el) {
   const sched = T("schedule_items").filter((x) => x.detachment_id === det && x.event_date >= ws && x.event_date <= we).sort(by((x) => x.event_date + x.name));
   const op = opordOf(sched);
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
-  const unmarked = thisWeek.filter((e) => e.event_date <= today() && !T("attendance").some((a) => a.event_id === e.id));
   // Inspections: this week's results, and LLABs so far this week with nothing scored yet.
   const insp = T("inspections").filter((i) => C[i.cadet_id] && canSeeSensitive(C[i.cadet_id]) && i.inspection_date >= ws && i.inspection_date <= we);
   const inspFails = insp.filter((i) => !i.passed).sort(by((i) => +i.score));
   const jobsTodo = waitingOnMe(det);
-  const unscored = S.missing.inspections ? [] : thisWeek.filter((e) => e.kind === "LLAB" && e.event_date <= today() && !T("inspections").some((i) => i.event_id === e.id));
+  const duties = cur ? myDuties(det).sort(by((d) => (d.due || "9999") + d.rank)) : [];
 
   el.innerHTML = `<div class="ph"><div><h1>Staff overview</h1><p>${[`Week of ${esc(fmtDay(ws))}`, op != null ? `OPORD ${op}` : wn ? `Week ${wn}` : "", esc(term.name), cur ? "" : past ? "Past week" : "Coming week"].filter(Boolean).join(" · ")}</p></div>
     <div class="toolbar" style="margin:0"><span class="seg" role="group" aria-label="Week"><button id="wkPrev" title="Previous week" aria-label="Previous week">${icon("chevl")}</button>${cur ? "" : `<button id="wkNow">This week</button>`}<button id="wkNext" title="Next week" aria-label="Next week">${icon("chev")}</button></span><label class="small" style="display:flex;align-items:center;gap:6px">Go to <input type="date" id="wkPick" value="${ws}"></label><a class="btn" href="#/meeting">Staff meeting slides</a></div></div>
@@ -66,10 +66,9 @@ export async function render(el) {
       <div class="panel"><h2>To do</h2><table class="t"><tbody>
         ${jobsTodo.map((t) => `<tr><td>${{ approve: "Greenlight", accept: "Accept", fix: "Fix and resubmit" }[myTurn(t)]}: <b>${esc(t.title)}</b>${t.kind === "rff" ? ' <span class="tag rff">RFF</span>' : ""}</td><td class="num"><a class="btn small primary" href="#/tasking/${t.id}">Open</a></td></tr>`).join("")}
         ${owe.map((c) => `<tr><td>Submit your ranking for <b>${esc(c.name)}</b></td><td class="num"><a class="btn small primary" href="#/rankings/${c.id}/mine">Open</a></td></tr>`).join("")}
-        ${unmarked.map((e) => `<tr><td>Take attendance for <b>${esc(e.name)}</b> (${esc(fmtDay(e.event_date))})</td><td class="num"><a class="btn small" href="#/attendance/event/${e.id}">Open</a></td></tr>`).join("")}
-        ${unscored.map((e) => `<tr><td>Score inspections for <b>${esc(e.name)}</b> (${esc(fmtDay(e.event_date))})</td><td class="num"><a class="btn small" href="#/inspections">Open</a></td></tr>`).join("")}
+        ${duties.map((d) => `<tr><td>${esc(d.text)}</td><td class="num"><a class="btn small" href="${d.href}">Open</a></td></tr>`).join("")}
         ${!thisWeek.length ? `<tr><td>No events entered for ${word} yet</td><td class="num"><a class="btn small" href="#/attendance">Add</a></td></tr>` : ""}
-        ${!owe.length && !unmarked.length && !unscored.length && !jobsTodo.length && thisWeek.length ? `<tr><td class="mut">Nothing waiting on you.</td><td></td></tr>` : ""}
+        ${!owe.length && !duties.length && !jobsTodo.length && thisWeek.length ? `<tr><td class="mut">Nothing waiting on you.</td><td></td></tr>` : ""}
       </tbody></table></div>
       <div class="panel"><h2>${cap(word)}'s events</h2>${thisWeek.length ? `<table class="t"><tbody>${thisWeek.map((e) => { const m = T("attendance").filter((a) => a.event_id === e.id && cids.has(a.cadet_id)); const u = m.filter((a) => a.status === "unexcused").length; return `<tr data-href="#/attendance/event/${e.id}"><td class="nowrap">${esc(fmtDay(e.event_date))}</td><td><b>${esc(e.name)}</b></td><td class="num">${m.length ? plural(m.length, "mark") : '<span class="mut">not taken</span>'}</td><td class="num">${u ? `<span class="pill bad">${u} unexcused</span>` : ""}</td></tr>`; }).join("")}</tbody></table>` : `<p class="mut">None yet.</p>`}</div>
     </div>

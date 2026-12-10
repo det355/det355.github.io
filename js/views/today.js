@@ -39,7 +39,7 @@ function isOver(e) {
 }
 
 export async function render(el) {
-  await need("cadets", "det_settings", "events", "attendance", "schedule_items", "opords", "opord_events", "tasks", "task_done", "flight_roles", "org_positions", "taskings", "tasking_log");
+  await need("cadets", "det_settings", "events", "attendance", "schedule_items", "opords", "opord_events", "tasks", "task_done", "flight_roles", "org_positions", "taskings", "tasking_log", ...(isStaff() ? ["inspections", "flights"] : []));
   const det = defaultDet(), now = today(), ws = weekStart(now), we = addDays(ws, 6);
   const sem = termOf(det, now), me = myCadet(), staff = isStaff();
 

@@ -6,20 +6,21 @@ import { pageHead } from "../lib/ui.js";
 import { tasksFor, isDone, taskLine } from "../lib/portal.js";
 import { orgTree, orgOf, chainUp, meCid, holdsCadet, taskingsOf, myTurn, isMine, myAssignment, imDoing, onStep, isOpen, curStep, taskRow, lateBy } from "../lib/jobs.js";
 import { taskDialog } from "../lib/taskform.js";
-import { turnRow, attRow, unmarked, wireNeeds } from "../lib/needs.js";
+import { turnRow, wireNeeds } from "../lib/needs.js";
+import { myDuties, DUTY_TABLES } from "../lib/duties.js";
 import { icon } from "../lib/icons.js";
 import { term } from "../lib/terms.js";
 import { postDialog } from "./tasks.js";
 
 export async function render(el, r) {
   const staff = isStaff();
-  await need("cadets", "det_settings", "tasks", "task_done", "org_positions", "taskings", "tasking_log", ...(staff ? ["events", "attendance", "profiles"] : []));
+  await need("cadets", "det_settings", "tasks", "task_done", "org_positions", "taskings", "tasking_log", ...(staff ? [...DUTY_TABLES, "profiles"] : []));
   const det = defaultDet(), now = today(), wk = addDays(now, 7);
 
   const all = S.missing.jobs ? [] : taskingsOf(det);
   const dueKey = (t) => (curStep(t) && curStep(t).due) || t.due || "9999";
   const turn = all.filter((t) => myTurn(t)).sort((a, b) => (!!lateBy(b) - !!lateBy(a)) || dueKey(a).localeCompare(dueKey(b)));
-  const att = unmarked(det);
+  const att = myDuties(det).sort(by((d) => (d.due || "9999") + d.rank));
   const doing = all.filter((t) => imDoing(t) && !myTurn(t)).sort(by(dueKey));
   const gave = all.filter((t) => isOpen(t) && isMine(t) && !myTurn(t) && !myAssignment(t)).sort(by(dueKey));
   const done = all.filter((t) => !isOpen(t) && (myAssignment(t) || isMine(t) || t.route.some(onStep))).sort(by((t) => t.closed_at || t.updated_at)).reverse();
@@ -46,7 +47,7 @@ export async function render(el, r) {
     <div class="tdo">
       <div class="tdo-main">
         <section class="panel"><h2>Waiting on you${waiting ? ` <span class="cnt hot">${waiting}</span>` : ""}</h2>
-          ${waiting ? `<div class="wo">${turn.map(turnRow).join("")}${att.map(attRow).join("")}</div>`
+          ${waiting ? `<div class="wo">${turn.map(turnRow).join("")}${att.map((d) => d.html).join("")}</div>`
             : `<p class="wo-none">${icon("check")}<span><b>Nobody is waiting on you.</b>Taskings to accept or greenlight show up here.</span></p>`}</section>
         ${S.missing.portal ? "" : `<section class="panel"><h2>Suspenses${open.length ? ` <span class="cnt">${open.length}</span>` : ""}</h2>
           ${groups.length ? groups.map(([h, l, cls]) => `<h3 class="grp-l${cls ? " " + cls : ""}">${h}</h3><div class="tks">${l.sort(by((t) => t.due || "")).map((t) => taskLine(t)).join("")}</div>`).join("")

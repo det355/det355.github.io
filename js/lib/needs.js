@@ -1,12 +1,13 @@
 // What needs the signed-in person: taskings waiting on them, suspenses coming due, and for staff the
 // attendance nobody has taken yet. Today shows the first few; To-do shows all of them.
-import { S, T, isStaff, defaultDet } from "./data.js";
+import { S, T, defaultDet } from "./data.js";
 import { esc, by, fmtDay, today, addDays, parseDay } from "./util.js";
 import { DOW, tasksFor, isDone, taskLine, wireTasks, safeUrl } from "./portal.js";
 import { taskingsOf, logOf, myTurn, isMine, curStep, dueText, whoText, lateBy, meCid } from "./jobs.js";
 import { doAction } from "./taskform.js";
 import { rffLinesFor } from "./rff.js";
 import { icon } from "./icons.js";
+import { myDuties } from "./duties.js";
 
 const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 // "today", "tomorrow", "Thursday" (this week), or "Thu 17 Dec"
@@ -55,18 +56,10 @@ export function turnRow(t) {
   </div>`;
 }
 
-// Staff: events in the last week that nobody has taken attendance for.
-export function unmarked(det = defaultDet()) {
-  if (!isStaff() || !S.t.events || !S.t.attendance) return [];
-  const now = today(), from = addDays(now, -7);
-  const marked = new Set(T("attendance").map((a) => a.event_id));
-  return T("events").filter((e) => e.detachment_id === det && e.event_date >= from && e.event_date <= now && !marked.has(e.id)).sort(by((e) => e.event_date));
-}
-export const attRow = (e) => `<div class="wo-r"><span class="wo-i">${icon("att")}</span>
-  <div class="wo-b"><a class="wo-t" href="#/attendance/event/${e.id}">Take attendance: ${esc(e.name)}</a><span class="wo-m">${esc(whenDay(e.event_date))} · nobody has marked it yet</span></div>
-  <div class="wo-a"><a class="btn small" href="#/attendance/event/${e.id}">Take it</a></div></div>`;
+export { unmarked } from "./duties.js";
 
-// Everything that needs you, most urgent first: anything late, then taskings, attendance, and what's due soonest.
+// Everything that needs you, most urgent first: anything late, then taskings, standing duties (attendance and the
+// rest, only for the office that owns each), and what's due soonest.
 // soon: how many days ahead a suspense counts (null: all of them, however far off or undated).
 export function needsMe(det = defaultDet(), { soon = 7, suspenses = true } = {}) {
   const now = today(), horizon = soon == null ? null : addDays(now, soon);
@@ -74,7 +67,7 @@ export function needsMe(det = defaultDet(), { soon = 7, suspenses = true } = {})
   if (!S.missing.jobs) for (const t of taskingsOf(det).filter((x) => myTurn(x))) {
     out.push({ late: !!lateBy(t) || myTurn(t) === "fix", rank: 0, due: (curStep(t) && curStep(t).due) || t.due || "", html: turnRow(t) });
   }
-  for (const e of unmarked(det)) out.push({ late: false, rank: 1, due: e.event_date, html: attRow(e) });
+  for (const d of myDuties(det)) out.push(d);
   if (suspenses && !S.missing.portal) for (const t of tasksFor(det).filter((x) => x.kind !== "announcement" && !isDone(x) && (horizon == null || (x.due && x.due <= horizon)))) {
     out.push({ late: !!t.due && t.due < now, rank: 2, due: t.due || "", html: taskLine(t) });
   }
