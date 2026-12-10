@@ -62,7 +62,7 @@ function eventsView(el) {
     el.innerHTML = `<div class="toolbar">${termPicker()}<span class="sp"></span>${menu("More", mi('id="addEv"', "Add one event") + mi("", "Import the attendance tracker", { href: "#/import" }))}<button class="btn" id="addWeek">${icon("plus")}Add a week of events</button></div>` +
       nextCard(evs, A) +
       (evs.length ? recent.map(week).join("") + (earlier.length ? `<details class="panel fold at-old"><summary><h2>Earlier weeks</h2><span class="mut small">${plural(earlier.length, "week")}</span>${icon("chevd", "dd-c")}</summary>${earlier.map(week).join("")}</details>` : "")
-        : `<div class="panel empty">No events yet. Add this week's PT and LLAB, or import the F2026 attendance tracker on the Import page.</div>`);
+        : `<div class="panel empty">No events yet. Add this week's PT and LLAB, or import your attendance tracker on the <a href="#/import">Import page</a>.</div>`);
     el.querySelector("#addWeek").onclick = () => addWeekDialog().then((x) => x && rerender(el));
     wireTerm(el, () => rerender(el));
     el.querySelector("#addEv").onclick = () => eventDialog(null).then((x) => x && rerender(el));

@@ -37,7 +37,7 @@ export async function render(el, r) {
     el.querySelector("#wt")?.addEventListener("change", (e) => { win.to = e.target.value; draw(); });
     el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
     const eb = el.querySelector("#eb");
-    if (!evs.length) { eb.innerHTML = `<div class="panel empty">No evaluations in this range. Start one with New evaluation, or import the Google Form responses on the Import page.</div>`; }
+    if (!evs.length) { eb.innerHTML = `<div class="panel empty">No evaluations in this range. Start one with New evaluation, or import the Google Form responses on the <a href="#/import">Import page</a>.</div>`; }
     else if (tab === "heat") eb.innerHTML = heat(evs, items);
     else if (tab === "list") eb.innerHTML = list(evs, items);
     else if (tab === "who") eb.innerHTML = whoTab(evs);

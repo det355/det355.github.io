@@ -1740,10 +1740,19 @@ dialog.finder{padding:0;max-width:min(640px,94vw);margin:12vh auto auto;overflow
   .facts{grid-template-columns:1fr 1fr}
 }
 @media print{
-  .side,.top,.tabbar,.tabs,.foot,.toolbar,.no-print,.deck-tools,.savebar,.scrim{display:none!important}
+  /* paper is always light, whatever the device's mode */
+  :root:root{color-scheme:light; --bg:#F3F1E9;--surface:#FFFFFF;--surface-2:#F7F5EE;--hl:#F2EFE5; --line:#E1DCCD;--line2:#ECE8DD;--line-strong:#CDC7B4; --ink:#1C1F17;--ink2:#4A4E40;--muted:#62665A; --shell:#323B22;--night:#323B22;--night2:#3B4529;--night-line:rgba(255,255,255,.12); --sh-ink:#EEECDF;--sh-muted:#B9BDA6;--sh-hover:rgba(255,255,255,.07);--sh-on:rgba(255,255,255,.14); --olive:#3E4B27;--ol-ink:#F1EEDF;--ol-muted:#C3C7AE;--tally:#3E4B27; --orange:#B4470E;--orange-ink:#A13F0C;--orange-soft:#FBE7D8;--orange-hi:#F08A3C;--on-orange:#FFFFFF;--on-hi:#1C2112; --red:#B42318;--red-soft:#FBEAE6;--green:#2E6B34;--green-soft:#E6F0E2;--yellow:#835500;--yellow-soft:#FAEFD3; --navy-ink:#1F4F8F;--blue-soft:#E4ECF6;--sky:#E4ECF6;--navy:var(--ink);--paper:var(--bg);}
+  .side,.top,.tabbar,.tabs,.foot,.toolbar,.no-print,.deck-tools,.savebar,.scrim,.flt,.ph-help,.cw-bar .btn,.cw-next,.row-acts,.at-next .btn,dialog:not([open]),.bd{display:none!important}
+  #view .btn,#view details:not([open])>summary,.seg{display:none!important}
   .main{margin:0}
-  body{background:#fff}
-  .panel{border:0;padding:0}
+  body{background:#fff;color:#000;font-size:11pt}
+  .wrap{max-width:none;padding:0}
+  .panel{border:0;padding:0;box-shadow:none;background:none}
+  .panel,.day,.fc,.pk-t,.fact,tr,.cw-brief{break-inside:avoid}
+  h1,h2,h3{break-after:avoid}
+  .ph{margin-bottom:10px}
+  a{color:inherit;text-decoration:none}
+  .tag,.pill{border:1px solid #999;background:none!important;color:#000!important}
   .slide{box-shadow:none;break-after:page;max-width:none;width:100%;border-radius:0}
   .deck{gap:0}
 }
@@ -1879,3 +1888,21 @@ a.op-n:hover b{color:var(--orange-ink)}
 .pf.solo{grid-template-columns:minmax(0,1fr)}
 /* a dialog's destructive action sits apart from Save */
 .dlg-danger{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line2)}
+
+/* welcome tour: a card in the corner that doesn't block the page; the menu item it talks about lights up */
+dialog.tour{position:fixed;inset:auto 24px 24px auto;margin:0;width:360px;max-width:calc(100vw - 32px);padding:18px 20px 16px;z-index:60;border-color:var(--line);box-shadow:0 18px 50px -12px rgba(17,20,13,.35),var(--shadow)}
+.tour-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.tour-h .ic{width:22px;height:22px;color:var(--orange)}
+.tour-h h2{margin:0;font-size:17px;flex:1}
+.tour-n{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+dialog.tour p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.5}
+.tour-a{display:flex;align-items:center;gap:8px;margin-top:16px}
+.tour-a .sp{flex:1}
+.tour-a .linkbtn{font-size:13.5px;color:var(--muted)}
+.tour-hl{position:relative;box-shadow:inset 0 0 0 2px var(--orange-hi);border-radius:var(--r)}
+.nav-h.tour-hl{color:var(--sh-ink);border-radius:var(--r);margin:0 10px;padding-left:10px;padding-right:10px}
+.tabbar .tour-hl{box-shadow:none;color:var(--ink)}
+.tabbar .tour-hl .ic{background:var(--orange-soft);color:var(--orange-ink);box-shadow:0 0 0 2px var(--orange)}
+.ib.tour-hl{box-shadow:0 0 0 2px var(--orange)}
+@media (max-width:959px){dialog.tour{inset:auto 16px calc(84px + env(safe-area-inset-bottom)) 16px;width:auto;max-width:none}}
+@media print{dialog.tour{display:none}}

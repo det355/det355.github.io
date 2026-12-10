@@ -35,7 +35,7 @@ function list(el) {
     (os.length ? `<div class="panel tablewrap"><table class="t"><thead><tr><th>OPORD</th><th>Week</th><th>Title</th><th class="num">Events</th><th></th></tr></thead><tbody>
       ${os.map((o) => { const n = T("opord_events").filter((e) => e.opord_id === o.id).length; return `<tr data-href="#/opord/${o.id}" tabindex="0"><td class="rk" style="text-align:left">${o.number}</td><td class="nowrap">${esc(fmtDay(o.week_start))} to ${esc(fmtDay(addDays(o.week_start, 6)))}${o.week_start === now ? ' <span class="tag good">this week</span>' : ""}</td><td>${esc(o.title || "")}</td><td class="num">${n}</td><td class="num">${o.published ? `<span class="tag good">Published</span>` : `<span class="tag warn">Draft</span>`}</td></tr>`; }).join("")}
       </tbody></table></div>`
-      : `<div class="panel empty">${isStaff() ? "No OPORDs yet. Write this week's: it starts from the master schedule." : "No OPORDs published yet."}</div>`);
+      : `<div class="panel empty">${isStaff() ? `No OPORDs yet.${next ? ` <a href="#/opord/new?week=${next}">Write this week's</a>: it starts from the master schedule.` : ""}` : "No OPORDs published yet. This week's events are on the <a href=\"#/calendar\">Calendar</a>."}</div>`);
 }
 
 // ---------- the document ----------

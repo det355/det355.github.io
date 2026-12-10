@@ -7,6 +7,7 @@ import { jobsAccess } from "./lib/jobs.js";
 import { needsMe } from "./lib/needs.js";
 import { icon } from "./lib/icons.js";
 import { MARK, SHARK } from "./lib/art.js";
+import { maybeTour, startTour, closeTour } from "./lib/tour.js";
 
 // The places in the menu. Every page belongs to one; a place with more than one page shows them as tabs.
 const SECTIONS = {
@@ -140,7 +141,7 @@ function shell() {
       <nav class="nav-g" aria-label="More">${more.map((k) => navLink("#/" + homeOf(k), SECTIONS[k].icon, SECTIONS[k].label, k === sec)).join("")}</nav>
       ${detSel}
       <button class="me" id="meBtn" type="button" aria-haspopup="menu" aria-expanded="false"><span class="av" aria-hidden="true">${esc(initial())}</span><div><b>${esc(S.me.display_name)}</b><small>${esc(roleLine())}</small></div>${icon("dots")}</button>
-      <div class="nav-g side-acts"><a href="#/account">${icon("key")}<span>Change password</span></a><button type="button" data-signout>${icon("logout")}<span>Sign out</span></button></div>
+      <div class="nav-g side-acts"><button type="button" data-tour>${icon("help")}<span>Welcome tour</span></button><a href="#/account">${icon("key")}<span>Change password</span></a><button type="button" data-signout>${icon("logout")}<span>Sign out</span></button></div>
     </div>`;
 
   $("#top").innerHTML = `${BRAND}<button class="ib" id="findTop" type="button" aria-label="Search and go">${icon("search")}</button>`;
@@ -170,7 +171,7 @@ function openMenu() {
   const m = document.createElement("div");
   m.className = "menu"; m.id = "menu"; m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Your account");
   m.innerHTML = `<div class="mh"><b>${esc(S.me.display_name)}</b>${esc(S.me.username)} · ${esc(ROLE_LABEL[S.me.role] || S.me.role)}${det ? ` · Det ${esc(det.code)}` : ""}${S.me.all_detachments ? " · all detachments" : ""}${S.me.staff_group ? `<br>Group: ${esc(S.me.staff_group)}` : ""}</div>
-    <a href="#/account" role="menuitem">${icon("key")}Change password</a><button type="button" role="menuitem" data-signout>${icon("logout")}Sign out</button>`;
+    <button type="button" role="menuitem" data-tour>${icon("help")}Welcome tour</button><a href="#/account" role="menuitem">${icon("key")}Change password</a><button type="button" role="menuitem" data-signout>${icon("logout")}Sign out</button>`;
   document.body.appendChild(m);
   $("#meBtn")?.setAttribute("aria-expanded", "true");
   m.querySelector("[role=menuitem]").focus();
@@ -190,7 +191,8 @@ document.addEventListener("click", (e) => {
   const t = e.target;
   if (t.closest("#meBtn")) { menuEl() ? closeMenu() : openMenu(); return; }
   if (menuEl() && !t.closest("#menu")) closeMenu();
-  if (t.closest("[data-signout]")) { closeMenu(); closeDrawer(); signOut().then(() => { location.hash = "#/"; render(); }); return; }
+  if (t.closest("[data-tour]")) { closeMenu(); closeDrawer(); startTour(); return; }
+  if (t.closest("[data-signout]")) { closeMenu(); closeDrawer(); closeTour(); signOut().then(() => { location.hash = "#/"; render(); }); return; }
   if (t.closest("#meTab")) { document.body.classList.contains("drawer") ? closeDrawer() : openDrawer(); return; }
   if (t.closest("#scrim")) { closeDrawer(); return; }
   if (t.closest("#findBtn,#findTop")) { closeDrawer(); openFinder(); return; }
@@ -291,6 +293,7 @@ export async function render() {
     // One cadet, tasking or event: the tab and the history list show its name, not the section's.
     const h1 = (r.args.length || !labelOf(def)) && seq === renderSeq && view.querySelector("h1");
     if (h1) document.title = `${h1.textContent.replace(/\s+/g, " ").trim()} · ${CONFIG.SITE_NAME}`;
+    if (seq === renderSeq) maybeTour();
   } catch (e) {
     console.error(e);
     if (seq !== renderSeq) return;
@@ -308,6 +311,6 @@ window.addEventListener("hashchange", () => {
   render();
 });
 sb.auth.onAuthStateChange((event) => {
-  if (event === "SIGNED_OUT") { S.me = null; render(); }
+  if (event === "SIGNED_OUT") { S.me = null; closeTour(); render(); }
 });
 render();

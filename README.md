@@ -7,12 +7,12 @@ It replaces the pile of spreadsheets, forms and slide decks a week runs on. The 
 This README is the user guide. It walks through the site by role:
 
 - **[GMC cadets](#part-2-gmc-cadets)** read the week, sign up, check off suspenses and see their own record.
-- **[Anyone with a job on the org chart](#part-3-jobs-org-chart-taskings-rffs-and-poams)**, GMC included, takes taskings and RFFs and greenlights work on its way up the chain.
+- **[Anyone with a job on the org chart](#part-3-taskings-rffs-poams-and-the-org-chart)**, GMC included, takes taskings and RFFs and greenlights work on its way up the chain.
 - **[POC](#part-4-poc-cadet-staff)** run the week: OPORDs, attendance, evaluations, inspections, PFRA, rankings, flights, taskings, RFFs and the staff meeting.
 - **[Cadre](#part-6-cadre)** see everything, review the trends and drive the staff meeting.
 - **[Admins](#part-7-admins)** handle accounts, settings and the org chart.
 
-> **About the screenshots.** Every screenshot uses made-up sample cadets (names, scores, evaluations, inspections, notes and discipline are all invented). No real cadet data appears in this repository. Some older screenshots show the menu from before the site was split into Wing, Jobs and Staff; the pages themselves haven't changed.
+> **About the screenshots.** Every screenshot uses made-up sample cadets (names, scores, evaluations, inspections, notes and discipline are all invented). No real cadet data appears in this repository. The site was redesigned in December 2026 (a side menu, Today, To-do and Calendar). The newer screenshots show it; some older ones still show the old top bar, but what's on those pages is the same.
 
 ---
 
@@ -23,31 +23,32 @@ This README is the user guide. It walks through the site by role:
   - [Roles: who sees what](#roles-who-sees-what)
   - [Getting around](#getting-around)
 - [Part 2: GMC cadets](#part-2-gmc-cadets)
-  - [This week](#this-week)
+  - [Today](#today)
+  - [Calendar: the week and the semester](#calendar-the-week-and-the-semester)
   - [OPORDs and sign-ups](#opords-and-sign-ups)
-  - [Suspenses and announcements](#suspenses-and-announcements)
+  - [To-do: suspenses and announcements](#to-do-suspenses-and-announcements)
   - [Posting your own suspense or announcement](#posting-your-own-suspense-or-announcement)
-  - [Schedule, Flights and Resources](#schedule-flights-and-resources)
+  - [Flights and Resources](#flights-and-resources)
   - [My record](#my-record)
-- [Part 3: Jobs: org chart, taskings, RFFs and POAMs](#part-3-jobs-org-chart-taskings-rffs-and-poams)
+- [Part 3: Taskings, RFFs, POAMs and the org chart](#part-3-taskings-rffs-poams-and-the-org-chart)
   - [The org chart](#the-org-chart)
-  - [My jobs](#my-jobs)
+  - [Taskings on your to-do](#taskings-on-your-to-do)
   - [Giving out a tasking](#giving-out-a-tasking)
   - [How a tasking moves](#how-a-tasking-moves)
   - [RFFs](#rffs)
   - [POAMs](#poams)
-  - [Who sees what in Jobs](#who-sees-what-in-jobs)
+  - [Who sees what in Taskings](#who-sees-what-in-taskings)
 - [Part 4: POC (cadet staff)](#part-4-poc-cadet-staff)
   - [Staff overview](#staff-overview)
-  - [Roster and cadet profiles](#roster-and-cadet-profiles)
+  - [People and cadet profiles](#people-and-cadet-profiles)
   - [Attendance](#attendance)
   - [LLAB evaluations](#llab-evaluations)
-  - [PFRA](#pfra)
+  - [Fitness (PFRA)](#fitness-pfra)
   - [Rankings](#rankings)
   - [Discipline](#discipline)
   - [Inspections](#inspections)
-  - [Master schedule and writing the OPORD](#master-schedule-and-writing-the-opord)
-  - [Suspenses for staff](#suspenses-for-staff)
+  - [The semester schedule and writing the OPORD](#the-semester-schedule-and-writing-the-opord)
+  - [Posts and the suspense tracker](#posts-and-the-suspense-tracker)
   - [Flight commanders](#flight-commanders)
 - [Part 5: The staff meeting](#part-5-the-staff-meeting)
 - [Part 6: Cadre](#part-6-cadre)
@@ -68,7 +69,11 @@ Go to <https://det355.github.io/> and sign in with the **username** and password
 
 There is no self sign-up. If you don't have an account, or you've forgotten your password, ask the Tiger HQ admin. They can create the account or reset the password in a minute.
 
-**Change your password the first time you sign in.** Click your name in the top right corner and choose **Change password**. **Sign out** is in the same menu. Use it on any shared computer.
+**Change your password the first time you sign in.** Click your name at the bottom of the menu (on a phone, tap **Me**) and choose **Change password**. **Sign out** is in the same place. Use it on any shared computer.
+
+The first time you sign in, a short **welcome tour** walks through the menu, one stop at a time, lighting up each part as it goes. Skip it if you like; **Welcome tour** in the same account menu runs it again whenever you want.
+
+![The welcome tour](docs/screenshots/welcome-tour.jpg)
 
 ![Account menu](docs/screenshots/account-menu.jpg)
 
@@ -84,13 +89,13 @@ Every account has one role. The database enforces these rules, not just the menu
 
 | | GMC | POC | Cadre | Admin |
 |---|:-:|:-:|:-:|:-:|
-| This week, OPORDs, sign-ups, schedule, flights, resources | Yes | Yes | Yes | Yes |
+| Today, the Calendar, OPORDs, sign-ups, flights, resources | Yes | Yes | Yes | Yes |
 | Post suspenses and announcements | Yes | Yes | Yes | Yes |
-| The org chart, and the taskings and RFFs they're on (My jobs) | Yes | Yes | Yes | Yes |
+| The org chart, and the taskings and RFFs they're on (To-do) | Yes | Yes | Yes | Yes |
 | Everyone's taskings, RFFs and POAMs | With a job on the org chart | Yes | Yes | Yes |
 | Give out taskings and write RFFs | | Yes | Yes | Yes |
 | Their own attendance, PFRA, inspections and discipline (My record) | Yes | Yes | Yes | Yes |
-| Staff section: roster, attendance, evaluations, PFRA, rankings, discipline, inspections, staff meeting | | Yes | Yes | Yes |
+| Staff tools: people, attendance, evaluations, fitness (PFRA), rankings, discipline, inspections, staff meeting | | Yes | Yes | Yes |
 | Evaluations, observations, discipline and inspections for **GMC** cadets | | Yes | Yes | Yes |
 | Evaluations, observations, discipline and inspections for **POC** cadets | | | Yes | Yes |
 | Add and edit GMC on the roster | | Yes | Yes | Yes |
@@ -111,80 +116,93 @@ A few important limits:
 
 ### Getting around
 
-The top bar has three sections. Click one, and the bar under it shows that section's pages:
+The menu sits down the left side on a laptop. On a phone it's a bar along the bottom (**Today**, **To-do**, **Calendar**, **Wing** and **Me**), and **Me** opens everything else.
 
-- **Wing** is the week, for everyone: **This week**, **OPORD**, **Suspenses**, **Schedule**, **Flights**, **Resources** and, for cadets, **My record**.
-- **Jobs** is the work that moves along the chain of command: **My jobs**, **Org chart**, **POAMs** and **RFFs** ([Part 3](#part-3-jobs-org-chart-taskings-rffs-and-poams)). The orange number on it counts what's waiting on you.
-- **Staff** is for POC, cadre and admins: **Overview**, **Roster**, **Attendance**, **Evaluations**, **PFRA**, **Rankings**, **Discipline** and **Inspections**, with **Staff meeting**, **Import** and **Admin** on the right.
+- **Today** is home: what's next, what's waiting on you, and the rest of the week.
+- **To-do** is everything you have to act on: taskings and RFFs to accept, work to greenlight, and suspenses to check off. The orange number on it counts what needs you. Your own posts are a tab here too.
+- **Calendar** is the week (the OPORD brief, every event, sign-ups) or, with **Semester**, the whole term.
+- **Wing** is the **Org chart**, this week's **Flights**, **Resources** and, for staff, **People** (the roster).
+- **Taskings** shows every office's POAM and the RFFs ([Part 3](#part-3-taskings-rffs-poams-and-the-org-chart)). It's there for staff and for any cadet with a job on the org chart.
+- **Staff tools** (POC, cadre and admins) lists **Overview**, **Attendance**, **Evaluations**, **Fitness (PFRA)**, **Rankings**, **Discipline**, **Inspections** and **Staff meeting**.
+- At the bottom: **My record**, **Settings** (import and admin, for staff) and **Tiger terms**, the glossary.
 
-![The three sections: Wing, Jobs and Staff](docs/screenshots/jobs-navigation.jpg)
+![Today, with the menu](docs/screenshots/today.jpg)
 
-The **Tiger HQ** logo always takes you back to This week. On a phone, swipe the page bar sideways if it doesn't all fit.
+When a place has more than one page, its pages show as tabs across the top. The **Tiger HQ** logo always takes you back to Today.
 
-**Find a cadet from anywhere.** Staff can press **/** on the keyboard, or click the magnifying glass, and start typing a name. Use the arrow keys to move and **Enter** to open the profile. The dot beside each name is that cadet's latest evaluation color.
+**Search & go.** Press **/** on the keyboard, or click **Search & go** (the magnifying glass on a phone), and type. It finds pages, people, events and Tiger terms. Use the arrow keys to move and **Enter** to open. A word with a dotted underline, like **UOD** or **LLAB**, is a Tiger term: tap it for what it means.
 
-![Cadet finder](docs/screenshots/finder.jpg)
+![Search & go](docs/screenshots/finder.jpg)
 
 Other conventions used across the site:
 
 - **How this works.** Most pages have this link under the title. It explains the rules behind the page, like how percentages are worked out or who can see what.
 - **Saving.** Most things save as soon as you change them, such as attendance taps, schedule edits, flight positions and meeting notes. Forms with a **Save** or **Submit** button save when you press it.
 - **Download.** Download menus export what you're looking at to Excel or CSV.
-- **Filters.** Search, GMC/POC, AS level, school and status filters work the same way on every list.
+- **Filters.** Lists of cadets have a search box and a **Filters** button (GMC/POC, AS level, school and status). The button shows how many filters are on, and **Clear filters** resets them.
 - **Linked names.** A name in a table almost always opens that cadet's profile.
+- **Printing.** Any page prints on white, without the menu or buttons. The Calendar week and a cadet profile make a clean handout.
 
 ---
 
 ## Part 2: GMC cadets
 
-As a GMC cadet you have the **Wing** section, and **Jobs** for anything you've been tasked with. This part covers Wing. Jobs is [Part 3](#part-3-jobs-org-chart-taskings-rffs-and-poams).
+As a GMC cadet you have **Today**, **To-do**, **Calendar**, **Wing** and **My record**. Taskings you're on come up in To-do too; [Part 3](#part-3-taskings-rffs-poams-and-the-org-chart) covers how they work.
 
-### This week
+### Today
 
-This is your home page and the one to check every day. It shows the current OPORD week:
+This is your home page and the one to check every day.
 
-1. **Your position this week.** Shown if your flight commander has put you in the rotation (Guidon Bearer, Flt/PTL and so on).
-2. **Due.** Suspenses aimed at you that you haven't checked off yet, with their due dates. Tick the box when you've done it.
-3. **Announcements** from staff and other cadets.
-4. **Your attendance** this semester: PT %, LLAB % and unexcused absences.
-5. **Every event this week**, in order. Each event shows the time, location and uniform (UOD). Tap **Details** for the background, admin notes and point of contact.
+1. **Next up.** The next event: when, where and what to wear (UOD). If it takes sign-ups, **Sign up** is right there.
+2. **Waiting on you.** Taskings to accept, work to greenlight and suspenses you haven't checked off, with the buttons on each. **My to-do** has the full list.
+3. **Your position this week**, if your flight commander has put you in the rotation (Guidon Bearer, Flt/PTL and so on).
+4. **Your attendance** this semester, **announcements**, and the rest of **this week**.
 
-![This week, top](docs/screenshots/gmc-this-week.jpg)
+![Today](docs/screenshots/today.jpg)
 
-![This week, announcements and attendance](docs/screenshots/gmc-this-week-2.jpg)
+### Calendar: the week and the semester
+
+**Calendar** opens on this week. The top says which OPORD it is and the dates; the arrows step a week at a time.
+
+- **Week brief.** The OPORD's notes for the week, and **Read the OPORD** for the full order.
+- **Your position**, and for staff, how many events still need attendance.
+- **Every day of the week**, with each event's time, place and uniform. Tap **Details** for the background, admin notes and point of contact. Days with nothing on them say so.
+
+![The Calendar's week](docs/screenshots/calendar-week.jpg)
 
 **Mandatory** events have no tag. **Voluntary** events say so and don't count toward attendance. Events with sign-ups show how many people are signed up and how many spots are left. Tap **Sign up** to take a spot, or **Cancel** to give it back.
 
-![This week, events and sign-ups](docs/screenshots/gmc-this-week-events.jpg)
+**Semester** switches to the whole term, one block per OPORD week. Click an OPORD number to open that week. It's read-only for cadets; staff edit it from here (see [The semester schedule](#the-semester-schedule-and-writing-the-opord)).
 
-Use **← Previous** and **Next →** to look at other weeks. **Read the OPORD** opens the full operations order.
+![The Calendar's semester view](docs/screenshots/calendar-semester.jpg)
 
 ### OPORDs and sign-ups
 
-The **OPORD** page lists every published operations order, newest first. Opening one shows its sign-ups at the top, then the OPORD document itself: the operations overview table, quote and notes. **Print or save as PDF** gives you a clean copy.
+**Read the OPORD** on the Calendar (or **All OPORDs** in the Semester view) opens the operations orders. Opening one shows its sign-ups at the top, then the OPORD document itself: the operations overview table, quote and notes. **Print or save as PDF** gives you a clean copy.
 
 ![OPORD with sign-ups](docs/screenshots/opord-signups.jpg)
 
 ![The OPORD document](docs/screenshots/opord-document.jpg)
 
-### Suspenses and announcements
+### To-do: suspenses and announcements
 
-**Suspenses** collects everything aimed at you:
+**To-do** collects everything aimed at you:
 
-- **Suspenses.** Things you have to do by a date. Each has a checkbox. Checking it tells staff you're done, and they can see who has and hasn't. Suspenses due in the next week are listed first.
+- **Taskings and RFFs** you're on, with **Accept**, **Decline**, **Greenlight** or **Send back** right on each one ([Part 3](#part-3-taskings-rffs-poams-and-the-org-chart)).
+- **Suspenses.** Things you have to do by a date. Each has a checkbox. Checking it tells staff you're done, and they can see who has and hasn't. They're in order of due date.
 - **Announcements.** Information, with nothing to check off. They come down after their date, or after two weeks if they have none.
 
-![Suspenses for a GMC cadet](docs/screenshots/gmc-tasks.jpg)
+![To-do](docs/screenshots/todo.jpg)
 
 If a suspense has a link (a form, a document), **Open link** takes you to it. The author is shown under each post so you know who to ask.
 
-A suspense is a checkbox for a group: bring your PT gear, fill in a form. Work that one person gives another, with something to hand in and a chain of approvals, is a [tasking](#part-3-jobs-org-chart-taskings-rffs-and-poams).
+A suspense is a checkbox for a group: bring your PT gear, fill in a form. Work that one person gives another, with something to hand in and a chain of approvals, is a [tasking](#part-3-taskings-rffs-poams-and-the-org-chart).
 
 ### Posting your own suspense or announcement
 
 Anyone can post, GMC included. For example, a flight leader might set a suspense for their flight, or an AS200 might announce a study group.
 
-1. Go to **Suspenses** and click **New post**.
+1. Open the **My posts** tab on **To-do** and click **New post**.
 2. Pick the **Type**: Suspense (has a checkbox and usually a due date) or Announcement.
 3. Fill in the **Title**, **Details** and, if there is one, a **Link** and a **Due** date.
 4. Under **Who it's for**, choose the audience. You can pick everyone, GMC, POC, cadre, an AS class, a squadron, a flight or a directorate, and you can combine them. Only those people will see the post.
@@ -194,14 +212,13 @@ Anyone can post, GMC included. For example, a flight leader might set a suspense
 
 Your posts are under **My posts**, where you can edit or delete them.
 
-### Schedule, Flights and Resources
+### Flights and Resources
 
-- **Schedule** is the master schedule: every event this semester, grouped by OPORD week. It's read-only for cadets.
-- **Flights** shows who holds each flight position, week by week. Your own name is highlighted, so you can see when you're up next. Use the tabs at the top to look at other flights.
+- **Wing → Flights** shows this week's positions, one card per flight, with your own flight first and your name highlighted. **Whole rotation** shows the whole semester for a flight, week by week, so you can see when you're up next.
 
-  ![Flight rotation](docs/screenshots/gmc-flights.jpg)
+  ![Flights](docs/screenshots/gmc-flights.jpg)
 
-- **Resources** holds links and documents from staff, grouped by category: getting started, uniforms, fitness, forms and so on. Use the search box to find one quickly.
+- **Wing → Resources** holds links and documents from staff, grouped by category: getting started, uniforms, fitness, forms and so on. Use the search box to find one quickly.
 
   ![Resources](docs/screenshots/resources.jpg)
 
@@ -227,15 +244,15 @@ If a mark looks wrong, talk to your flight commander or the A3 shop. Pending mar
 
 ---
 
-## Part 3: Jobs: org chart, taskings, RFFs and POAMs
+## Part 3: Taskings, RFFs, POAMs and the org chart
 
-**Jobs** is for work that moves along the chain of command. The admin types up the wing's org chart once. From then on, staff click a name on it to give that person a tasking: write the FTX CONOP, count the guidons, staff the Holiday Social. The cadet accepts it, does the work and submits it with a link. Then it climbs the chain one greenlight at a time, for example PFO → A3 → CW/CD → CW/CC, and anyone along the way can send it back with notes. An RFF works the same way, except that everyone it names accepts their part first.
+Taskings are work that moves along the chain of command. The admin types up the wing's org chart once. From then on, staff click a name on it to give that person a tasking: write the FTX CONOP, count the guidons, staff the Holiday Social. The cadet accepts it, does the work and submits it with a link. Then it climbs the chain one greenlight at a time, for example PFO → A3 → CW/CD → CW/CC, and anyone along the way can send it back with notes. An RFF works the same way, except that everyone it names accepts their part first.
 
-Everyone has **My jobs** and the **Org chart**. **POAMs** and **RFFs** are for POC, cadre, admins and any GMC cadet who holds a job on the org chart. A GMC cadet can be in a squadron and hold a wing job in a directorate at the same time. Both count.
+Everyone has **To-do** and the **Org chart**. The **Taskings** section (**By office** and **RFFs**) is for POC, cadre, admins and any GMC cadet who holds a job on the org chart. A GMC cadet can be in a squadron and hold a wing job in a directorate at the same time. Both count.
 
 ### The org chart
 
-**Jobs → Org chart** draws the wing's chain of command. A solid line means *reports to* and a dashed line means OPCON. A dashed orange line with square corners is a **communication line**: two offices that task each other across the chain, like A35 Future Ops and A4/7 Support. An office with several lines gets one trunk that branches to each office it talks to. Open positions have a dashed outline. Your own boxes are outlined in orange and tagged **You**. Each directorate gets its own color, and a flight commander's box links to that flight's rotation.
+**Wing → Org chart** draws the wing's chain of command. A solid line means *reports to* and a dashed line means OPCON. A dashed orange line with square corners is a **communication line**: two offices that task each other across the chain, like A35 Future Ops and A4/7 Support. An office with several lines gets one trunk that branches to each office it talks to. Open positions have a dashed outline. Your own boxes are outlined in orange and tagged **You**. Each directorate gets its own color, and a flight commander's box links to that flight's rotation.
 
 ![The org chart](docs/screenshots/jobs-org-chart.jpg)
 
@@ -250,11 +267,11 @@ Everyone has **My jobs** and the **Org chart**. **POAMs** and **RFFs** are for P
 
 Only the admin changes the chart. See [Building the org chart](#building-the-org-chart).
 
-### My jobs
+### Taskings on your to-do
 
-**Jobs → My jobs** is your own list. The orange number on **Jobs** in the top bar counts what's waiting on you.
+**To-do** is your own list. The orange number on **To-do** in the menu counts what's waiting on you.
 
-![My jobs](docs/screenshots/jobs-my-jobs.jpg)
+![To-do](docs/screenshots/jobs-my-jobs.jpg)
 
 - **Waiting on you.** Everything that needs a move from you, with the buttons right there: taskings and RFFs to **Accept** or **Decline**, work to **Greenlight** or **Send back** (with a link to open it first), and anything sent back to you to fix.
 - **You're doing.** Taskings you've accepted and haven't finished.
@@ -262,15 +279,15 @@ Only the admin changes the chart. See [Building the org chart](#building-the-org
 - **Done.** Approved, declined and cancelled taskings you were part of.
 - **Your positions.** Where you sit on the org chart, with your chain of command.
 
-Your open jobs also show on **This week**. For staff, anything waiting on you is in the **To do** list on **Staff → Overview** too.
+What's waiting on you shows on **Today** too.
 
 A GMC cadet with a wing job sees the same page, minus the buttons for giving out work:
 
-![My jobs for a GMC cadet with a wing job](docs/screenshots/jobs-my-jobs-gmc.jpg)
+![To-do for a GMC cadet with a wing job](docs/screenshots/jobs-my-jobs-gmc.jpg)
 
 ### Giving out a tasking
 
-POC, cadre and admins can give out taskings. Click a name on the org chart and choose **Task them**, or click **New tasking** on My jobs.
+POC, cadre and admins can give out taskings. Click a name on the org chart and choose **Task them**, or click **New tasking** on To-do.
 
 ![New tasking](docs/screenshots/jobs-new-tasking.jpg)
 
@@ -298,7 +315,7 @@ The **Activity** panel keeps every move with its time, and anyone on the tasking
 
 ### RFFs
 
-An RFF (request for forces) names who each event needs, what they do and for how long. **Jobs → RFFs** lists them. **New RFF**, or **New RFF with them** on the org chart, opens the builder:
+An RFF (request for forces) names who each event needs, what they do and for how long. **Taskings → RFFs** lists them. **New RFF**, or **New RFF with them** on the org chart, opens the builder:
 
 ![The RFF builder](docs/screenshots/jobs-rff-builder.jpg)
 
@@ -316,7 +333,7 @@ Opening an RFF shows the document as it prints, with a ✓ by everyone who has a
 
 ### POAMs
 
-**Jobs → POAMs** shows every tasking in motion, by office. **Whole wing** shows everything. Pick an office to see its POAM: every tasking given to or by anyone in that office or under it.
+**Taskings → By office** shows every tasking in motion. Pick **Whole wing** to see everything, or an office from the list at the top to see its POAM: every tasking given to or by anyone in that office or under it.
 
 ![POAMs](docs/screenshots/jobs-poam.jpg)
 
@@ -327,7 +344,7 @@ Opening an RFF shows the document as it prints, with a ✓ by everyone who has a
 
 **Their taskings** on the org chart opens one person's own POAM.
 
-### Who sees what in Jobs
+### Who sees what in Taskings
 
 - **Everyone** sees the org chart, plus any tasking or RFF they sent, are doing or are a greenlight on.
 - **POC, cadre, admins and cadets with a job on the org chart** see every tasking, RFF and POAM, notes included, so the whole staff can see what everyone is working on. Drafts stay private to whoever wrote them.
@@ -338,11 +355,11 @@ Opening an RFF shows the document as it prints, with a ✓ by everyone who has a
 
 ## Part 4: POC (cadet staff)
 
-POC accounts have everything GMC have (Parts 2 and 3), plus the **Staff** section. This part covers each staff page.
+POC accounts have everything GMC have (Parts 2 and 3), plus **People** under Wing and the **Staff tools** in the menu. This part covers each staff page.
 
 ### Staff overview
 
-**Staff → Overview** answers "what's going on this week, and what's waiting on me?" It shows:
+**Staff tools → Overview** answers "what's going on this week, and what's waiting on me?" It shows:
 
 - **The numbers.** Active cadets, attendance this week, unexcused absences, cadets who moved up the ladder in the last 7 days, and evaluation follow-ups flagged recently.
 - **To do.** Personal items like *Take attendance for PT 14.1*, *Submit your ranking*, *Score inspections for LLAB 14* or *Greenlight: Spring semester calendar*, each with an **Open** button.
@@ -353,14 +370,14 @@ POC accounts have everything GMC have (Parts 2 and 3), plus the **Staff** sectio
 
 **Staff meeting slides** jumps straight to [the staff meeting](#part-5-the-staff-meeting) for this week. Use **← Previous / Next →** or **Go to** to look at another week.
 
-### Roster and cadet profiles
+### People and cadet profiles
 
-**Roster** lists every cadet with their AS level, school, flight and squadron. Filter by GMC/POC, AS level, school and status. *Active only* hides cadets who are away this semester, for example on study abroad or medical leave. **Download** exports the list.
+**Wing → People** lists every cadet with their AS level, school, flight and squadron. Search by name, or open **Filters** for GMC/POC, AS level, school and status. *Active only* hides cadets who are away this semester, for example on study abroad or medical leave. **Download** exports the list.
 
-![Roster](docs/screenshots/staff-roster.jpg)
+![People, with Filters open](docs/screenshots/people-filters.jpg)
 
 - **Add cadet** creates a roster row. POC can add and edit GMC; cadre add and edit POC.
-- **Edit** on a row changes the cadet's details. To take someone off the active roster for a semester, set their status to away and give a reason. Their history is kept.
+- **Edit** on a row (it shows when you point at the row) changes the cadet's details. To take someone off the active roster for a semester, set their status to away and give a reason. Their history is kept.
 - **Last inspection** shows each cadet's latest result (hover for the date and what was wrong). **Inspect** on a row opens the [inspection line](#inspections) with that cadet already picked, and the **Inspections** button at the top opens it for everyone.
 
 **Click a name to open their profile.** The profile is the cadet's whole semester on one page:
@@ -385,11 +402,11 @@ The buttons along the top:
 
 ### Attendance
 
-Attendance has three tabs: **Events**, **Tracker** and **Unexcused ladder**.
+Attendance has three views: **Events**, **Tracker** and **Unexcused ladder**.
 
 #### Events: taking attendance
 
-**Events** lists every PT, LLAB and other event this semester, by week. It shows how many cadets have been marked, the percent attended and the unexcused count. **Events that still need marking have a dark *Take attendance* button**, so the job left to do stands out.
+**Events** puts the next event that needs marking at the top, with **Take attendance** and **Check-in mode**. Below it is every PT, LLAB and other event this semester, by week, with how many cadets have been marked, the percent attended and the unexcused count. Older weeks fold away under **Earlier weeks**.
 
 ![Attendance events](docs/screenshots/attendance-events.jpg)
 
@@ -410,6 +427,10 @@ Where events come from:
 ![Taking attendance](docs/screenshots/attendance-take.jpg)
 
 The totals at the top update as you go. Use the search and filters to find someone fast, or to work school by school. Cadets an event doesn't apply to (by AS level) aren't listed for it.
+
+**Check-in mode** is for the door, on a phone. Everyone not marked yet is a big button: tap a name and they're Present, and they drop off the list. **Undo** puts a mark back. Search finds a name fast, and **Everyone** shows the whole list. When the line's done, open the **Full sheet** to mark the rest Late, Excused or Unexcused.
+
+![Check-in mode on a phone](docs/screenshots/attendance-checkin.jpg)
 
 **The five statuses:**
 
@@ -476,9 +497,9 @@ The **Evaluations** page has four tabs:
 
 Responses from the old Google Form can be brought in through [Import](#import).
 
-### PFRA
+### Fitness (PFRA)
 
-**PFRA** has three tabs: **Chart**, **All scores** and **Tests**.
+**Fitness (PFRA)**, the Physical Fitness Readiness Assessment, has three tabs: **Chart**, **All scores** and **Tests**.
 
 The **Chart** shows each cadet's first complete score (hollow dot) and latest (solid dot), with the change since their first. The red line is the pass cutoff and the orange line is the "top" cutoff. Cadets below the cutoff, or with no score, are counted at the top and stand out in the chart.
 
@@ -584,13 +605,13 @@ Who can do what:
 
 Results also show on the cadet's profile, on the roster, on the Overview and in the staff meeting's [Inspections section](#the-sections).
 
-### Master schedule and writing the OPORD
+### The semester schedule and writing the OPORD
 
-#### Master schedule
+#### The semester schedule
 
-**Schedule** is the semester plan, one block per OPORD week. For staff it's editable in place. Type straight into a line and it saves. **Enter** adds the next line, and an empty line disappears when you leave it. **+ Add event to OPORD *n*** adds to a week, and **Add OPORD** adds a week.
+**Calendar → Semester** is the semester plan, one block per OPORD week. Staff click **Edit** to change it in place. Type straight into a line and it saves. **Enter** adds the next line, and an empty line disappears when you leave it. **+ Add event to OPORD *n*** adds to a week, and **Add OPORD** adds a week. **Done** goes back to reading.
 
-![Master schedule](docs/screenshots/schedule.jpg)
+![The semester schedule](docs/screenshots/schedule.jpg)
 
 Under **More**:
 
@@ -600,11 +621,11 @@ Under **More**:
 
 #### Writing and publishing the OPORD
 
-The **OPORD** page lists every order with its status (draft or published). **Write the OPORD for *date*** starts next week's. It's pre-filled from the master schedule, with times and places carried over from the last OPORD.
+**All OPORDs** lists every order with its status (draft or published). **Write the OPORD for *date*** starts next week's (it's also on the Calendar's week when there's no OPORD yet). It's pre-filled from the master schedule, with times and places carried over from the last OPORD.
 
 ![OPORD list](docs/screenshots/opord-list.jpg)
 
-1. **The order.** Fill in the OPORD number, week, an optional title, **Notes for the week** (shown at the top of everyone's This week page), references and the quote.
+1. **The order.** Fill in the OPORD number, week, an optional title, **Notes for the week** (the **Week brief** on everyone's Calendar), references and the quote.
 
    ![Editing an OPORD](docs/screenshots/opord-edit.jpg)
 
@@ -612,19 +633,19 @@ The **OPORD** page lists every order with its status (draft or published). **Wri
    - **Name**, **type** (PT, LLAB, Other) and **Mandatory PMT / Voluntary PMT**.
    - **Date**, **time**, **UOD**, **location** and **address**.
    - **Sign-ups.** Tick *Cadets sign up* and optionally set a limit. Use this for socials, extra drill and anything with a headcount.
-   - **Background**, **References / CONOP**, **Admin** (weather call, alt plan) and **Point of contact**. These show under *Details* on This week.
+   - **Background**, **References / CONOP**, **Admin** (weather call, alt plan) and **Point of contact**. These show under *Details* on the Calendar.
 
    ![Editing OPORD events](docs/screenshots/opord-edit-events.jpg)
 
 3. **Save draft** keeps it as a draft, which only staff can see.
-4. **Save and publish** (or **Publish** on a saved draft) puts it on everyone's This week page, opens sign-ups, and adds its mandatory events to Attendance. Voluntary events don't count.
+4. **Save and publish** (or **Publish** on a saved draft) puts it on everyone's Calendar, opens sign-ups, and adds its mandatory events to Attendance. Voluntary events don't count.
 5. **Print or save as PDF** turns it into the OPORD document to send out or brief from.
 
 You can edit a published OPORD and changes show up right away. **More** on an OPORD has **Unpublish (back to a draft)** and **Delete this OPORD**.
 
-### Suspenses for staff
+### Posts and the suspense tracker
 
-Staff see two extra tabs on **Suspenses**:
+For staff, the second tab on **To-do** is **Posts & tracker**:
 
 - **Suspense tracker.** Every suspense across the top, every cadet down the side, and who has checked it off. Use it to chase people before a due date.
 - **Staff to-do.** Shared to-do items for the staff. When you post a *To-do*, pick its owner: a directorate or a person. Anyone in it can check it off. For work that someone has to hand in and that needs approving, use a [tasking](#giving-out-a-tasking) instead.
@@ -635,9 +656,9 @@ Staff see two extra tabs on **Suspenses**:
 
 Each flight has one commander, a POC assigned by the admin. **Only a flight's commander can change its rotation.** Cadre and admins can step in on any flight.
 
-On **Flights**, your flight's tab has a ★. On your own flight:
+On **Wing → Flights**, your flight's card has **Edit rotation**, which opens the whole semester's rotation. On your own flight:
 
-- **Pick a name in any box.** It saves immediately and appears on that cadet's This week page as *Your position this week*. The current week is highlighted. Fill a few weeks ahead so cadets can prepare.
+- **Pick a name in any box.** It saves immediately and appears on that cadet's Today page as *Your position this week*. The current week is highlighted. Fill a few weeks ahead so cadets can prepare.
 - **Edit positions** changes your flight's list of positions and how many slots each has. Flights start from the detachment's standard list.
 
 ![Flight commander editing the rotation](docs/screenshots/poc-flight-commander.jpg)
@@ -648,7 +669,7 @@ Other flights are read-only to you, with a note saying who can change them.
 
 ## Part 5: The staff meeting
 
-**Staff → Staff meeting** is the weekly Ops debrief and wing staff, built from the week's live data. It follows the same flow as the wing staff slides, but **everything on it is clickable**, so cadre can dig into any name, event or number during the brief instead of asking someone to look it up.
+**Staff tools → Staff meeting** is the weekly Ops debrief and wing staff, built from the week's live data. It follows the same flow as the wing staff slides, but **everything on it is clickable**, so cadre can dig into any name, event or number during the brief instead of asking someone to look it up.
 
 ![Staff meeting](docs/screenshots/meeting.jpg)
 
@@ -773,13 +794,13 @@ Cadre accounts see everything POC see, **plus POC cadets' evaluations, observati
 
 ### A suggested weekly review (10 minutes)
 
-1. **Staff → Overview.** Check attendance this week, unexcused absences, ladder moves and follow-ups flagged.
+1. **Staff tools → Overview.** Check attendance this week, unexcused absences, ladder moves and follow-ups flagged.
 2. **Attendance → Unexcused ladder.** Look at the highlighted names (they moved up this week) and make sure the action for their rung is happening.
 3. **Evaluations → Green / Yellow / Red** for the latest LLAB. Open anyone red or tagged **follow-up**, and check that a POC is on it.
 4. **Evaluations → By SOB.** Look for a skill the whole class is weak on, and feed it into next week's LLAB plan.
 5. **PFRA.** Check who is below the cutoff before the next test.
 6. **Inspections → Results → semester.** Look for anyone failing more than once, and for a discrepancy the whole class keeps getting.
-7. **Jobs → POAMs.** Look for late rows, and for anything that's been sitting with one step for days.
+7. **Taskings → By office.** Look for late rows, and for anything that's been sitting with one step for days.
 8. **Add observations** as you go. The profile is only as good as what's written in it.
 
 ### In the staff meeting
@@ -796,7 +817,7 @@ Let POC drive the deck while you click. The most useful things to click:
 
 ## Part 7: Admins
 
-Admins have everything cadre have, plus **Staff → Admin**: **Accounts**, **Units**, **Settings**, **Detachments** and **Evaluation items**. They also have **Import**, and they build the [org chart](#building-the-org-chart).
+Admins have everything cadre have, plus **Settings → Admin**: **Accounts**, **Units**, **Settings**, **Detachments** and **Evaluation items**. They also have **Import**, and they build the [org chart](#building-the-org-chart).
 
 ### Accounts
 
@@ -831,7 +852,7 @@ Further down the same tab:
 
 ### Building the org chart
 
-**Jobs → Org chart → Edit chart** (**Build the org chart** the first time) opens the outline editor. Type one position per line, and indent a line to put it under the one above. The preview on the right redraws as you type. Click a box in the preview to jump to its line.
+**Wing → Org chart → Edit chart** (**Build the org chart** the first time) opens the outline editor. Type one position per line, and indent a line to put it under the one above. The preview on the right redraws as you type. Click a box in the preview to jump to its line.
 
 ![Editing the org chart](docs/screenshots/jobs-org-editor.jpg)
 
@@ -871,7 +892,7 @@ Communication lines feed the greenlight chain: when someone in A35 sends a taski
 
 ### Detachments
 
-**Detachments** lists the detachments the site serves. An account set to *all detachments* sees them together, with a detachment picker in the top bar.
+**Detachments** lists the detachments the site serves. An account set to *all detachments* sees them together, with a detachment picker in the menu.
 
 ### Evaluation items
 
@@ -898,10 +919,10 @@ Nothing is saved until you've checked the preview and pressed **Import**. Import
 
 1. **Admin → Settings → Add a semester.**
 2. **Schedule → More → Plan next semester**, or upload the semester's schedule.
-3. **Roster.** Add new cadets. Set away status for anyone not here this semester, and update AS levels.
+3. **Wing → People.** Add new cadets. Set away status for anyone not here this semester, and update AS levels.
 4. **Admin → Accounts → Create several** for new cadets. Hand out usernames and starting passwords.
 5. **Admin → Units.** Set flight commanders, then assign cadets to flights, squadrons and directorates.
-6. **Jobs → Org chart → Edit chart** for the new staff. Finish or reroute the old staff's open taskings first; each step stays with whoever held the position when it was sent.
+6. **Wing → Org chart → Edit chart** for the new staff. Finish or reroute the old staff's open taskings first; each step stays with whoever held the position when it was sent.
 7. **Resources.** Check the links are still current.
 
 ---
@@ -912,16 +933,16 @@ This is how a normal OPORD week runs through the site.
 
 | When | Who | What |
 |---|---|---|
-| **Before the week** | A3 / OPORD writer | **OPORD → Write the OPORD**, check events, set sign-ups, **Save and publish**. Events appear on everyone's This week and in Attendance. |
+| **Before the week** | A3 / OPORD writer | **Calendar → All OPORDs → Write the OPORD**, check events, set sign-ups, **Save and publish**. Events appear on everyone's Calendar and in Attendance. |
 | | Flight commanders | **Flights**: fill in next week's positions. |
 | | Anyone | **Suspenses → New post** for suspenses and announcements, aimed at the right people. |
-| | A3 / event leads | **Jobs → RFFs → New RFF** for the week's staffing. Everyone named accepts from My jobs, then it goes up for approval. |
-| **Every day** | Cadets | **This week**: what's on, what's due, sign up, check off suspenses. |
-| | Anyone with a job | **My jobs**: accept new taskings, submit finished work, greenlight what's waiting on you. |
+| | A3 / event leads | **Taskings → RFFs → New RFF** for the week's staffing. Everyone named accepts from To-do, then it goes up for approval. |
+| **Every day** | Cadets | **Today**: what's on, what's due, sign up, check off suspenses. |
+| | Anyone with a job | **To-do**: accept new taskings, submit finished work, greenlight what's waiting on you. |
 | **As work comes up** | Staff | **Org chart → Task them** for CONOPs, plans and anything else with a deliverable. |
 | **At PT** | Whoever takes attendance | **Attendance → Take attendance** from a phone. Mark everyone present, then fix the exceptions. |
 | **At LLAB** | Attendance | Same as PT. |
-| | Inspectors | **Staff → Inspections** from a phone. Check the event, then tap what's wrong and **Save and next** down the line. |
+| | Inspectors | **Staff tools → Inspections** from a phone. Check the event, then tap what's wrong and **Save and next** down the line. |
 | | Evaluators | **New evaluation** for each cadet you're assigned, the same day while it's fresh. |
 | **After a PFRA** | PFRA team | **PFRA → New test**, then enter scores. |
 | **As things happen** | All staff | **Add observation** on profiles; **Discipline → Add entry** for incidents; set **Pending** marks to Excused or Unexcused once decided. |
@@ -945,14 +966,14 @@ Open **My record** to see how each event was marked. *Not taken yet* doesn't cou
 **How was my inspection scored?**
 Open **My record → Inspections**. It lists what was marked wrong on each one and explains the math: 80 points for appearance, split evenly across the uniform's items, and 10 for each of the two knowledge questions. Both questions wrong, or a score under 80, is a fail.
 
-**Why isn't my position showing on This week?**
+**Why isn't my position showing on Today?**
 Either your flight commander hasn't filled in this week yet, or your account isn't linked to your roster row. Ask the admin to check **Admin → Accounts**.
 
 **I can't change a flight's rotation.**
 Only that flight's commander can, plus cadre and admins. The admin sets commanders under **Admin → Units**.
 
 **What's the difference between a suspense and a tasking?**
-A suspense is a checkbox for a group: everyone in it checks it off. A tasking is work one person gives another, with something to hand in and a chain of greenlights. See [Part 3](#part-3-jobs-org-chart-taskings-rffs-and-poams).
+A suspense is a checkbox for a group: everyone in it checks it off. A tasking is work one person gives another, with something to hand in and a chain of greenlights. See [Part 3](#part-3-taskings-rffs-poams-and-the-org-chart).
 
 **I can't give out a tasking.**
 Only POC, cadre and admins can. GMC cadets with a job can still accept, submit and greenlight.

@@ -16,7 +16,7 @@ export async function render(el, r) {
   const det = defaultDet(), u = unitsFor(det), me = myCadet(), staff = isStaff();
   const flights = [...new Set([...u.flights, ...T("flight_roles").filter((r) => r.detachment_id === det).map((r) => r.flight)])];
   if (!flights.length) {
-    el.innerHTML = pageHead("Flights", "Weekly flight positions.") + `<div class="panel empty">No flights set up yet.${staff ? " An admin adds them under Admin &rsaquo; Units, then assigns cadets and a flight commander to each." : ""}</div>`;
+    el.innerHTML = pageHead("Flights", "Weekly flight positions.") + `<div class="panel empty">No flights set up yet.${staff ? " An admin adds them under <a href='#/admin'>Admin &rsaquo; Units</a>, then assigns cadets and a flight commander to each." : ""}</div>`;
     return;
   }
   if (!r || r.query.get("view") !== "grid") return cards(el, r, det, flights, me);

@@ -39,7 +39,7 @@ export async function render(el, r) {
     const ordered = [...cad].sort((a, b) => (P.by[b.id].latest ?? -1) - (P.by[a.id].latest ?? -1) || a.last_name.localeCompare(b.last_name));
     if (tab === "tests") pb.innerHTML = testsList(tests);
     else if (tab === "table") pb.innerHTML = scoreTable(ordered, P);
-    else pb.innerHTML = `<div class="panel">${ordered.length && P.tests.length ? dumbbell(ordered, P) : `<div class="empty">No scores yet. Add a test, or import your PFA CSV on the Import page.</div>`}</div>`;
+    else pb.innerHTML = `<div class="panel">${ordered.length && P.tests.length ? dumbbell(ordered, P) : `<div class="empty">No scores yet. Add a test, or import your PFRA CSV on the <a href="#/import">Import page</a>.</div>`}</div>`;
     el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows("PFRA scores", [
       ["Last name", "First name", "AS level", "School", ...P.tests.map((t) => `${t.name}${t.test_date ? " (" + t.test_date + ")" : ""}`), "Latest", "Change", "Status"],
       ...ordered.map((c) => { const p = P.by[c.id]; return [c.last_name, c.first_name, c.as_level || "", c.school || "", ...p.recs.map((r, i) => p.sc[i] != null ? p.sc[i] : r ? r.status : ""), p.latest ?? "", p.delta ?? "", p.latest == null ? "No score" : p.latest < cut.pass ? `Below ${cut.pass}` : p.latest >= cut.top ? `At or above ${cut.top}` : "Meets"]; }),

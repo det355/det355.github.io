@@ -10,7 +10,7 @@ export async function render(el) {
     el.innerHTML = pageHead("Discipline", "Every incident and the action taken. The staff meeting's Discipline Tracking slide comes from this log.", `${exportButtons("disc")}<button class="btn primary" id="add">Add entry</button>`, "<p>POC see entries for GMC cadets; cadre see everyone. Each entry also shows on the cadet's profile.</p>") +
       `<div class="panel tablewrap">${rows.length ? `<table class="t"><thead><tr><th>Date</th><th>OPORD</th><th>Cadet</th><th>Reason</th><th>Action</th><th></th></tr></thead><tbody>
       ${rows.map((d) => `<tr><td class="nowrap">${esc(fmtDay(d.incident_date))}</td><td>${esc(d.opord || "")}</td><td><a href="#/cadet/${d.cadet_id}"><b>C/${esc(C[d.cadet_id].last_name)}</b></a></td><td>${esc(d.reason)}</td><td>${esc(d.action)}</td><td class="num">${d.entered_by === S.me.id || isCadre() ? `<button class="btn small" data-edit="${d.id}">Edit</button>` : ""}</td></tr>`).join("")}
-      </tbody></table>` : `<div class="empty">Nothing logged.</div>`}</div>`;
+      </tbody></table>` : `<div class="empty">Nothing logged. That's the goal.</div>`}</div>`;
     el.querySelector("#add").onclick = () => discDialog(null).then((x) => x && draw());
     el.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => discDialog(rows.find((d) => d.id === b.dataset.edit)).then((x) => x && draw())));
     el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows("Discipline", [["Date", "OPORD", "Last name", "First name", "Reason", "Action"], ...rows.map((d) => [d.incident_date, d.opord || "", C[d.cadet_id].last_name, C[d.cadet_id].first_name, d.reason, d.action])], b.dataset.fmt, "Discipline")));
