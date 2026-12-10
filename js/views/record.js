@@ -9,7 +9,7 @@ let termRef = null;
 export async function render(el) {
   await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "det_settings", "flight_roles", "inspections", "discipline");
   const c = myCadet();
-  if (!c) { el.innerHTML = `<div class="panel empty" style="margin-top:30px">Your account isn't linked to a roster row yet. Ask an admin to link it (Admin &rsaquo; Units). Until then, <a href="#/calendar">the Calendar</a> and <a href="#/todo">your to-do</a> work as usual.</div>`; return; }
+  if (!c) { el.innerHTML = `<div class="panel empty" style="margin-top:30px">Your account isn't linked to a roster row yet. Ask an admin to link it (Admin &rsaquo; Accounts). Until then, <a href="#/calendar">the Calendar</a> and <a href="#/todo">your to-do</a> work as usual.</div>`; return; }
   const det = c.detachment_id, s = settingsFor(det);
   const ref = termRef || today(), term = termOf(det, ref), ts = termsFor(det);
   const evs = sameTerm(T("events").filter((e) => e.detachment_id === det), ref).filter((e) => eventApplies(e, c)).sort(by((e) => e.event_date));
@@ -27,7 +27,7 @@ export async function render(el) {
   const disc = T("discipline").filter((d) => d.cadet_id === c.id).sort(by((d) => d.incident_date + d.created_at)).reverse();
 
   el.innerHTML = `<header class="prof-h"><div><h1>${esc(c.last_name)}${c.first_name ? `, ${esc(c.first_name)}` : ""}</h1>
-      <div class="sub">${["My record", term.name, c.as_level, c.tier, c.flight, c.squadron, c.directorate].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` · ${statusTag(c)}` : ""}</div></div>
+      <div class="sub">${["My record", term.name, c.as_level, c.tier, c.flight && c.flight + " Flight", c.directorate].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` · ${statusTag(c)}` : ""}</div></div>
     <div class="keys"><div><span>PT attendance</span><b class="${cls(st.PT.pct)}">${pct(st.PT.pct)}</b></div><div><span>LLAB attendance</span><b class="${cls(st.LLAB.pct)}">${pct(st.LLAB.pct)}</b></div>
       <div><span>Unexcused</span><b class="${st.PT.unx + st.LLAB.unx ? "neg" : ""}">${st.PT.unx + st.LLAB.unx}</b></div><div><span>Latest PFRA</span><b class="${p.latest != null && p.latest < s.pfa_pass ? "neg" : ""}">${p.latest == null ? "None" : fs(p.latest)}</b></div>
       <div><span>Latest inspection</span><b class="${insp.length && !insp[0].passed ? "neg" : ""}">${insp.length ? `${fs(+insp[0].score)}` : "None"}</b></div></div></header>

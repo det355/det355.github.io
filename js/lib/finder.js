@@ -72,9 +72,9 @@ function cadetItems() {
     ].join("");
     return {
       id: c.id, name: c.last_name, first: c.first_name, href: `#/cadet/${c.id}`, tags,
-      meta: [c.as_level, c.flight && c.flight + " Flt", c.squadron].filter(Boolean).join(" · "),
+      meta: [c.as_level, c.flight && c.flight + " Flt"].filter(Boolean).join(" · "),
       dot: o && RATING[o] ? RATING[o].cls : "", dotTitle: o && RATING[o] ? `Latest evaluation: ${RATING[o].label}, ${fmtDay(e.eval_date)}` : "No evaluation this semester",
-      hay: low(c.last_name, c.first_name, c.as_level, c.tier, c.flight && c.flight + " flight", c.squadron, c.directorate),
+      hay: low(c.last_name, c.first_name, c.as_level, c.tier, c.flight && c.flight + " flight", c.directorate),
       active: c.status === "active", last: c.last_name.toLowerCase(), firstLow: (c.first_name || "").toLowerCase(),
       look: c.status === "active" && !!e && (e.follow_up !== "none" || o === "red" || o === "yellow"), rank: rank[o] ?? 3, date: e ? e.eval_date : "",
     };

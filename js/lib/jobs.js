@@ -3,7 +3,7 @@
 //
 // People on the chart and on taskings carry their own labels ("C/Maj Sheridan"), because GMC accounts can't
 // read the roster. Permissions use the ids; the labels are only for showing.
-import { sb, S, T, need, stale, ok, isStaff, defaultDet, cadetsActive, settingsFor } from "./data.js";
+import { sb, S, T, need, stale, ok, isStaff, defaultDet, cadetsActive, settingsFor, chartUnits, flightRow } from "./data.js";
 import { esc, today, fmtDay } from "./util.js";
 import { COLORS, NAMED_COLORS, isOpenLabel } from "./orgtext.js";
 import { icon } from "./icons.js";
@@ -45,6 +45,30 @@ export function orgTree(list) {
   });
   return { roots, nodes, flat, lvl };
 }
+// After the chart is saved (admins): the database decides who may change a rotation from each flight's commander,
+// and who a post reaches from each cadet's directorate, so both are written from the chart here.
+// Returns the flights whose commander has no staff account linked, so the admin can be told.
+export async function syncFromChart(det) {
+  await need("profiles", "cadets", "flights");
+  const ch = chartUnits(det), noAcct = [];
+  const acctOf = (cid) => T("profiles").find((p) => p.cadet_id === cid && p.active !== false && ["poc", "cadre", "admin"].includes(p.role));
+  for (const b of ch.boxes.filter((x) => x.flight)) {
+    if (ch.boxes.find((x) => x.flight === b.flight) !== b) continue;
+    const people = (b.holders || []).filter((h) => h.cadet_id), acct = people.map((h) => acctOf(h.cadet_id)).find(Boolean);
+    if (people.length && !acct) noAcct.push(b.flight);
+    const row = flightRow(det, b.flight), cmd = acct ? acct.id : null;
+    if (!S.missing.flights && (!row || row.commander_id !== cmd)) ok(await sb.from("flights").upsert({ detachment_id: det, name: b.flight, commander_id: cmd }, { onConflict: "detachment_id,name" }));
+  }
+  const dir = new Map();
+  ch.boxes.forEach((b) => (b.holders || []).forEach((h) => { if (h.cadet_id && !dir.get(h.cadet_id)) dir.set(h.cadet_id, ch.dirOf(b)); }));
+  for (const c of T("cadets").filter((x) => x.detachment_id === det && x.status !== "dropped")) {
+    const want = dir.get(c.id) || null;
+    if ((c.directorate || null) !== want && (want || c.tier === "POC" || c.directorate)) ok(await sb.from("cadets").update({ directorate: want }).eq("id", c.id));
+  }
+  stale("flights", "cadets"); await need("flights", "cadets");
+  return { noAcct };
+}
+
 export const chainUp = (n) => { const out = []; for (let p = n && n.parent; p; p = p.parent) out.push(p); return out; };
 // Greenlight steps to offer for work sent from a box: its chain of command, then the offices joined to it (or to
 // anything above it) by a communication line.

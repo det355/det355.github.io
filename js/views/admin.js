@@ -4,18 +4,18 @@ import { pageHead, editDialog, confirmDialog } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
 
 const ROLES = ["admin", "cadre", "poc", "gmc", "pending"];
-const ROLE_HELP = { admin: "Everything, plus accounts and settings", cadre: "Sees and ranks everyone, including POC", poc: "Staff tools: ranks and evaluates GMC; sees attendance and PFRA for all", gmc: "Cadet view: This week, OPORDs, sign-ups, their tasks, and their own attendance and PFRA", pending: "Signed in but sees nothing" };
+const ROLE_HELP = { admin: "Everything, plus accounts and settings", cadre: "Sees and ranks everyone, including POC", poc: "Staff tools: ranks and evaluates GMC; sees attendance and PFRA for all", gmc: "Cadet view: Today, the Calendar, sign-ups, their to-do, and their own attendance and PFRA", pending: "Signed in but sees nothing" };
 let tab = "accounts";
 
 export async function render(el) {
   await need("profiles", "det_settings", "eval_items", "cadets", "opords", "flights");
   const d = await sb.from("detachments").select("*").order("code"); S.dets = d.data || S.dets;
   const draw = () => {
-    const tabs = [["accounts", "Accounts"], ["units", "Units"], ["settings", "Settings"], ["dets", "Detachments"], ["items", "Evaluation items"]];
+    const tabs = [["accounts", "Accounts"], ["settings", "Settings"], ["dets", "Detachments"], ["items", "Evaluation items"]];
     el.innerHTML = pageHead("Admin", "Accounts, roles and detachment settings. Only admins see this page.", `<span class="seg" role="group">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span>`) + `<div id="ab"></div>`;
     el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
     const ab = el.querySelector("#ab");
-    ({ accounts, units, settings, dets, items })[tab](ab, draw);
+    ({ accounts, settings, dets, items })[tab in { accounts, settings, dets, items } ? tab : "accounts"](ab, draw);
   };
   draw();
 }
@@ -26,14 +26,15 @@ const roleOpts = (cur) => ROLES.map((r) => `<option value="${r}"${r === cur ? " 
 
 function accounts(el, redraw) {
   const ps = [...T("profiles")].sort(by((p) => ROLES.indexOf(p.role) + (p.staff_group || "") + p.display_name));
-  el.innerHTML = `<div class="toolbar"><button class="btn primary" id="new">New account</button><button class="btn" id="bulk">Create several</button><span class="sp"></span><span class="mut small">Logins are usernames. People change their own password from the menu under their name.</span></div>
+  el.innerHTML = `<div class="toolbar"><button class="btn primary" id="new">New account</button><button class="btn" id="bulk">Create several</button>${T("profiles").some((p) => !p.cadet_id && (p.role === "gmc" || p.role === "poc")) ? `<button class="btn" id="auto">Link accounts by name</button>` : ""}<span class="sp"></span><span class="mut small">Logins are usernames. People change their own password from the menu under their name.</span></div>
     <div class="panel tablewrap"><table class="t"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Roster row</th><th>Detachment</th><th>Group</th><th></th></tr></thead><tbody>
     ${ps.map((p) => `<tr><td><b>${esc(p.display_name)}</b>${p.active ? "" : ' <span class="tag bad">disabled</span>'}</td><td>${esc(p.username)}</td><td>${esc(ROLE_LABEL[p.role])}</td><td>${p.cadet_id ? esc(rosterName(p.cadet_id)) : p.role === "gmc" || p.role === "poc" ? '<span class="tag warn">not linked</span>' : ""}</td><td>${p.all_detachments ? "All" : esc(detName(p.detachment_id))}</td><td>${esc(p.staff_group || "")}</td>
       <td class="num nowrap row-acts"><button class="btn small" data-edit="${p.id}">Edit</button> <button class="btn small" data-pw="${p.id}">Reset password</button></td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note" style="margin-top:12px">Link each cadet's account to their roster row (Edit, or Admin &rsaquo; Units) so they see their own attendance and PFRA, their position, and posts aimed at their class, squadron, flight or directorate.</p>
+    <p class="note" style="margin-top:12px">Link each cadet's account to their roster row (Edit, or Link accounts by name) so they see their own attendance and PFRA, their position, and posts aimed at their class, flight or directorate. Flights and directorates come from the <a href="#/org">org chart</a>.</p>
     <p class="note">Group is what the rankings use for "each group equal" (for example A3/A1, A2/A5, Cadre). A shared login for a whole group works, but its ranking counts as one person.</p>`;
   const refresh = async () => { stale("profiles"); await need("profiles"); redraw(); };
+  linkByName(el, redraw);
   el.querySelector("#new").onclick = async () => {
     const pw = genPw(); let made = null;
     await editDialog("New account", `<div class="form">
@@ -141,61 +142,10 @@ function rosterOpts(p) {
   }).join("");
 }
 
-// ---------- units: squadrons, flights, directorates, flight positions, and who's in them ----------
-function units(el, redraw) {
+// Link cadet accounts to roster rows by matching names (the rest are linked one by one with Edit).
+function linkByName(el, redraw) {
   const det = S.det !== "all" ? Number(S.det) : S.me.detachment_id || (S.dets[0] && S.dets[0].id);
-  const u = unitsFor(det), saved = settingsFor(det).units;
-  const cs = T("cadets").filter((c) => c.detachment_id === det && c.status !== "dropped").sort(by((c) => (c.tier === "POC" ? "0" : "1") + c.last_name + c.first_name));
-  const sel = (c, k, list) => { const opts = [...new Set([...list, ...(c[k] ? [c[k]] : [])])]; return `<select data-c="${c.id}" data-k="${k}" aria-label="${k}"><option value=""></option>${opts.map((x) => `<option${c[k] === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`; };
-  const acct = (c) => { const p = T("profiles").find((x) => x.cadet_id === c.id); return `<select data-link="${c.id}" aria-label="Account"><option value="">No account</option>${T("profiles").filter((x) => x.role !== "pending" && (!x.cadet_id || x.cadet_id === c.id)).sort(by((x) => x.display_name)).map((x) => `<option value="${x.id}"${p && p.id === x.id ? " selected" : ""}>${esc(x.display_name)} (${esc(x.username)})</option>`).join("")}</select>`; };
   const unlinked = T("profiles").filter((p) => !p.cadet_id && (p.role === "gmc" || p.role === "poc"));
-  el.innerHTML = S.missing.portal ? `<div class="panel empty">Run the portal SQL update first: open <a href="#/tasks">Posts &amp; tracker</a> for the steps.</div>` : `
-    <form class="panel section" id="uf"><h2>Units · ${esc(detName(det))}</h2>
-      <p class="note">One per line. Posts and links can be aimed at any of these, and cadets see only what's aimed at them. ${saved ? "" : "Filled in from the roster for now; save to keep the list."}</p>
-      <div class="form">
-        <label class="f">Squadrons (GMC)<textarea name="squadrons" placeholder="Alpha&#10;Bravo">${esc(u.squadrons.join("\n"))}</textarea></label>
-        <label class="f">Flights<textarea name="flights" placeholder="Hell's Angels&#10;Panda Bears">${esc(u.flights.join("\n"))}</textarea></label>
-        <label class="f">Directorates (POC)<textarea name="directorates" placeholder="CC&#10;A1&#10;A2&#10;A3&#10;A4&#10;A5/8&#10;A6&#10;A9">${esc(u.directorates.join("\n"))}</textarea></label>
-        <label class="f">Standard flight positions <span class="mut">name | how many. Each flight commander can change their own flight's list.</span><textarea name="positions" style="min-height:160px">${esc(u.positions.map((x) => `${x.name} | ${x.slots}`).join("\n"))}</textarea></label>
-      </div><div class="toolbar" style="margin:0"><button class="btn primary">Save units</button></div></form>
-    ${S.missing.flights ? `<div class="panel section"><h2>Flight commanders</h2><p class="note" style="margin:0">Run the flights SQL update (supabase/migrations/20261208020000_flights_posts.sql) in the Supabase SQL Editor to give each flight a commander. Until then any staff account can edit any flight's rotation.</p></div>` : `
-    <div class="panel section"><h2>Flight commanders</h2>
-      <p class="note">Only a flight's commander can change its weekly rotation and its list of positions (cadre and admins can step in on any flight). Pick from staff accounts: POC, cadre or admin.</p>
-      ${u.flights.length ? `<table class="t units"><thead><tr><th>Flight</th><th>Commander</th><th>Positions</th><th class="num">Cadets</th></tr></thead><tbody>${u.flights.map((fl) => { const r = flightRow(det, fl); const own = r && Array.isArray(r.positions) && r.positions.length; return `<tr><td><b>${esc(fl)}</b></td>
-        <td><select data-cmd="${esc(fl)}" aria-label="Commander of ${esc(fl)}"><option value="">None yet</option>${T("profiles").filter((p) => p.active && ["poc", "cadre", "admin"].includes(p.role) && (p.all_detachments || p.detachment_id === det)).sort(by((p) => p.display_name)).map((p) => `<option value="${p.id}"${r && r.commander_id === p.id ? " selected" : ""}>${esc(p.display_name)} (${esc(ROLE_LABEL[p.role])})</option>`).join("")}</select></td>
-        <td class="small">${own ? `Its own list: ${plural(r.positions.reduce((n, p) => n + (p.slots || 1), 0), "slot")}` : `<span class="mut">Standard list</span>`}</td><td class="num">${cs.filter((c) => c.flight === fl && c.status === "active").length}</td></tr>`; }).join("")}</tbody></table>` : `<p class="mut" style="margin:0">Add flights above first.</p>`}</div>`}
-    <div class="panel"><h2>Who's in what</h2>
-      <div class="toolbar"><span class="mut small">${plural(cs.length, "cadet")}. Changes save as you pick.</span><span class="sp"></span>${unlinked.length ? `<button class="btn" id="auto">Link ${plural(unlinked.length, "cadet account")} by name</button>` : ""}</div>
-      <div class="tablewrap"><table class="t units"><thead><tr><th>Cadet</th><th>Class</th><th>Squadron</th><th>Flight</th><th>Directorate</th><th>Account</th></tr></thead><tbody>
-        ${cs.map((c) => `<tr><td><b>${esc(c.last_name)}</b>${c.first_name ? ` <span class="mut">${esc(c.first_name)}</span>` : ""}${c.status !== "active" ? ' <span class="tag away">away</span>' : ""}</td><td>${esc(c.as_level || "")} ${c.tier === "POC" ? '<span class="tag poc">POC</span>' : ""}</td>
-          <td>${sel(c, "squadron", u.squadrons)}</td><td>${sel(c, "flight", u.flights)}</td><td>${sel(c, "directorate", u.directorates)}</td><td>${acct(c)}</td></tr>`).join("")}</tbody></table></div></div>`;
-  if (S.missing.portal) return;
-  const lines = (t) => [...new Set(t.split(/\n/).map((x) => x.trim()).filter(Boolean))];
-  el.querySelector("#uf").onsubmit = async (e) => {
-    e.preventDefault();
-    const f = e.target;
-    const positions = lines(f.positions.value).map((l) => { const [n, k] = l.split("|"); return { name: n.trim().slice(0, 60), slots: Math.min(6, Math.max(1, parseInt(k, 10) || 1)) }; }).filter((x) => x.name);
-    try { await saveData(det, { ...rawData(det), units: { squadrons: lines(f.squadrons.value), flights: lines(f.flights.value), directorates: lines(f.directorates.value), positions } }); toast("Units saved."); redraw(); } catch (x) { toast(x.message, "err"); }
-  };
-  el.querySelectorAll("select[data-cmd]").forEach((s) => (s.onchange = async () => {
-    try {
-      const saved = ok(await sb.from("flights").upsert({ detachment_id: det, name: s.dataset.cmd, commander_id: s.value || null }, { onConflict: "detachment_id,name" }).select().single());
-      S.t.flights = [...T("flights").filter((x) => x.id !== saved.id), saved];
-      toast(s.value ? `${s.selectedOptions[0].textContent.replace(/ \(.*\)$/, "")} commands ${s.dataset.cmd}.` : `${s.dataset.cmd} has no commander.`);
-    } catch (x) { toast(x.message, "err"); }
-  }));
-  el.querySelectorAll("select[data-k]").forEach((s) => (s.onchange = async () => {
-    try { ok(await sb.from("cadets").update({ [s.dataset.k]: s.value || null }).eq("id", s.dataset.c)); const c = T("cadets").find((x) => x.id === s.dataset.c); if (c) c[s.dataset.k] = s.value || null; toast("Saved."); }
-    catch (x) { toast(x.message, "err"); }
-  }));
-  el.querySelectorAll("select[data-link]").forEach((s) => (s.onchange = async () => {
-    const cid = s.dataset.link, was = T("profiles").find((x) => x.cadet_id === cid);
-    try {
-      if (was && was.id !== s.value) ok(await sb.from("profiles").update({ cadet_id: null }).eq("id", was.id));
-      if (s.value) ok(await sb.from("profiles").update({ cadet_id: cid }).eq("id", s.value));
-      stale("profiles"); await need("profiles"); toast("Linked."); redraw();
-    } catch (x) { toast(x.message, "err"); }
-  }));
   el.querySelector("#auto")?.addEventListener("click", async () => {
     const free = () => T("cadets").filter((c) => c.detachment_id === det && !T("profiles").some((p) => p.cadet_id === c.id));
     const plan = unlinked.map((p) => ({ p, m: matchCadet(p.display_name, free()) })).filter((x) => x.m.cadet);
@@ -263,8 +213,10 @@ function settings(el, redraw) {
       <label class="f">Inspection pass mark (out of 100)<input type="number" step="0.5" min="0" max="100" name="insp_pass" value="${s.insp_pass}"></label>
       <label class="f wide">Unexcused PT ladder: <span class="mut">count | action, one per line</span><textarea name="ladder_pt" style="min-height:140px">${esc(lad(s.ladder_pt))}</textarea></label>
       <label class="f wide">Unexcused LLAB ladder<textarea name="ladder_llab">${esc(lad(s.ladder_llab))}</textarea></label>
+      <label class="f wide">Standard flight positions <span class="mut">name | how many, one per line. Each flight commander can change their own flight's list.</span><textarea name="positions" style="min-height:160px">${esc(unitsFor(d.id).positions.map((x) => `${x.name} | ${x.slots}`).join("\n"))}</textarea></label>
     </div><div class="toolbar"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-reset>Back to defaults</button></div></form>`;
   }).join("");
+  const parsePos = (t) => [...new Set(t.split(/\n/).map((x) => x.trim()).filter(Boolean))].map((l) => { const [n, k] = l.split("|"); return { name: n.trim().slice(0, 60), slots: Math.min(6, Math.max(1, parseInt(k, 10) || 1)) }; }).filter((x) => x.name);
   const parseLad = (t) => t.split(/\n/).map((l) => l.split("|")).filter((x) => x.length >= 2 && /\d/.test(x[0])).map(([n, ...a]) => ({ n: parseInt(n, 10), action: a.join("|").trim() }));
   el.querySelectorAll("form[data-det]").forEach((f) => {
     const det = Number(f.dataset.det);
@@ -272,8 +224,8 @@ function settings(el, redraw) {
     const save = async (data) => {
       try { await saveData(det, { ...rawData(det), ...data }); toast("Settings saved."); redraw(); } catch (e) { toast(e.message, "err"); }
     };
-    f.onsubmit = (e) => { e.preventDefault(); save({ pfa_pass: +f.pfa_pass.value, pfa_top: +f.pfa_top.value, attendance_goal: +f.attendance_goal.value / 100, insp_pass: +f.insp_pass.value, ladder_pt: parseLad(f.ladder_pt.value), ladder_llab: parseLad(f.ladder_llab.value) }); };
-    f.querySelector("[data-reset]").onclick = () => save({ ...DEFAULT_SETTINGS });
+    f.onsubmit = (e) => { e.preventDefault(); save({ pfa_pass: +f.pfa_pass.value, pfa_top: +f.pfa_top.value, attendance_goal: +f.attendance_goal.value / 100, insp_pass: +f.insp_pass.value, units: { ...(rawData(det).units || {}), positions: parsePos(f.positions.value) }, ladder_pt: parseLad(f.ladder_pt.value), ladder_llab: parseLad(f.ladder_llab.value) }); };
+    f.querySelector("[data-reset]").onclick = () => save({ ...DEFAULT_SETTINGS, units: { ...(rawData(det).units || {}), positions: undefined } });
   });
   el.querySelectorAll("[data-newterm]").forEach((b) => (b.onclick = () => newSemester(Number(b.dataset.newterm), redraw)));
   el.querySelectorAll("[data-delterm]").forEach((b) => (b.onclick = async () => {

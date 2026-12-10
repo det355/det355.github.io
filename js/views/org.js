@@ -1,9 +1,9 @@
 // Org chart: everyone's position on the wing, drawn for all to see. Click a name to task that person or put
 // them on an RFF. An admin changes the chart at #/org/edit by typing an indented outline, with a live preview.
-import { sb, S, T, need, stale, ok, isStaff, isAdmin, defaultDet, unitsFor } from "../lib/data.js";
+import { sb, S, T, need, stale, ok, isStaff, isAdmin, defaultDet, } from "../lib/data.js";
 import { esc, toast, debounce, plural, fmtWhen } from "../lib/util.js";
 import { pageHead, confirmDialog } from "../lib/ui.js";
-import { orgOf, orgTitle, orgTree, chainUp, meCid, holdsCadet, positionsOf, jobsAccess, taskingsOf, isOpen, isMine, isOpenLabel, jobsSetup } from "../lib/jobs.js";
+import { orgOf, orgTitle, orgTree, chainUp, meCid, holdsCadet, positionsOf, jobsAccess, taskingsOf, isOpen, isMine, isOpenLabel, jobsSetup, syncFromChart } from "../lib/jobs.js";
 import { parseOutline, toOutline, SAMPLE, NAMED_COLORS } from "../lib/orgtext.js";
 import { taskDialog } from "../lib/taskform.js";
 import { icon } from "../lib/icons.js";
@@ -327,7 +327,6 @@ function popover(btn, det, tree) {
 function editor(el) {
   const det = defaultDet();
   const cadets = T("cadets").filter((c) => c.detachment_id === det && c.status !== "dropped");
-  const flights = unitsFor(det).flights;
   const saved = toOutline(orgTree(orgOf(det)).flat), savedTitle = orgTitle(det);
   const key = "tigerhq-org-draft-" + det;
   let draft = null;
@@ -350,9 +349,10 @@ function editor(el) {
           <dt><code>#green</code> <code>#gold</code> <code>#rose</code> …</dt><dd>A box's color; it carries down to the boxes under it. Colors: ${NAMED_COLORS.join(", ")}. Without one, each directorate gets its own.</dd>
           <dt><code>A35 FUOPS &lt;-&gt; A4/7 Support</code></dt><dd>A communication line between two offices that task each other across the chain, drawn as a dashed orange line with square corners. Put it on its own line, anywhere. The office at the other end is offered as a greenlight step.</dd>
           <dt><code>A35 FUOPS &lt;-&gt; A4/7 Support, A5/8, CW/OGV</code></dt><dd>Lines from one office to several.</dd>
-          <dt><code>Alpha Flight/CC: …</code></dt><dd>Links the box to that flight's page.</dd>
+          <dt><code>Alpha Flight/CC: C/Capt Ramsey</code></dt><dd>A flight. The person in the box commands it: only they (and cadre) change its rotation. GMC cadets are put in flights on Wing &rsaquo; Flights.</dd>
+          <dt><code>Hell's Angels: C/Capt Ramsey #flight</code></dt><dd>A flight without "Flight" in its name.</dd>
           <dt><code>// a note</code></dt><dd>A line for you. It doesn't show on the chart.</dd>
-        </dl></div>
+        </dl><p class="note" style="margin:10px 0 0">The chart also sets up the site: its flights are the flights (rotations, posts to a flight), and the offices where it first branches (like A1/3 Operations or A4/7 Support) are the directorates posts can be aimed at. Saving updates each flight's commander and each cadet's directorate.</p></div>
       </div>
       <div class="oc-pv">
         <div class="oc-pv-h"><span class="lbl">Preview</span><span id="ocstat" class="mut small"></span></div>
@@ -364,7 +364,7 @@ function editor(el) {
   const ta = el.querySelector("#ocsrc"), ti = el.querySelector("#octitle"), pv = el.querySelector("#ocpv"), probs = el.querySelector("#ocprobs"), stat = el.querySelector("#ocstat");
   let parsed = { nodes: [], problems: [] };
   const update = () => {
-    parsed = parseOutline(ta.value, { cadets, flights });
+    parsed = parseOutline(ta.value, { cadets });
     const ptree = orgTree(parsed.nodes);
     pv.innerHTML = parsed.nodes.length ? chartHTML(ptree, { live: false }) : `<p class="mut" style="padding:30px">The chart is drawn here as you type.</p>`;
     el.querySelector(".oc-pvbox")._links = linkPairs(ptree);
@@ -407,7 +407,7 @@ function editor(el) {
   el.querySelector("#ocdrop")?.addEventListener("click", () => { localStorage.removeItem(key); el.querySelector(".oc-draft").remove(); });
   el.querySelector("#occancel").addEventListener("click", () => localStorage.removeItem(key));
   el.querySelector("#ocsave").addEventListener("click", async (e) => {
-    const p = parseOutline(ta.value, { cadets, flights });
+    const p = parseOutline(ta.value, { cadets });
     if (p.problems.some((x) => x.level === "error")) { toast("Fix the lines marked in red first.", "err"); return; }
     if (!p.nodes.length && !(await confirmDialog("Take the org chart down?", "The outline is empty, so saving removes the whole chart.", "Take it down"))) return;
     e.target.disabled = true;
@@ -416,7 +416,8 @@ function editor(el) {
       localStorage.removeItem(key);
       stale("org_positions", "det_settings");
       await need("org_positions", "det_settings");
-      toast("Org chart saved.");
+      const { noAcct } = await syncFromChart(det);
+      toast(noAcct.length ? `Org chart saved. ${noAcct.join(", ")} ${noAcct.length > 1 ? "have commanders" : "has a commander"} with no staff account yet, so only cadre can change ${noAcct.length > 1 ? "those rotations" : "its rotation"}.` : "Org chart saved.", noAcct.length ? "err" : "");
       location.hash = "#/org";
     } catch (x) { toast(x.message, "err"); } finally { e.target.disabled = false; }
   });

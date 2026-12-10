@@ -14,11 +14,12 @@ export async function render(el, r) {
   await need("cadets", "det_settings", "flight_roles", "events", "flights", ...(isStaff() ? ["profiles"] : []));
   if (S.missing.portal) return portalSetup(el, "Flights");
   const det = defaultDet(), u = unitsFor(det), me = myCadet(), staff = isStaff();
-  const flights = [...new Set([...u.flights, ...T("flight_roles").filter((r) => r.detachment_id === det).map((r) => r.flight)])];
+  const flights = u.fromChart ? u.flights : [...new Set([...u.flights, ...T("flight_roles").filter((r) => r.detachment_id === det).map((r) => r.flight)])];
   if (!flights.length) {
-    el.innerHTML = pageHead("Flights", "Weekly flight positions.") + `<div class="panel empty">No flights set up yet.${staff ? " An admin adds them under <a href='#/admin'>Admin &rsaquo; Units</a>, then assigns cadets and a flight commander to each." : ""}</div>`;
+    el.innerHTML = pageHead("Flights", "Weekly flight positions.") + `<div class="panel empty">No flights set up yet.${staff ? " An admin adds them to the <a href='#/org'>org chart</a> (a box like <b>Alpha Flight/CC</b>, with its commander in it). Then staff put GMC cadets in flights here." : ""}</div>`;
     return;
   }
+  if (r && r.query.get("view") === "members" && staff) return flightMembers(el, det, flights);
   if (!r || r.query.get("view") !== "grid") return cards(el, r, det, flights, me);
   const mineCmd = flights.filter((f) => !S.missing.flights && flightRow(det, f) && flightRow(det, f).commander_id === S.me.id);
   const want = r && r.query.get("f");
@@ -51,7 +52,7 @@ export async function render(el, r) {
   const who = cmd ? esc(cmd.display_name) : null;
   const lead = S.missing.flights ? "" : edit
     ? (row && row.commander_id === S.me.id ? `You command ${esc(flight)}. Pick a name in any box; it saves right away and shows in that cadet's Calendar.` : `You can edit any flight as ${isAdmin() ? "an admin" : "cadre"}${who ? `; ${who} commands ${esc(flight)}` : ""}.`)
-    : staff ? (who ? `Only ${esc(flight)}'s commander, ${who}, can change this rotation.` : `${esc(flight)} has no commander yet${isAdmin() ? "; pick one under Admin &rsaquo; Units" : ""}.`) : "";
+    : staff ? (who ? `Only ${esc(flight)}'s commander, ${who}, can change this rotation.` : `${esc(flight)} has no commander yet${isAdmin() ? "; put them in its box on the <a href=\"#/org\">org chart</a>" : ""}.`) : "";
 
   el.innerHTML = pageHead(`Rotation · ${esc(flight)}`, `${esc(term.name)}: who holds each flight position, week by week.`,
     `<a class="btn" href="#/flights">${icon("back")}This week</a>${ts.length > 1 ? `<select id="term" aria-label="Semester">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === term.start ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : ""}
@@ -64,7 +65,7 @@ export async function render(el, r) {
     <div class="panel tablewrap"><table class="rot"><thead><tr><th>Position</th>${weeks.map((w, i) => `<th class="${w === now ? "now" : ""}"><b>Wk ${i + 1}</b><small>${esc(fmtDay(w))}</small></th>`).join("")}</tr></thead>
       <tbody>${slots.map((s) => `<tr><th>${esc(s.position)}${s.n > 1 ? ` <span class="mut">${s.slot}</span>` : ""}</th>${weeks.map((w) => cell(w, s)).join("")}</tr>`).join("")}</tbody></table></div>
     ${staff && members.length ? `<div class="panel"><h2>Weeks in a position · ${esc(flight)}</h2><p class="held">${members.map((c) => `<span class="${held[c.id] ? "" : "zero"}"><a href="#/cadet/${c.id}">C/${esc(c.last_name)}</a> <b>${held[c.id] || 0}</b></span>`).join("")}</p></div>` : ""}
-    ${staff && !members.length ? `<p class="note">No active cadets are in ${esc(flight)} yet. Assign flights under Admin &rsaquo; Units or on the roster.</p>` : ""}`;
+    ${staff && !members.length ? `<p class="note">No active cadets are in ${esc(flight)} yet. Put cadets in flights with <a href="#/flights?view=members">Put cadets in flights</a>.</p>` : ""}`;
 
   el.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { flight = b.dataset.f; location.hash = `#/flights?view=grid&f=${encodeURIComponent(flight)}`; }));
   el.querySelector("#term")?.addEventListener("change", (e) => { termRef = e.target.value; render(el, r); });
@@ -99,12 +100,36 @@ function cards(el, r, det, flights, me) {
       <a class="btn small" href="#/flights?view=grid&amp;f=${encodeURIComponent(f)}">${edit ? "Edit rotation" : "Whole rotation"}</a></section>`;
   };
   el.innerHTML = pageHead("Flights", `Who holds each flight position the week of ${esc(fmtDay(ws))}${cur ? " (this week)" : ""}.`,
-    `<span class="seg" role="group" aria-label="Week"><button id="fwPrev" aria-label="Previous week" title="Previous week">${icon("chevl")}</button>${cur ? "" : `<button id="fwNow">This week</button>`}<button id="fwNext" aria-label="Next week" title="Next week">${icon("chev")}</button></span>`) +
+    `${isStaff() ? `<a class="btn" href="#/flights?view=members">Put cadets in flights</a>` : ""}<span class="seg" role="group" aria-label="Week"><button id="fwPrev" aria-label="Previous week" title="Previous week">${icon("chevl")}</button>${cur ? "" : `<button id="fwNow">This week</button>`}<button id="fwNext" aria-label="Next week" title="Next week">${icon("chev")}</button></span>`) +
     `<div class="fcs">${order.map(card).join("")}</div>`;
   const go = (w) => { location.hash = w === now ? "#/flights" : `#/flights?w=${w}`; };
   el.querySelector("#fwPrev").onclick = () => go(addDays(ws, -7));
   el.querySelector("#fwNext").onclick = () => go(addDays(ws, 7));
   el.querySelector("#fwNow")?.addEventListener("click", () => go(now));
+}
+
+// Staff: which flight each GMC cadet is in. The flights themselves, and their commanders, come from the org chart.
+function flightMembers(el, det, flights) {
+  const cs = T("cadets").filter((c) => c.detachment_id === det && c.status === "active" && c.tier === "GMC")
+    .sort(by((c) => (c.flight && flights.includes(c.flight) ? "1" + c.flight : "0") + c.last_name + c.first_name));
+  const none = cs.filter((c) => !c.flight || !flights.includes(c.flight)).length;
+  const count = (f) => cs.filter((c) => c.flight === f).length;
+  el.innerHTML = pageHead("Put cadets in flights", `${plural(cs.length, "GMC cadet")}${none ? `, ${none} not in a flight yet` : ", all in a flight"}. Changes save as you pick.`,
+    `<a class="btn" href="#/flights">${icon("back")}Flights</a>`,
+    "<p>Flights come from the org chart: any box like <b>Alpha Flight/CC</b>, or marked <b>#flight</b>. The cadet in that box commands the flight. A cadet's flight decides which rotation they're on and which posts aimed at a flight reach them.</p>")
+    + `<p class="fm-n">${flights.map((f) => `<span><b>${esc(f)}</b> ${count(f)}</span>`).join("")}</p>
+    <div class="panel tablewrap"><table class="t"><thead><tr><th>Cadet</th><th>Class</th><th>Flight</th></tr></thead><tbody>
+      ${cs.map((c) => `<tr><td><a href="#/cadet/${c.id}"><b>${esc(c.last_name)}</b></a>${c.first_name ? ` <span class="mut">${esc(c.first_name)}</span>` : ""}</td><td>${esc(c.as_level || "")}</td>
+        <td><select data-c="${c.id}" aria-label="Flight for ${esc(c.last_name)}"><option value="">Not in a flight</option>${flights.map((f) => `<option${c.flight === f ? " selected" : ""}>${esc(f)}</option>`).join("")}${c.flight && !flights.includes(c.flight) ? `<option selected>${esc(c.flight)}</option>` : ""}</select></td></tr>`).join("")}
+    </tbody></table></div>`;
+  el.querySelectorAll("select[data-c]").forEach((s) => (s.onchange = async () => {
+    try {
+      ok(await sb.from("cadets").update({ flight: s.value || null }).eq("id", s.dataset.c));
+      const c = T("cadets").find((x) => x.id === s.dataset.c); if (c) c.flight = s.value || null;
+      el.querySelector(".fm-n").innerHTML = flights.map((f) => `<span><b>${esc(f)}</b> ${count(f)}</span>`).join("");
+      toast(s.value ? `C/${c ? c.last_name : ""} is in ${s.value}.` : "Taken out of their flight.");
+    } catch (x) { toast(x.message, "err"); }
+  }));
 }
 
 // One position per line; "x2" (or "×2") at the end for a position more than one cadet holds each week.
@@ -133,7 +158,7 @@ async function positionsDialog(det, name, cur) {
     let saved;
     if (row) saved = ok(await sb.from("flights").update({ positions: list }).eq("id", row.id).select().single());
     else if (isCadre()) saved = ok(await sb.from("flights").insert({ detachment_id: det, name, positions: list }).select().single());
-    else throw new Error("This flight has no commander yet. An admin sets that up under Admin › Units.");
+    else throw new Error("This flight has no commander yet. An admin puts them in the flight's box on the org chart.");
     S.t.flights = [...T("flights").filter((x) => x.id !== saved.id), saved];
     toast(list ? `${name} has ${plural(list.reduce((n, p) => n + p.slots, 0), "slot")} now.` : `${name} uses the standard list again.`);
   }, { okText: "Save positions" });

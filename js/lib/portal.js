@@ -110,11 +110,10 @@ export function audiencePicker(det, cur = ["all"]) {
   return `<div class="audp"><span class="lbl">Who it's for</span>
     ${row("Everyone", [box("all", "Everyone"), box("gmc", "GMC"), box("poc", "POC"), box("cadre", "Cadre")])}
     ${row("Class", levels.map((a) => box("as:" + a, a)))}
-    ${row("Squadron", u.squadrons.map((x) => box("sq:" + x, x)))}
     ${row("Flight", u.flights.map((x) => box("flt:" + x, x)))}
     ${row("Directorate", u.directorates.map((x) => box("dir:" + x, x)))}
     ${people.length ? `<details${cur.some((t) => t.startsWith("user:")) ? " open" : ""}><summary>Specific people</summary><div class="aud-people">${people.map((p) => box("user:" + p.id, p.display_name)).join("")}</div></details>` : ""}
-    ${!u.squadrons.length && !u.directorates.length && isAdmin() ? `<p class="note" style="margin:6px 0 0">Squadrons, flights and directorates come from Admin &rsaquo; Units.</p>` : ""}
+    ${!u.flights.length && !u.directorates.length && isAdmin() ? `<p class="note" style="margin:6px 0 0">Flights and directorates come from the <a href="#/org">org chart</a>.</p>` : ""}
     <p class="reach mut small" data-reach></p></div>`;
 }
 // Keeps the "reaches N accounts" line under the picker current. Call from editDialog's onOpen.

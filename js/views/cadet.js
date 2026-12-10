@@ -98,7 +98,7 @@ export async function render(el, r) {
     <header class="pf-h">
       <div class="pf-step no-print">${prev ? `<a href="#/cadet/${prev.id}${qs}" title="Previous cadet by name">${icon("chevl")}C/${esc(prev.last_name)}</a>` : "<span></span>"}${next ? `<a href="#/cadet/${next.id}${qs}" title="Next cadet by name">C/${esc(next.last_name)}${icon("chev")}</a>` : ""}</div>
       <h1>${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h1>
-      <div class="sub">${[c.tier, termName, c.as_level, c.school, c.flight && c.flight + " Flight", c.squadron, c.directorate, multiDet() && detName(c.detachment_id)].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` ${statusTag(c)}` : ""}${prof ? ` · <span class="mut">account: ${esc(prof.username)}</span>` : ""}</div>
+      <div class="sub">${[c.tier, termName, c.as_level, c.school, c.flight && c.flight + " Flight", c.directorate, multiDet() && detName(c.detachment_id)].filter(Boolean).map(esc).join(" · ")}${c.status !== "active" ? ` ${statusTag(c)}` : ""}${prof ? ` · <span class="mut">account: ${esc(prof.username)}</span>` : ""}</div>
       ${jobs.length ? `<div class="pf-jobs"><span class="lbl">On the org chart</span>${jobs.map((n) => `<a href="#/org?find=${c.id}">${esc(n.title)}</a>`).join("")}</div>` : ""}
     </header>
     <div class="pk">

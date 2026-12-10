@@ -96,7 +96,6 @@ function formView(el, ev, preCadet) {
       <label class="f">Cadet<select name="cadet_id" required><option value="">Choose a cadet</option>${cad.map((c) => `<option value="${c.id}"${(ev ? ev.cadet_id : preCadet) === c.id ? " selected" : ""}>${esc(c.last_name)}, ${esc(c.first_name)} (${esc(c.as_level || "")})</option>`).join("")}</select></label>
       <label class="f">Date<input type="date" name="eval_date" required value="${ev ? ev.eval_date : today()}"></label>
       <label class="f">LLAB or training event<input type="text" name="event_label" value="${v("event_label")}" placeholder="LLAB 9"></label>
-      <label class="f">Squadron<input type="text" name="squadron" value="${v("squadron")}"></label>
       <label class="f wide">Primary SOBs for this LLAB<input type="text" name="sob_focus" value="${v("sob_focus")}" placeholder="7.1-7.6, 8.1-8.2"></label>
     </div>
     <h2 style="margin-top:8px">SOBs</h2><table class="t"><tbody>${items.filter((i) => i.kind === "sob").map((i) => `<tr><td style="width:46%"><b>${esc(i.code)}</b> ${esc(i.label)}</td><td>${rate(i.code)}</td></tr>`).join("")}</tbody></table>
@@ -115,7 +114,7 @@ function formView(el, ev, preCadet) {
     const fd = new FormData(f), scores = {}, comments = {};
     items.forEach((i) => { const s = fd.get("s_" + i.code); if (s) scores[i.code] = s; const c = (fd.get("c_" + i.code) || "").trim(); if (c) comments[i.code] = c; });
     const g = (k) => (fd.get(k) || "").trim() || null;
-    return { cadet_id: fd.get("cadet_id"), eval_date: fd.get("eval_date"), event_label: g("event_label"), squadron: g("squadron"), sob_focus: g("sob_focus"), scores, comments, did_well: g("did_well"), focus_area: g("focus_area"), follow_up: fd.get("follow_up") || "none", overall: fd.get("overall") || null, additional: g("additional") };
+    return { cadet_id: fd.get("cadet_id"), eval_date: fd.get("eval_date"), event_label: g("event_label"), sob_focus: g("sob_focus"), scores, comments, did_well: g("did_well"), focus_area: g("focus_area"), follow_up: fd.get("follow_up") || "none", overall: fd.get("overall") || null, additional: g("additional") };
   };
   const sugg = () => { const s = suggestOverall(collect(), items); el.querySelector("#sugg").textContent = s ? `From the ratings: ${RATING[s].label}` : ""; };
   f.addEventListener("change", sugg); sugg();

@@ -47,10 +47,10 @@ export function ownerBoxes(det, o) {
   return out;
 }
 const holdersOf = (boxes) => boxes.flatMap((n) => n.holders.filter((h) => h.cadet_id));
-// A flight's commander: the account set in Admin > Units, or whoever holds "<Flight> Flight/CC" on the chart.
+// A flight's commander: whoever is in its box on the org chart (also written to flights.commander_id on save).
 function flightCC(det, f) {
   const r = flightRow(det, f);
-  const box = tree(det).flat.find((n) => new RegExp(`^${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b.*\\bCC\\b`, "i").test(n.title));
+  const box = tree(det).flat.find((n) => n.flight === f);
   return { account: r && r.commander_id, cadets: box ? box.holders.filter((h) => h.cadet_id).map((h) => h.cadet_id) : [], label: box ? box.title : `${f} Flight commander` };
 }
 // Does this duty land on my list? flight: which flight, for rotations.

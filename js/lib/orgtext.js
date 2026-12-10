@@ -5,6 +5,7 @@
 //       A33 CUOPS: C/Maj Sheridan; C/Capt Tran
 //       DLOGO: C/4C                      an open slot
 //       GMC Advisor: C/Kimura #opcon     a dashed (OPCON) line; #green, #gold, ... pick a color
+//       Alpha Flight/CC: C/Capt Ramsey   a flight ("<name> Flight" in the title, or #flight on any box)
 //   A34 PFO <-> A4/7 Support             a communication line between two offices
 //
 // Kept apart from the page (and from the database code) so it can be tested on its own.
@@ -18,6 +19,10 @@ const LINK_RX = /\s*(?:<->|<-->|↔)\s*/;
 const RANK_RX = new RegExp(`^(${[...RANKS].sort((a, b) => b.length - a.length).map((r) => r.replace(/ /g, "\\s*")).join("|")})\\.?\\s+`, "i");
 const OPEN_RX = /^(?:c\s*\/\s*)?(?:[1-4]c|tbd|tba|vacant|open|none|n\/a|-+)$/i;
 export const isOpenLabel = (s) => OPEN_RX.test(String(s || "").trim());
+
+// The flight a title names: "Alpha Flight/CC" and "Alpha Flt" are Alpha. With #flight, the title itself, less /CC.
+export const flightIn = (title) => { const m = String(title).match(/^(.+?)\s+(?:flight|flt)\b/i); return m ? m[1].trim() : null; };
+const flightName = (title) => flightIn(title) || String(title).replace(/\s*\/\s*(?:cc|commander)$/i, "").trim();
 
 // "C/Maj Sheridan; C/Capt Tran", "Sheridan & Tran", "C/Maj Sheridan, C/Capt Tran"
 export const splitHolders = (s) => String(s || "").split(/\s*;\s*|\s+&\s+|\s+and\s+|\s*,\s*(?=c\s*\/)/i).map((x) => x.trim()).filter(Boolean);
@@ -44,8 +49,9 @@ export function parseHolder(raw, cadets) {
 
 // The whole outline. Returns boxes ready for save_org_chart (plus ln, the line each came from) and problems:
 // [{line, level: error|warn|info, msg}]. cadets: the roster to match names against (null skips matching).
-// flights: flight names; a title like "Alpha Flight/CC" links that box to Alpha Flight.
-export function parseOutline(text, { cadets = null, flights = [], newId = () => crypto.randomUUID() } = {}) {
+// A title like "Alpha Flight/CC", or any box tagged #flight, makes a flight: the list of flights, and the box's
+// holders are its commander.
+export function parseOutline(text, { cadets = null, newId = () => crypto.randomUUID() } = {}) {
   const nodes = [], problems = [], stack = [], linkLines = [];
   String(text || "").replace(/\t/g, "  ").split(/\r?\n/).forEach((raw, i) => {
     const ln = i + 1;
@@ -60,12 +66,13 @@ export function parseOutline(text, { cadets = null, flights = [], newId = () => 
     }
     const indent = raw.match(/^\s*/)[0].length;
     let line = raw.trim().replace(/^(?:[-*•▪◦·]|\d+[.)])\s+/, "");
-    let kind = "solid", color = null;
+    let kind = "solid", color = null, isFlight = false;
     line = line.replace(/(^|\s)#([a-z][a-z0-9-]*)/gi, (_, sp, tag) => {
       const t = tag.toLowerCase();
       if (["opcon", "dotted", "dashed"].includes(t)) kind = "opcon";
+      else if (t === "flight" || t === "flt") isFlight = true;
       else if (NAMED_COLORS.includes(t)) color = t;
-      else problems.push({ line: ln, level: "warn", msg: `#${tag} isn't a tag. Use #opcon, or a color: ${NAMED_COLORS.map((c) => "#" + c).join(" ")}.` });
+      else problems.push({ line: ln, level: "warn", msg: `#${tag} isn't a tag. Use #opcon, #flight, or a color: ${NAMED_COLORS.map((c) => "#" + c).join(" ")}.` });
       return sp;
     }).trim();
     const ci = line.indexOf(":");
@@ -84,8 +91,8 @@ export function parseOutline(text, { cadets = null, flights = [], newId = () => 
       if (p.cadet_id) seen.add(p.cadet_id);
       return { cadet_id: p.cadet_id, label: p.label.slice(0, 60) };
     }).filter(Boolean);
-    const fm = title.match(/\b([a-z][a-z'-]*)\s+(?:flight|flt)\b/i);
-    const flight = (fm && flights.find((f) => f.toLowerCase() === fm[1].toLowerCase())) || null;
+    const flight = isFlight ? flightName(title).slice(0, 60) : flightIn(title);
+    if (flight && nodes.some((n) => n.flight && n.flight.toLowerCase() === flight.toLowerCase())) problems.push({ line: ln, level: "warn", msg: `${flight} Flight is on the chart twice. Its commander is the first one.` });
     const node = { id: newId(), parent_id: parent ? parent.id : null, sort: nodes.length, title, holders, line: kind, color, flight, links: [], ln };
     nodes.push(node);
     stack.push({ indent, node });
@@ -115,7 +122,7 @@ export function parseOutline(text, { cadets = null, flights = [], newId = () => 
 export function toOutline(flat) {
   const boxes = flat.map((n) => "  ".repeat(n.depth) + n.title
     + (n.holders.length ? ": " + n.holders.map((h) => h.label).join("; ") : "")
-    + (n.line === "opcon" ? " #opcon" : "") + (n.color ? " #" + n.color : ""));
+    + (n.line === "opcon" ? " #opcon" : "") + (n.color ? " #" + n.color : "") + (n.flight && flightIn(n.title) !== n.flight ? " #flight" : ""));
   const ids = new Map(flat.map((n) => [n.id, n]));
   const links = flat.filter((n) => (n.links || []).some((id) => ids.has(id)))
     .map((n) => `${n.title} <-> ${n.links.filter((id) => ids.has(id)).map((id) => ids.get(id).title).join(", ")}`);

@@ -9,7 +9,7 @@ const KINDS = [
   ["pfa", "PFRA scores", "The PFA scores template (.csv or .xlsx): test, date, last_name, first_name, as_level, reps, points. Adds tests and scores, fills in AS levels and first names, and adds missing cadets."],
   ["rankings", "Ranking lists", "One or more rankings template CSVs (ranker, group, rank, cadet, notes). Each list goes into a ranking cycle as an imported list. Rows with notes but no rank become cadet notes."],
   ["evals", "LLAB evaluation form", "GMC LLAB Performance Evaluation (Responses) from Google Forms (.xlsx or .csv)."],
-  ["roster", "Roster", "Any CSV or sheet with last_name and first_name columns, and optionally as_level, school, flight, squadron, status."],
+  ["roster", "Roster", "Any CSV or sheet with last_name and first_name columns, and optionally as_level, school, flight, status."],
 ];
 let kind = "tracker", plan = null;
 

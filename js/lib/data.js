@@ -62,7 +62,6 @@ export function tokensOf(p, c) {
   if (p.role === "cadre" || p.role === "admin") t.push("cadre");
   if (c) t.push(String(c.tier).toLowerCase()); else if (p.role === "gmc" || p.role === "poc") t.push(p.role);
   if (c && c.as_level) t.push("as:" + c.as_level);
-  if (c && c.squadron) t.push("sq:" + c.squadron);
   if (c && c.flight) t.push("flt:" + c.flight);
   if (c && c.directorate) t.push("dir:" + c.directorate);
   return t;
@@ -213,14 +212,38 @@ export function settingsFor(detId) {
 }
 export const curSettings = () => settingsFor(defaultDet());
 
-// Squadrons, flights and directorates the admin sets up (det_settings.data.units), and the weekly flight positions.
+// Flights and directorates come from the org chart: a flight is a box marked as one ("Alpha Flight/CC" or #flight),
+// a directorate is a box at the directorate level (the first level where two or more boxes have boxes under them).
+// Before there's a chart, they come from det_settings.data.units and the roster. The standard flight positions are
+// in det_settings.data.units.positions (Admin > Settings).
 export const DEFAULT_POSITIONS = [["Flt/PTL", 2], ["Flt/CC", 1], ["Flt/CD", 1], ["AO", 1], ["Guidon Bearer", 1], ["ACCO", 1], ["DACCO", 1], ["Lead STANDO", 1], ["STANDO", 3], ["CHANT-O", 1]].map(([name, slots]) => ({ name, slots }));
+export function chartUnits(detId) {
+  const boxes = T("org_positions").filter((p) => p.detachment_id === detId).sort((a, b) => a.sort - b.sort);
+  const byId = new Map(boxes.map((b) => [b.id, b]));
+  const depth = (b) => { let d = 0; for (let x = b; x && x.parent_id && byId.has(x.parent_id) && d < 20; x = byId.get(x.parent_id)) d++; return d; };
+  const kids = new Set(boxes.map((b) => b.parent_id).filter(Boolean));
+  let lvl = 1;
+  for (let d = 0; d < 10; d++) if (boxes.filter((b) => depth(b) === d && kids.has(b.id)).length >= 2) { lvl = d; break; }
+  return {
+    flights: [...new Set(boxes.map((b) => b.flight).filter(Boolean))],
+    directorates: boxes.filter((b) => depth(b) === lvl).map((b) => b.title),
+    // the directorate a box sits in (null above the directorate level)
+    dirOf: (b) => { let x = b; while (x && depth(x) > lvl) x = byId.get(x.parent_id); return x && depth(x) === lvl ? x.title : null; },
+    boxes,
+  };
+}
 export function unitsFor(detId) {
   const u = settingsFor(detId).units || {};
+  const ch = chartUnits(detId);
   const cs = T("cadets").filter((c) => c.detachment_id === detId);
   const from = (k) => [...new Set(cs.map((c) => c[k]).filter(Boolean))].sort();
   const fl = T("flights").filter((f) => f.detachment_id === detId).map((f) => f.name);
-  return { squadrons: u.squadrons || from("squadron"), flights: u.flights || [...new Set([...from("flight"), ...fl])].sort(), directorates: u.directorates || from("directorate"), positions: u.positions || DEFAULT_POSITIONS };
+  return {
+    flights: ch.flights.length ? ch.flights : u.flights || [...new Set([...from("flight"), ...fl])].sort(),
+    directorates: ch.directorates.length ? ch.directorates : u.directorates || from("directorate"),
+    positions: u.positions || DEFAULT_POSITIONS,
+    fromChart: ch.flights.length > 0,
+  };
 }
 // A flight's own row (commander, positions), its positions (falling back to the detachment's list),
 // and whether the signed-in account may change its rotation: its commander, or cadre/admin.

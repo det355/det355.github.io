@@ -1,5 +1,5 @@
 // Posts & tracker: the suspenses, announcements and staff to-dos people post, who has checked each suspense off,
-// and the staff to-do list. Every post is aimed at groups (everyone, GMC, a squadron, a flight, a directorate,
+// and the staff to-do list. Every post is aimed at groups (everyone, GMC, a flight, a directorate,
 // a class, or named people). Your own open suspenses are on My to-do.
 import { sb, S, need, stale, T, ok, isStaff, defaultDet, ROLE_LABEL, audLabel } from "../lib/data.js";
 import { esc, toast, today, addDays, fmtDay, by, plural } from "../lib/util.js";
@@ -69,7 +69,7 @@ function tracker(el, det, redraw) {
         return `<tr><td class="nm">${x.c ? `<a href="#/cadet/${x.c.id}">${esc(label(x))}</a>` : esc(label(x))} <span class="tag">${esc(x.c ? x.c.as_level || x.c.tier : ROLE_LABEL[x.p.role])}</span></td>${cells}<td class="num ${n < of ? "neg" : ""}"><b>${n}/${of}</b></td></tr>`;
       }).join("")}</tbody></table></div>`
     : `<div class="panel empty">${cols.length ? "No accounts in that group." : "No suspenses to track. Post one with New post."}</div>`}
-    <p class="note" style="margin-top:12px">Rows are accounts. A cadet shows up here once an admin makes their account and links it to their roster row (Admin &rsaquo; Units).</p>`;
+    <p class="note" style="margin-top:12px">Rows are accounts. A cadet shows up here once an admin makes their account and links it to their roster row (Admin &rsaquo; Accounts).</p>`;
   el.querySelector("#trf").onchange = (e) => { trFilter = e.target.value; tracker(el, det, redraw); };
   el.querySelector("#old").onchange = (e) => { showOld = e.target.checked; tracker(el, det, redraw); };
   el.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = async () => {

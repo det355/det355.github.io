@@ -18,7 +18,7 @@ export async function render(el) {
   ].join("");
   const now = (d) => {
     const o = ownerOf(det, d.key);
-    if (o.fltcc) return "Whoever commands each flight (Admin › Units, or the flight's CC box on the org chart).";
+    if (o.fltcc) return "Whoever is in each flight's box on the org chart.";
     if (!o.box) return "Everyone on staff.";
     const ppl = uniq(ownerPeople(det, d.key).map((h) => h.label));
     return ppl.length ? esc(ppl.join(", ")) : `<span class="neg">Nobody holds ${esc(ownerBoxes(det, { ...o, under: false })[0]?.title || "it")} yet, so all staff see it.</span>`;

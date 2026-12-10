@@ -29,7 +29,7 @@ export const TERMS = {
   Tasking: ["Tasking", "A job assigned to you here. You accept it, do the work, and submit it for greenlights."],
   UOD: ["Uniform of the Day", "What to wear to an event."],
   Unexcused: ["Unexcused absence", "Missing an event without an approved excuse. These count toward the discipline ladder."],
-  Wing: ["Cadet wing", "All the cadets in the detachment, organized into squadrons and flights."],
+  Wing: ["Cadet wing", "All the cadets in the detachment, organized into flights, with the POC running it from the org chart."],
 };
 
 const KEY = Object.fromEntries(Object.keys(TERMS).map((k) => [k.toLowerCase(), k]));
