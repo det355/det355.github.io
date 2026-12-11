@@ -3,7 +3,7 @@
 // Semester is the master schedule by OPORD; staff flip on Edit there to change it.
 import { S, need, T, isStaff, defaultDet, termOf, guessTerm, myCadet } from "../lib/data.js";
 import { esc, today, addDays, weekStart, fmtDay, fmtWeek, by, parseDay, plural, DOW, MON } from "../lib/util.js";
-import { opordFor, opordOf, eventsOf, kindOf, signupCounts, signupBox, wireSignups, linkify } from "../lib/portal.js";
+import { opordFor, opordOf, eventsOf, kindOf, signupCounts, signupBox, wireSignups, linkify, typeOf, pmtOf, opExtras } from "../lib/portal.js";
 import { pageHead } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
 import { term } from "../lib/terms.js";
@@ -48,13 +48,12 @@ async function week(el, r) {
 
   const card = (e) => {
     const meta = [esc(e.time_text), esc(e.location), e.uod && `${term("UOD")}: ${esc(e.uod)}`].filter(Boolean);
-    const more = e.details || {};
-    const extra = [["Background", more.background], ["Address", e.address], ["References / CONOP", more.refs], ["SOB", more.sob], ["Admin", more.admin], ["Point of contact", more.contact]].filter(([, v]) => v);
-    return `<article class="evc k-${esc(e.kind)}${e.mandatory ? "" : " vol"}">
-      <div class="evc-h"><h3>${esc(e.name || "Untitled event")}</h3><span class="evc-k">${e.kind === "Other" ? "" : term(e.kind)}${e.mandatory ? "" : `<span class="tag">Voluntary</span>`}</span></div>
+    const extra = opExtras(e), ty = typeOf(e);
+    return `<article class="evc k-${ty.replace(/\W/g, "")}${e.mandatory ? "" : " vol"}">
+      <div class="evc-h"><h3>${esc(e.name || "Untitled event")}</h3><span class="evc-k">${ty === "PT" || ty === "LLAB" ? term(ty) : ""}${e.mandatory ? "" : `<span class="tag">${pmtOf(e) === "n" ? "Non-PMT" : "Voluntary"}</span>`}</span></div>
       ${meta.length ? `<div class="evc-m">${meta.map((m) => `<span>${m}</span>`).join('<i aria-hidden="true">·</i>')}</div>` : ""}
       ${signupBox(e, counts)}
-      ${extra.length ? `<details class="evc-d"><summary>Details</summary><dl>${extra.map(([k, v]) => `<dt>${k}</dt><dd>${k === "Address" ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v)}" target="_blank" rel="noopener">${esc(v)}</a>` : linkify(v)}</dd>`).join("")}</dl></details>` : ""}
+      ${extra.length ? `<details class="evc-d"><summary>Details</summary><dl>${extra.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>` : ""}
     </article>`;
   };
   const schedCard = (x) => { const k = kindOf(x.name || ""); return `<article class="evc k-${k}"><div class="evc-h"><h3>${esc(x.name || "Untitled")}</h3>${k !== "Other" ? `<span class="evc-k">${term(k)}</span>` : ""}</div></article>`; };

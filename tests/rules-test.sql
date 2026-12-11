@@ -90,7 +90,7 @@ declare
   det2 int := (select id from d2);
   m text; v text; n int;
   cy_open uuid; cy_closed uuid; s_cadre uuid; s_poc uuid; s_poc2 uuid;
-  tk uuid; tk2 uuid; t_todo uuid; t_sus uuid; oe uuid; op uuid;
+  tk uuid; tk2 uuid; t_todo uuid; t_sus uuid; oe uuid; op uuid; op2 uuid;
 begin
   -- 1. Names
   m := pg_temp.try(gmc, format('update public.profiles set display_name = %L where id = %L', 'Lt Col Fake', gmc));
@@ -306,7 +306,75 @@ begin
   perform pg_temp.ok(pg_temp.val(pend, format('select count(*) from public.tasking_log where tasking_id = %L', tk2)) = '0', 'and hides it from a pending account');
   perform pg_temp.ok(pg_temp.val(gmc, format('select count(*) from public.tasking_log where tasking_id = %L', tk2)) <> '0', 'an assignee reads its log');
 
-  -- 9. Directorates
+  -- 9. OPORD approvals. op (section 7) is published; the CW/CC box (section 6) holds the POC account's cadet.
+  m := pg_temp.try(gmc, format('select public.opord_sign(%L, %L)', op, 'cwcc'));
+  perform pg_temp.ok(m = 'You can''t sign this OPORD.', 'a GMC cadet cannot sign an OPORD');
+  m := pg_temp.try(a_one, format('select public.opord_sign(%L, %L)', op, 'cwcc'));
+  perform pg_temp.ok(m = 'Only the CW/CC on the org chart can sign here.', 'only the CW/CC signs the CW/CC line');
+  m := pg_temp.try(poc, format('select public.opord_sign(%L, %L, false)', op, 'cwcc'));
+  perform pg_temp.ok(m is null and (select name || '|' || approved || '|' || profile_id from public.opord_signatures where opord_id = op and slot = 'cwcc') = 'Bo Tpoc|true|' || poc,
+    'the CW/CC signs, under the name on the roster');
+  m := pg_temp.try(poc, format('select public.opord_sign(%L, %L)', op, 'ofc'));
+  perform pg_temp.ok(m = 'Only cadre can approve as the OFC.', 'a POC cannot approve as the OFC');
+  m := pg_temp.try(cadre, format('select public.opord_sign(%L, %L, false)', op, 'ofc'));
+  perform pg_temp.ok(m is null and (select not approved from public.opord_signatures where opord_id = op and slot = 'ofc'), 'cadre disapprove as the OFC');
+  m := pg_temp.try(cadre, format('select public.opord_sign(%L, %L)', op, 'ofc'));
+  perform pg_temp.ok(m is null and (select name || '|' || approved from public.opord_signatures where opord_id = op and slot = 'ofc') = 'Cadre Test|true',
+    'then approve, which replaces it, under their account name');
+  m := pg_temp.try(cadre, format('select public.opord_sign(%L, %L)', op, 'xo'));
+  perform pg_temp.ok(m = 'There''s no xo signature line.', 'there are only the two lines');
+  m := pg_temp.try(a_two, format('select public.opord_sign(%L, %L)', op, 'ofc'));
+  perform pg_temp.ok(m = 'You can''t sign this OPORD.', 'an admin of another detachment cannot sign it');
+  m := pg_temp.try(cadre, format('insert into public.opord_signatures (opord_id, slot, name) values (%L, %L, %L)', op, 'cwcc', 'Forged'));
+  perform pg_temp.ok(m like 'permission denied%', 'nobody writes a signature by hand');
+  m := pg_temp.try(poc, format('update public.opord_signatures set name = %L', 'Forged'));
+  perform pg_temp.ok(m like 'permission denied%', 'or changes one');
+  perform pg_temp.ok(pg_temp.val(gmc, format('select count(*) from public.opord_signatures where opord_id = %L', op)) = '2', 'cadets read the signatures on a published OPORD');
+  perform pg_temp.ok(pg_temp.val(pend, format('select count(*) from public.opord_signatures where opord_id = %L', op)) = '0', 'a pending account does not');
+  update public.opords set published = false where id = op;
+  perform pg_temp.ok(pg_temp.val(gmc, format('select count(*) from public.opord_signatures where opord_id = %L', op)) = '0'
+    and pg_temp.val(poc, format('select count(*) from public.opord_signatures where opord_id = %L', op)) = '2', 'a draft keeps its signatures, and only staff read them');
+  -- taking signatures off
+  m := pg_temp.try(poc, format('select public.opord_unsign(%L, %L)', op, 'ofc'));
+  perform pg_temp.ok(m = 'You can''t take that signature off.', 'a POC cannot take the OFC''s signature off');
+  m := pg_temp.try(gmc, format('select public.opord_unsign(%L, %L)', op, 'cwcc'));
+  perform pg_temp.ok(m = 'You can''t take that signature off.', 'a cadet cannot take the CW/CC''s off');
+  m := pg_temp.try(a_two, format('select public.opord_unsign(%L, %L)', op, 'ofc'));
+  perform pg_temp.ok(m = 'You can''t take that signature off.', 'nor can an admin of another detachment');
+  m := pg_temp.try(poc, format('select public.opord_unsign(%L, %L)', op, 'cwcc'));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.opord_signatures where opord_id = op and slot = 'cwcc'), 'the CW/CC takes their own signature off');
+  m := pg_temp.try(poc, format('select public.opord_sign(%L, %L)', op, 'cwcc'));
+  m := pg_temp.try(cadre, format('select public.opord_unsign(%L, %L)', op, 'cwcc'));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.opord_signatures where opord_id = op and slot = 'cwcc'), 'cadre can take it off too');
+  -- a signature covers the OPORD as it reads (signing directly here, so a failed signature stops the run)
+  perform pg_temp.become(poc); perform public.opord_sign(op, 'cwcc'); perform pg_temp.unbecome();
+  m := pg_temp.try(poc, format('update public.opords set published = true, published_at = now() where id = %L', op));
+  m := coalesce(m, pg_temp.try(poc, format('update public.opord_events set sort = 3, event_id = %L where id = %L', '00000000-0000-0000-0000-0000000000e1', oe)));
+  m := coalesce(m, pg_temp.try(poc, format('update public.opord_events set details = details, name = name where id = %L', oe)));
+  perform pg_temp.ok(m is null and (select count(*) from public.opord_signatures where opord_id = op) = 2
+    and (select event_id from public.opord_events where id = oe) = '00000000-0000-0000-0000-0000000000e1',
+    'publishing, linking attendance, reordering and saving an event unchanged keep the signatures');
+  m := pg_temp.try(poc, format('update public.opord_events set details = details || %L where id = %L', '{"wx": "Sunny"}', oe));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.opord_signatures where opord_id = op), 'changing an event takes both signatures off');
+  perform pg_temp.become(poc); perform public.opord_sign(op, 'cwcc'); perform pg_temp.unbecome();
+  m := pg_temp.try(cadre, format('update public.opords set title = %L where id = %L', 'Renamed', op));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.opord_signatures where opord_id = op), 'so does changing the OPORD itself');
+  perform pg_temp.become(poc); perform public.opord_sign(op, 'cwcc'); perform pg_temp.unbecome();
+  m := pg_temp.try(poc, format('insert into public.opord_events (opord_id, name, kind) values (%L, %L, %L)', op, 'Drill', 'Extra Drill'));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.opord_signatures where opord_id = op), 'and adding an event, here an Extra Drill');
+  m := pg_temp.try(poc, format('insert into public.opord_events (opord_id, name, kind) values (%L, %L, %L)', op, 'Bad', 'Bogus'));
+  perform pg_temp.ok(m like '%opord_events_kind_check%', 'an event is PT, LLAB, Extra Drill or Other');
+  perform pg_temp.become(poc); perform public.opord_sign(op, 'cwcc'); perform pg_temp.unbecome();
+  m := pg_temp.try(poc, format('delete from public.opord_events where opord_id = %L and name = %L', op, 'Drill'));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.opord_signatures where opord_id = op), 'and removing one');
+  insert into public.opords (detachment_id, number, week_start) values (1, 98, '2030-01-14') returning id into op2;
+  perform pg_temp.become(poc); perform public.opord_sign(op, 'cwcc'); perform public.opord_sign(op2, 'cwcc'); perform pg_temp.unbecome();
+  m := pg_temp.try(poc, format('update public.opord_events set opord_id = %L where id = %L', op2, oe));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.opord_signatures where opord_id in (op, op2)), 'moving an event to another OPORD takes both OPORDs'' signatures off');
+  perform pg_temp.ok(not has_table_privilege('anon', 'public.opord_signatures', 'select')
+    and not has_function_privilege('anon', 'public.opord_sign(uuid, text, boolean)', 'execute'), 'signed-out visitors cannot read or sign');
+
+  -- 10. Directorates
   update public.cadets set directorate = repeat('x', 80) where id = '00000000-0000-0000-0000-0000000000a1';
   perform pg_temp.ok(true, 'an 80-character directorate saves');
   -- deleting a roster cadet who sent an approved tasking works too

@@ -11,9 +11,49 @@ import { icon } from "./icons.js";
 export const opordOf = (list) => { const f = {}; list.forEach((x) => x.opord != null && (f[x.opord] = (f[x.opord] || 0) + 1)); const e = Object.entries(f).sort((a, b) => b[1] - a[1]); return e.length ? +e[0][0] : null; };
 export const opordsOf = (det) => T("opords").filter((o) => o.detachment_id === det);
 export const opordFor = (det, ws) => opordsOf(det).find((o) => o.week_start === ws) || null;
-export const eventsOf = (o) => T("opord_events").filter((e) => e.opord_id === o.id)
-  .sort((a, b) => (a.event_date || "9999").localeCompare(b.event_date || "9999") || a.sort - b.sort);
+// "0550 - 0650", "1500-1600", "6:30 PM": when it starts, in minutes after midnight. No time sorts last.
+export const startMin = (t) => {
+  const s = String(t || ""), m = s.match(/(\d{1,2})(?::?(\d{2}))?\s*([ap])?/i);
+  if (!m) return 1e4;
+  let h = +m[1] % 24, ap = m[3];
+  // "6:30-8 PM": AM or PM typed once, at the end, goes for the start too, unless that has it start after it ends ("11-1 PM").
+  const end = !ap && s.match(/(\d{1,2})(?::?\d{2})?\s*([ap])\.?m?\.?\s*$/i);
+  if (end) ap = h % 12 <= +end[1] % 12 ? end[2] : /p/i.test(end[2]) ? "a" : "p";
+  if (ap) h = (h % 12) + (/p/i.test(ap) ? 12 : 0);
+  return h * 60 + +(m[2] || 0);
+};
+// An OPORD's events always run in date order, then by start time.
+export const byWhen = (a, b) => (a.event_date || "9999").localeCompare(b.event_date || "9999") || startMin(a.time_text) - startMin(b.time_text);
+export const eventsOf = (o) => T("opord_events").filter((e) => e.opord_id === o.id).sort((a, b) => byWhen(a, b) || a.sort - b.sort);
+// Attendance events are PT, LLAB or Other; an OPORD event can also be Extra Drill.
 export const kindOf = (name) => (/^\s*pt\b|\bpt\s*\d/i.test(name) ? "PT" : /llab|lab\b/i.test(name) ? "LLAB" : "Other");
+export const TYPES = ["PT", "LLAB", "Extra Drill", "Other"];
+// Extra Drill typed before it was its own type is an "Other" event by that name.
+export const typeOf = (e) => (e.kind === "Other" && /extra\s*drill/i.test(e.name || "") ? "Extra Drill" : e.kind);
+export const PMT = { m: "Mandatory PMT", v: "Voluntary PMT", n: "Non-PMT" };
+export const pmtOf = (e) => (e.mandatory ? "m" : (e.details || {}).nonpmt ? "n" : "v");
+
+// References typed one per line: "title | link", "title https://...", or just a title.
+export const parseRef = (l) => {
+  const i = l.lastIndexOf("|"), m = l.match(/https?:\/\/\S+$/);
+  return i >= 0 ? { title: l.slice(0, i).trim(), url: l.slice(i + 1).trim() } : m ? { title: l.slice(0, m.index).trim(), url: m[0] } : { title: l, url: "" };
+};
+export const refsOf = (t) => String(t || "").split(/\n/).map((l) => l.trim()).filter(Boolean).map(parseRef);
+export const refLink = (x) => (/^https?:\/\//i.test(x.url || "") ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>` : esc(x.title || x.url));
+// Weather as typed, with the unit added to a bare number: 68 -> 68°, 0.05 -> 0.05 in, 11-15 -> 11-15 mph.
+const UNIT = { hi: "°", lo: "°", precip: " in", wind: " mph" };
+export const wxVal = (k, v) => { const s = String(v || "").trim(); return s && UNIT[k] && /^[\d.\s\-–]+$/.test(s) ? s + UNIT[k] : s; };
+const wxLine = (d) => [d.wx, d.hi && `High ${wxVal("hi", d.hi)}`, d.lo && `Low ${wxVal("lo", d.lo)}`, d.precip && `Precip ${wxVal("precip", d.precip)}`,
+  d.wind && `Winds ${wxVal("wind", d.wind)}`, d.sunrise && `Sunrise ${d.sunrise}`, d.sunset && `Sunset ${d.sunset}`].filter(Boolean).join(" · ");
+// An event's details as [label, html] for the cards on the Calendar and in the staff meeting.
+export function opExtras(e) {
+  const d = e.details || {};
+  const sob = d.sob || [d.sob_gmc && `GMC ${d.sob_gmc}`, d.sob_poc && `POC ${d.sob_poc}`].filter(Boolean).join("; ");
+  return [["Background", d.background && linkify(d.background)],
+    ["Address", e.address && `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.address)}" target="_blank" rel="noopener">${esc(e.address)}</a>`],
+    ["References / CONOP", refsOf(d.refs).map(refLink).join("<br>")], ["SOB", esc(sob)], ["Conducted", esc(d.conducted || "")], ["Weather", esc(wxLine(d))],
+    ["Impact plan", d.impact && linkify(d.impact)], ["Admin", d.admin && linkify(d.admin)], ["Point of contact", d.contact && linkify(d.contact)]].filter(([, v]) => v);
+}
 
 // Spots taken per event (everyone), and whether I'm in. Names are staff-only and come from the signups table.
 export async function signupCounts(opordId) {

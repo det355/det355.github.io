@@ -138,6 +138,7 @@ const TABLES = {
   opords: optional("opords", ["week_start", "id"], "portal"),
   opord_events: optional("opord_events", ["opord_id", "sort", "created_at"], "portal"),
   signups: optional("signups", ["opord_event_id", "created_at"], "portal"),
+  opord_signatures: optional("opord_signatures", ["opord_id", "slot"], "opordsig"),
   tasks: optional("tasks", ["created_at", "id"], "portal"),
   task_done: optional("task_done", ["task_id", "profile_id"], "portal"),
   resources: optional("resources", ["category", "sort", "title"], "portal"),

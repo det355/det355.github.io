@@ -105,6 +105,8 @@ Every account has one role. The database enforces these rules, not just the menu
 | Start ranking cycles; delete attendance events and PFRA tests | | | Yes | Yes |
 | Greenlight or send back any step; edit or cancel anyone's tasking | | | Yes | Yes |
 | Change a flight's rotation | | That flight's commander | Yes | Yes |
+| Sign an OPORD as the CW/CC | | The CW/CC on the org chart | | |
+| Approve or disapprove an OPORD as the OFC | | | Yes | Yes |
 | Accounts, roles, semesters, settings, to-do owners and the org chart | | | | Yes |
 
 A few important limits:
@@ -166,11 +168,11 @@ This is your home page and the one to check every day.
 
 - **Week brief.** The OPORD's notes for the week, and **Read the OPORD** for the full order.
 - **Your position**, and for staff, how many events still need attendance.
-- **Every day of the week**, with each event's time, place and uniform. Tap **Details** for the background, admin notes and point of contact. Days with nothing on them say so.
+- **Every day of the week**, with each event's time, place and uniform. Tap **Details** for the background, references, SOB, the weather call and the point of contact. Days with nothing on them say so.
 
 ![The Calendar's week](docs/screenshots/calendar-week.jpg)
 
-**Mandatory** events have no tag. **Voluntary** events say so and don't count toward attendance. Events with sign-ups show how many people are signed up and how many spots are left. Tap **Sign up** to take a spot, or **Cancel** to give it back.
+**Mandatory** events have no tag. **Voluntary** and **Non-PMT** events say so and don't count toward attendance. Events with sign-ups show how many people are signed up and how many spots are left. Tap **Sign up** to take a spot, or **Cancel** to give it back.
 
 **Semester** switches to the whole term, one block per OPORD week. Click an OPORD number to open that week. It's read-only for cadets; staff edit it from here (see [The semester schedule](#the-semester-schedule-and-writing-the-opord)).
 
@@ -178,11 +180,19 @@ This is your home page and the one to check every day.
 
 ### OPORDs and sign-ups
 
-**Read the OPORD** on the Calendar (or **All OPORDs** in the Semester view) opens the operations orders. Opening one shows its sign-ups at the top, then the OPORD document itself: the operations overview table, quote and notes. **Print or save as PDF** gives you a clean copy.
+**Read the OPORD** on the Calendar (or **All OPORDs** in the Semester view) opens the operations orders. Opening one shows its sign-ups at the top, then the OPORD document itself, laid out like the detachment's paper OPORD:
+
+- **The cover.** The detachment, the OPORD number and its dates, then the **Operations Overview**: every event in date order, grouped as Mandatory PMT, Voluntary PMT and Non-PMT, and colored by type (PT red, LLAB blue, Extra Drill orange). Below it are the references, the week's notes and the quote.
+- **Each event.** **1. Mission**: the background, date and time, UOD, location and address, the SOB for an LLAB, and references. **2. Admin**: whether it's on, the forecast and the impact plan. **3. Point of Contact.**
+- **The approval block.** The CW/CC's signature, and the OFC's approve or disapprove with the date (see [Approving an OPORD](#approving-an-opord)).
+
+**Print or save as PDF** gives you a clean copy. On a phone the document shrinks to fit the screen.
 
 ![OPORD with sign-ups](docs/screenshots/opord-signups.jpg)
 
 ![The OPORD document](docs/screenshots/opord-document.jpg)
+
+![An event in the OPORD](docs/screenshots/opord-event.jpg)
 
 ### To-do: suspenses and announcements
 
@@ -633,19 +643,41 @@ Under **More**:
 
    ![Editing an OPORD](docs/screenshots/opord-edit.jpg)
 
-2. **Events.** For each event, set the following. Use the arrows to reorder events and × to remove one.
-   - **Name**, **type** (PT, LLAB, Other) and **Mandatory PMT / Voluntary PMT**.
-   - **Date**, **time**, **UOD**, **location** and **address**.
-   - **Sign-ups.** Tick *Cadets sign up* and optionally set a limit. Use this for socials, extra drill and anything with a headcount.
-   - **Background**, **References / CONOP**, **Admin** (weather call, alt plan) and **Point of contact**. These show under *Details* on the Calendar.
+2. **Events.** Add them one at a time with **Add an event**: **PT**, **LLAB**, **Extra Drill** or **Other**. Whatever order you add them in, they stay in date order, and by start time within a day.
+   - A new **PT** or **LLAB** starts from the matching event of the last OPORD that had one: same weekday, time, place, UOD, references and point of contact. It's titled *PT 15.1*, *PT 15.2*, *LLAB 15* and so on, but the title is yours to change.
+   - **Extra Drill** doesn't happen every week, so it's only there when you add it. It starts from the last Extra Drill, as voluntary PMT with sign-ups on.
+   - **Other** starts blank: a social, a ceremony, anything else.
+   - **+ *n* events from the master schedule** adds the week's schedule lines that aren't in yet. × removes an event.
+
+   Each event has the same fields as the paper OPORD:
+   - **Title**, **type**, and **Mandatory PMT**, **Voluntary PMT** or **Non-PMT**.
+   - **Date**, **time** (*0550 - 0650*), **UOD for** (*ALL*) and **UOD**, **location** and **address**.
+   - **Sign-ups.** Tick *Cadets sign up* and optionally set a limit, for anything with a headcount.
+   - **SOB: GMC** and **SOB: POC** on an LLAB.
+   - **References** (one per line, *title | link*), **Point of contact** and an optional **Background note**.
+   - **Admin**: *Event will be conducted*, the forecast (high, low, precip, winds and gusts, sunrise and sunset) and the **Impact plan**. Everything but the forecast carries over from last week.
+
+   These show on the OPORD and under *Details* on the Calendar.
 
    ![Editing OPORD events](docs/screenshots/opord-edit-events.jpg)
 
 3. **Save draft** keeps it as a draft, which only staff can see.
-4. **Save and publish** (or **Publish** on a saved draft) puts it on everyone's Calendar, opens sign-ups, and adds its mandatory events to Attendance. Voluntary events don't count.
-5. **Print or save as PDF** turns it into the OPORD document to send out or brief from.
+4. **Save and publish** (or **Publish** on a saved draft) puts it on everyone's Calendar, opens sign-ups, and adds its mandatory events to Attendance. Voluntary and non-PMT events don't count.
+5. **Get it signed.** The CW/CC and the OFC sign it on its page (see below).
+6. **Print or save as PDF** turns it into the OPORD document to send out or brief from.
 
 You can edit a published OPORD and changes show up right away. **More** on an OPORD has **Unpublish (back to a draft)** and **Delete this OPORD**.
+
+#### Approving an OPORD
+
+The approval block at the end of the OPORD has two lines:
+
+- **a. CW/CC.** Whoever holds the **CW/CC** box on the [org chart](#the-org-chart) sees **Sign as CW/CC**. Other staff see who it's waiting on.
+- **b. OFC.** Any cadre account sees **Approve** and **Disapprove**. The X goes under the one chosen, next to the date.
+
+Each signature shows the signer's name and the time they signed, like a digital signature on a PDF. The signer, or cadre, can **Remove signature**. Saving a change to what the OPORD says (an event, a date, the references, the notes) takes both signatures off, so a signature always covers the OPORD as it reads. Publishing doesn't. **All OPORDs** tags each order *CW/CC signed* and *OFC approved* (or *disapproved*).
+
+![The approval block](docs/screenshots/opord-approval.jpg)
 
 ### Posts and the suspense tracker
 
@@ -960,6 +992,7 @@ This is how a normal OPORD week runs through the site.
 | When | Who | What |
 |---|---|---|
 | **Before the week** | A3 / OPORD writer | **Calendar → All OPORDs → Write the OPORD**, check events, set sign-ups, **Save and publish**. Events appear on everyone's Calendar and in Attendance. |
+| | CW/CC, then the OFC | Open the OPORD and **Sign as CW/CC**, then **Approve** (cadre). A change after that takes the signatures off. |
 | | Flight commanders | **Wing → Flights → Edit rotation**: fill in next week's positions. |
 | | Anyone | **To-do → My posts → New post** for suspenses and announcements, aimed at the right people. |
 | | A3 / event leads | **Taskings → RFFs → New RFF** for the week's staffing. Everyone named accepts from To-do, then it goes up for approval. |
@@ -1067,5 +1100,9 @@ New migrations go in `supabase/migrations/`. On the hosted project, run them in 
 `20261212000000_audit_fixes.sql` tightens the rules after the December 2026 audit: only an admin renames an account, records and posts are filed under whoever saved them, admins manage only the detachments they cover, hidden ranking cycles hide who wrote each list, and staff to-dos stay with staff.
 
 `20261213000000_own_evaluations.sql` lets each cadet read the evaluations written about them, for My record, and lets every member read the SOB and trait names.
+
+`20261214000000_opord_signatures.sql` adds the OPORD's approval block and the Extra Drill event type. Signing goes through `opord_sign()` and `opord_unsign()`, which check who is signing (the CW/CC from the org chart, the OFC from cadre) and stamp the name and time. A trigger takes the signatures off when what an OPORD says changes. Until it's run, the approval block says so and Extra Drill saves as *Other* (its name still marks it).
+
+The crest and patch on the OPORD's cover are `img/afrotc-crest.png` and `img/unit-patch.png`. Replace them to change the cover.
 
 The Jobs workflow lives in the database (`20261211000000_jobs.sql`). Every accept, submit, greenlight and send-back goes through `tasking_act()`, which checks it's that person's turn and writes the activity log, and a trigger stops a plain update from changing a tasking's status or greenlights. The org chart is saved whole through `save_org_chart()`. The outline format is parsed in `js/lib/orgtext.js`, which has no page or database code in it, so it can be tested on its own.

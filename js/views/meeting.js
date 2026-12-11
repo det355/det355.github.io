@@ -9,7 +9,7 @@ import { pageHead, menu, mi } from "../lib/ui.js";
 import { CONFIG } from "../config.js";
 import { attKey, ATT, ATTENDED, latestColors, pfaSummary, eventApplies, attendanceStats, ladderAction, overallOf, RATING, belowGoal } from "../lib/calc.js";
 import { ladderData } from "./attendance.js";
-import { opordOf, opordFor, eventsOf, signupCounts } from "../lib/portal.js";
+import { opordOf, opordFor, eventsOf, signupCounts, typeOf, PMT, pmtOf, opExtras } from "../lib/portal.js";
 import { discDialog } from "./discipline.js";
 import { buildDeck } from "../lib/pptx.js";
 import { uniformName, marksText, markShort, resultPill } from "../lib/inspect.js";
@@ -630,15 +630,14 @@ const DRAWERS = {
 
   oe(X, v, counts) {
     const oe = T("opord_events").find((x) => x.id === v.id); if (!oe) return "";
-    const d = oe.details || {};
     const ev = oe.event_id ? X.evs.find((e) => e.id === oe.event_id) : null;
     const s = ev ? evStats(X, ev) : null;
     const su = oe.signup ? counts[oe.id] || { n: 0 } : null;
     const row = (l, x) => (x ? `<div><span>${l}</span><p>${esc(x)}</p></div>` : "");
-    return `<h3 class="nm">${esc(oe.name)}</h3><p class="mt-eb">${esc(oe.kind)} · ${oe.mandatory ? "Mandatory" : "Voluntary"}</p>
+    return `<h3 class="nm">${esc(oe.name)}</h3><p class="mt-eb">${esc(typeOf(oe))} · ${PMT[pmtOf(oe)]}</p>
       <div class="mt-kv">${row("When", [fmtDayY(oe.event_date), oe.time_text].filter(Boolean).join(" · "))}${row("Where", [oe.location, oe.address].filter(Boolean).join(", "))}${row("Uniform", oe.uod)}
         ${su ? `<div><span>Sign-ups</span><p>${su.n}${oe.signup_cap ? ` of ${oe.signup_cap}` : ""} signed up</p></div>` : ""}
-        ${row("Background", d.background)}${row("References", d.refs)}${row("SOB", d.sob)}${row("Admin", d.admin)}${row("Point of contact", d.contact)}</div>
+        ${opExtras(oe).filter(([l]) => l !== "Address").map(([l, x]) => `<div><span>${l}</span><p>${x}</p></div>`).join("")}</div>
       ${ev ? `<h4>Attendance</h4><button type="button" class="mt-ev wide" data-event="${ev.id}"><span class="k">${esc(ev.name)}</span><span class="p${belowGoal(s.pct, X.s.attendance_goal) ? " bad" : ""}">${s.pct == null ? "—" : pct(s.pct)}</span><span class="m">${s.att} there · ${s.unx} unexcused · ${s.g.excused.length} excused${s.g.none.length ? ` · ${s.g.none.length} not marked` : ""}. Click for names.</span></button>` : oe.event_date && oe.event_date <= today() ? `<p class="mt-cap">No attendance event is linked to this yet. Publishing the OPORD makes one.</p>` : ""}`;
   },
 
