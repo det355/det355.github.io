@@ -32,6 +32,7 @@ This only works while there is no admin yet, and only from the SQL Editor. After
 
 1. In Supabase open **Project Settings** → **API Keys** (or **Data API**). Copy the **Project URL** and the **publishable** key (older projects call it the **anon public** key).
 2. In this repo, edit [`js/config.js`](js/config.js) and paste them into `SUPABASE_URL` and `SUPABASE_KEY`. Commit.
+3. For another detachment's copy, also set `SITE_NAME`, `UNIT_LINE` and `MOTTO` in `js/config.js`. Then replace [`img/unit-patch.png`](img/unit-patch.png) with your unit's patch: a PNG with a transparent background, about 600 pixels tall. It shows on the sign-in page, at the top of the menu and on the OPORD.
 
 The publishable key is designed to be public. **Never** put the `service_role` or secret key in this repo.
 

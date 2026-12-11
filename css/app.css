@@ -74,8 +74,7 @@ kbd{display:inline-block;font:600 12px/1 var(--sans);padding:3px 6px;border:1px 
 /* ---------- the shell: a sidebar on a laptop; a top bar, tab bar and drawer on a phone ---------- */
 .side{position:fixed;inset:0 auto 0 0;width:var(--sidew);background:var(--shell);color:var(--sh-ink);display:flex;flex-direction:column;z-index:40;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:rgba(255,255,255,.2) transparent}
 .brand{display:flex;align-items:center;gap:11px;padding:18px 18px 14px;text-decoration:none;color:inherit}
-.brand .mk{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:var(--orange-hi);color:var(--on-hi);flex:none}
-.brand .mark{width:24px;height:24px}
+.brand .patch{height:46px;width:auto;flex:none;margin:-4px 0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .brand b{display:block;font:700 17px/1.1 var(--sans);font-stretch:92%;letter-spacing:-.01em}
 .brand small{display:block;font-size:12.5px;line-height:1.3;color:var(--sh-muted);margin-top:2px}
 .find{display:flex;align-items:center;gap:10px;margin:2px 12px 10px;padding:8px 10px;border:1px solid rgba(255,255,255,.14);border-radius:var(--r);background:rgba(0,0,0,.16);color:var(--sh-muted);font-size:14px;cursor:pointer;text-align:left}
@@ -1713,6 +1712,8 @@ dialog.finder{padding:0;max-width:min(640px,94vw);margin:12vh auto auto;overflow
 .gate-art .word{position:relative;z-index:2;font:750 clamp(60px,7.6vw,118px)/.92 var(--sans);font-stretch:84%;letter-spacing:-.03em;margin:6vh 0 0;color:var(--ol-ink)}
 .gate-art .motto{position:relative;z-index:2;font-size:19px;color:var(--ol-muted);margin:0}
 .gate-art .shark{position:absolute;right:-3%;bottom:-6%;width:80%;height:auto;max-height:66%;z-index:1}
+/* The unit patch, small in the top corner, clear of the shark's jaw */
+.gate-art .gate-patch{position:absolute;z-index:2;top:30px;right:40px;height:clamp(88px,7vw,112px);width:auto;filter:drop-shadow(0 6px 12px rgba(12,16,8,.4))}
 .gate-form{display:flex;align-items:center;justify-content:center;padding:40px 28px;overflow:auto}
 .login{width:100%;max-width:360px;margin:10vh auto 0}
 .gate .login{margin:0}
@@ -1734,8 +1735,7 @@ dialog.finder{padding:0;max-width:min(640px,94vw);margin:12vh auto auto;overflow
   .main{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
   .top{display:flex;position:sticky;top:0;z-index:35;height:54px;align-items:center;gap:6px;padding:0 8px 0 14px;background:var(--bg);border-bottom:1px solid var(--line)}
   .top .brand{padding:0;flex:1;min-width:0;color:var(--ink);gap:10px}
-  .top .brand .mk{width:30px;height:30px;border-radius:7px}
-  .top .brand .mark{width:21px;height:21px}
+  .top .brand .patch{height:38px;margin:0}
   .top .brand b{font-size:16px}
   .top .brand small{color:var(--muted)}
   .ib{display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:var(--r);background:none;color:var(--ink2);cursor:pointer}
@@ -1772,6 +1772,7 @@ dialog.finder{padding:0;max-width:min(640px,94vw);margin:12vh auto auto;overflow
   .gate-art .word{font-size:56px;margin-top:22px}
   .gate-art .motto{font-size:16px}
   .gate-art .shark{width:min(400px,88%);right:-8%;bottom:-14%}
+  .gate-art .gate-patch{top:14px;right:16px;height:84px}
 }
 @media (max-width:560px){
   .nx-b{padding-right:0}

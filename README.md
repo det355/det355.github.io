@@ -130,7 +130,7 @@ The menu sits down the left side on a laptop. On a phone it's a bar along the bo
 
 ![Today, with the menu](docs/screenshots/today.jpg)
 
-When a place has more than one page, its pages show as tabs across the top. The **Tiger HQ** logo always takes you back to Today.
+When a place has more than one page, its pages show as tabs across the top. The unit patch and **Tiger HQ** at the top of the menu always take you back to Today.
 
 **Search & go.** Press **/** on the keyboard, or click **Search & go** (the magnifying glass on a phone), and type. It finds pages, people, events and Tiger terms. Use the arrow keys to move and **Enter** to open. A word with a dotted underline, like **UOD** or **LLAB**, is a Tiger term: tap it for what it means.
 
@@ -1103,6 +1103,6 @@ New migrations go in `supabase/migrations/`. On the hosted project, run them in 
 
 `20261214000000_opord_signatures.sql` adds the OPORD's approval block and the Extra Drill event type. Signing goes through `opord_sign()` and `opord_unsign()`, which check who is signing (the CW/CC from the org chart, the OFC from cadre) and stamp the name and time. A trigger takes the signatures off when what an OPORD says changes. Until it's run, the approval block says so and Extra Drill saves as *Other* (its name still marks it).
 
-The crest and patch on the OPORD's cover are `img/afrotc-crest.png` and `img/unit-patch.png`. Replace them to change the cover.
+The unit patch, `img/unit-patch.png`, is on the sign-in page, at the top of the menu and on the OPORD's cover, next to the Air Force ROTC crest (`img/afrotc-crest.png`). Replace the file to change it everywhere.
 
 The Jobs workflow lives in the database (`20261211000000_jobs.sql`). Every accept, submit, greenlight and send-back goes through `tasking_act()`, which checks it's that person's turn and writes the activity log, and a trigger stops a plain update from changing a tasking's status or greenlights. The org chart is saved whole through `save_org_chart()`. The outline format is parsed in `js/lib/orgtext.js`, which has no page or database code in it, so it can be tested on its own.

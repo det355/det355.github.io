@@ -63,7 +63,9 @@ const ROUTES = {
 const view = document.getElementById("view");
 const SKELETON = `<div class="sk" aria-busy="true" aria-label="Loading"><i class="sk-h"></i><i class="sk-s"></i><div class="sk-g"><i class="sk-b"></i><i class="sk-b"></i></div></div>`;
 const UNIT_SHORT = [CONFIG.UNIT_LINE.replace(/^AFROTC\s+Detachment\s+/i, "Det "), CONFIG.MOTTO.replace(/^The\s+/i, "")].filter(Boolean).join(" · ");
-const BRAND = `<a class="brand" href="#/"><span class="mk">${MARK}</span><span><b>${esc(CONFIG.SITE_NAME)}</b><small>${esc(UNIT_SHORT)}</small></span></a>`;
+// The unit patch heads the menu on every page, and the sign-in page.
+const PATCH = (cls) => `<img class="${cls}" src="img/unit-patch.png" alt="" width="522" height="600">`;
+const BRAND = `<a class="brand" href="#/">${PATCH("patch")}<span><b>${esc(CONFIG.SITE_NAME)}</b><small>${esc(UNIT_SHORT)}</small></span></a>`;
 document.title = CONFIG.SITE_NAME;
 $("#footUnit").innerHTML = `<b>${esc(CONFIG.SITE_NAME)}</b> · ${esc(CONFIG.UNIT_LINE)}`;
 
@@ -229,6 +231,7 @@ function loginView() {
   view.innerHTML = `<div class="gate">
     <section class="gate-art" aria-hidden="true">
       <div class="unit"><span class="mk">${MARK}</span>${esc(CONFIG.UNIT_LINE)}</div>
+      ${PATCH("gate-patch")}
       <p class="word">${words.length > 1 ? words.slice(0, -1).join(" ") + "<br>" + words[words.length - 1] : words[0]}</p>
       <p class="motto">${esc(CONFIG.MOTTO)}</p>
       ${SHARK}
