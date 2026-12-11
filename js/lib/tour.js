@@ -26,7 +26,7 @@ export const TOURS = {
       { ic: "todo", t: "To-do", b: "Suspenses to check off by their due dates, and any tasking you're on. The number on it is how many things need you.", hl: at("todo") },
       { ic: "cal", t: "Calendar", b: "The OPORD for the week: every PT, LLAB and event with time, place and UOD. Voluntary events with spots have a Sign up button.", hl: at("calendar") },
       { ic: "wing", t: "Wing", b: "The org chart, Resources (cadet guide, forms, knowledge), and Flights, which shows your position each week.", hl: at("org") },
-      { ic: "me", t: "My record", b: "Your attendance against the 90% goal, PFRA scores, uniform inspections and anything on file. Only you and staff see it.", hl: at("me", "#meTab") },
+      { ic: "me", t: "My record", b: "Your attendance against the 90% goal, PFRA scores, LLAB evaluations, uniform inspections and anything on file. Only you and staff see it.", hl: at("me", "#meTab") },
       SEARCH,
     ],
   },

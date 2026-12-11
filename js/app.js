@@ -51,7 +51,7 @@ const ROUTES = {
   discipline: { mod: "discipline", sec: "staff", label: "Discipline", icon: "disc", kw: "loc conduct" },
   inspections: { mod: "inspections", sec: "staff", label: "Inspections", icon: "insp", kw: "uniform ocps blues" },
   meeting: { mod: "meeting", sec: "staff", label: "Staff meeting", icon: "meet", kw: "agenda minutes" },
-  me: { mod: "record", sec: "me", label: "My record", who: "linked", kw: "attendance pfra profile me" },
+  me: { mod: "record", sec: "me", label: "My record", who: "linked", kw: "attendance pfra evaluations feedback inspections profile me" },
   account: { mod: "account", sec: "me", label: "Password", who: "any", kw: "change password" },
   import: { mod: "import", sec: "settings", label: "Import", kw: "upload spreadsheet excel csv" },
   admin: { mod: "admin", sec: "settings", label: "Admin", who: "admin", kw: "accounts users logins roles units detachments evaluation items" },

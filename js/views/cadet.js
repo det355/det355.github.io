@@ -4,16 +4,16 @@
 import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, settingsFor, detName, multiDet, termsFor, termOf, statusTag, tokensOf, aimedAt } from "../lib/data.js";
 import { esc, toast, fs, f1, signed, fmtDay, fmtDayY, by, pct, plural, today, localDay } from "../lib/util.js";
 import { editDialog, confirmDialog, menu, mi } from "../lib/ui.js";
-import { attendanceStats, attKey, ATT, pfaSummary, RATING, FOLLOW, overallOf, eventApplies, THIRDS, ladderAction, belowGoal } from "../lib/calc.js";
+import { attendanceStats, attKey, ATT, pfaSummary, RATING, overallOf, eventApplies, THIRDS, ladderAction, belowGoal } from "../lib/calc.js";
 import { cadetDialog, deleteCadet } from "./roster.js";
 import { placementsFor, rangeTxt } from "./rankings.js";
 import { discDialog } from "./discipline.js";
 import { noteRecent } from "../lib/finder.js";
 import { resultPill, uniformName, marksText, UNIFORMS } from "../lib/inspect.js";
+import { COLOR, sortItems, shortNames, ratedItems, timesBelow, evalCard, ratingGrid } from "../lib/evals.js";
 import { positionsOf, jobsAccess } from "../lib/jobs.js";
 import { icon } from "../lib/icons.js";
 
-const COLOR = { green: "var(--green)", yellow: "#E2A400", red: "var(--red)" };
 const FEED = { all: "All", eval: "Evaluations", note: "Observations", insp: "Inspections", rank: "Rankings", disc: "Discipline" };
 let feedKind = "all", showAllItems = false, gen = 0;
 
@@ -53,7 +53,7 @@ export async function render(el, r) {
   const p = P.by[c.id];
 
   // ---- evaluations, notes, discipline
-  const items = [...T("eval_items")].sort(by((i) => (i.kind === "sob" ? "0" : "1") + String(i.sort).padStart(4, "0") + i.code));
+  const items = sortItems(T("eval_items"));
   const ev = sens ? T("evaluations").filter((e) => e.cadet_id === c.id && inT(e.eval_date)).sort(by((e) => e.eval_date + e.created_at)) : [];
   const col = Object.fromEntries(ev.map((e) => [e.id, overallOf(e, items)]));
   const nCol = { green: 0, yellow: 0, red: 0 };
@@ -130,7 +130,7 @@ export async function render(el, r) {
     // Inspections that found something: a discrepancy, a missed question, a comment or a fail.
     ...insp.filter((i) => !i.passed || i.missed || (i.marks || []).length || i.comments).map((i) => ({ k: "insp", d: i.inspection_date, t: i.created_at, i })),
   ];
-  const lab = Object.fromEntries(items.map((i) => [i.code, i.kind === "sob" ? i.code : i.label]));
+  const lab = shortNames(items);
   const drawFeed = () => {
     const box = el.querySelector("#feed"); if (!box) return;
     const cnt = (k) => (k === "all" ? feed.length : feed.filter((f) => f.k === k).length);
@@ -176,31 +176,18 @@ export async function render(el, r) {
 
 // ------------------------------------------------------------------ evaluations
 function evalPanel(ev, col, items) {
-  const rated = items.filter((i) => ev.some((e) => e.scores[i.code] && e.scores[i.code] !== "not_observed"));
-  const below = (i) => ev.filter((e) => ["yellow", "red"].includes(e.scores[i.code])).length;
-  const rows = showAllItems ? rated : rated.filter((i) => below(i));
-  const nm = (i) => (i.kind === "sob" ? `<b>${esc(i.code)}</b> ${esc(i.label)}` : `<b>${esc(i.label)}</b>`);
+  const rated = ratedItems(ev, items);
+  const rows = showAllItems ? rated : rated.filter((i) => timesBelow(ev, i));
   return `<section class="panel section"><h2>Evaluations <span class="mut mono small">${ev.length}</span></h2>
     <div class="etl">${ev.map((e) => { const o = col[e.id]; return `<a class="etl-i" href="#/evals/${e.id}" style="--c:${o ? COLOR[o] : "var(--line)"}" title="Open this evaluation">
       <i>${o ? RATING[o].label : "No rating"}</i><b>${esc(fmtDay(e.eval_date))}</b><span>${esc(e.event_label || "Evaluation")}</span><small>${esc(e.evaluator_label || "")}</small>${e.follow_up !== "none" ? `<em class="${e.follow_up === "significant" ? "sig" : ""}">${e.follow_up === "significant" ? "Significant" : "Developmental"} follow-up</em>` : ""}</a>`; }).join("")}</div>
     <div class="mx-h"><h3>${showAllItems ? "Every rated SOB and trait" : "SOBs and traits rated below green"}</h3><button class="linkbtn no-print" id="mxAll">${showAllItems ? "Only below green" : `Show all ${rated.length} rated`}</button></div>
-    ${rows.length ? `<div class="tablewrap"><table class="t mx"><thead><tr><th>Item</th>${ev.map((e) => `<th class="c" title="${esc(e.event_label || "")}">${esc(fmtDay(e.eval_date))}</th>`).join("")}<th class="num">Below green</th></tr></thead><tbody>
-      ${rows.map((i) => { const b = below(i); return `<tr${b >= 2 ? ' class="rep"' : ""}><td>${nm(i)}</td>${ev.map((e) => { const v = e.scores[i.code], cm = (e.comments || {})[i.code]; return `<td class="c">${v && RATING[v] ? `<span class="chip ${RATING[v].cls}${cm ? " cm" : ""}" title="${esc(RATING[v].label + (cm ? ": " + cm : ""))}">${RATING[v].short}</span>` : ""}</td>`; }).join("")}<td class="num">${b ? `<b class="${b >= 2 ? "neg" : ""}">${b}</b>` : `<span class="mut">0</span>`}</td></tr>`; }).join("")}
-      </tbody></table></div>${rows.some((i) => below(i) >= 2) ? `<p class="mut small" style="margin:8px 0 0">Shaded rows were below green more than once. A dot on a rating means the evaluator left a comment; hover to read it.</p>` : ""}` : `<p class="mut small" style="margin:0">Every rated item was green.</p>`}
+    ${rows.length ? ratingGrid(ev, rows) : `<p class="mut small" style="margin:0">Every rated item was green.</p>`}
   </section>`;
 }
 
 function feedItem(f, items, lab) {
-  if (f.k === "eval") {
-    const e = f.e, o = overallOf(e, items);
-    const flagged = Object.entries(e.scores).filter(([, v]) => v === "yellow" || v === "red");
-    return `<article class="fe" style="--c:${o ? COLOR[o] : "var(--line)"}"><header><span class="fe-k">Evaluation</span><span>${esc(fmtDayY(e.eval_date))}${e.event_label ? ` · ${esc(e.event_label)}` : ""} · ${esc(e.evaluator_label || "")}</span>
-        <span class="fe-r">${o ? `<span class="chip ${RATING[o].cls}">${RATING[o].label}</span>` : ""}${e.follow_up !== "none" ? ` <span class="tag ${e.follow_up === "significant" ? "bad" : "warn"}">${esc(e.follow_up)} follow-up</span>` : ""} <a class="no-print" href="#/evals/${e.id}">Open</a></span></header>
-      ${flagged.length ? `<p class="fe-fl"><b>Below green:</b> ${flagged.map(([k, v]) => `<span class="chip ${RATING[v].cls}">${esc(lab[k] || k)}</span>`).join(" ")}</p>` : ""}
-      ${e.did_well ? `<p><b>Did well:</b> ${esc(e.did_well)}</p>` : ""}${e.focus_area ? `<p><b>Focus on:</b> ${esc(e.focus_area)}</p>` : ""}
-      ${Object.entries(e.comments || {}).map(([k, v]) => `<p><b>${esc(lab[k] || k)}:</b> ${esc(v)}</p>`).join("")}${e.additional ? `<p class="mut">${esc(e.additional)}</p>` : ""}
-      ${e.follow_up !== "none" ? `<p class="mut small">${esc(FOLLOW[e.follow_up])}.</p>` : ""}</article>`;
-  }
+  if (f.k === "eval") return evalCard(f.e, items, lab, ` <a class="no-print" href="#/evals/${f.e.id}">Open</a>`);
   if (f.k === "note") {
     const n = f.n;
     return `<article class="fe" style="--c:var(--navy-ink)"><header><span class="fe-k">Observation</span><span>${esc(fmtDayY(f.d))} · ${esc(n.source || "")}</span>${n.author_id === S.me.id || isCadre() ? `<span class="fe-r"><button class="linkbtn no-print" data-delnote="${n.id}">Delete</button></span>` : ""}</header><p>${esc(n.body)}</p></article>`;

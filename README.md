@@ -94,7 +94,7 @@ Every account has one role. The database enforces these rules, not just the menu
 | The org chart, and the taskings and RFFs they're on (To-do) | Yes | Yes | Yes | Yes |
 | Everyone's taskings, RFFs and POAMs | With a job on the org chart | Yes | Yes | Yes |
 | Give out taskings and write RFFs | | Yes | Yes | Yes |
-| Their own attendance, PFRA, inspections and discipline (My record) | Yes | Yes | Yes | Yes |
+| Their own attendance, PFRA, evaluations, inspections and discipline (My record) | Yes | Yes | Yes | Yes |
 | Staff tools: people, attendance, evaluations, fitness (PFRA), rankings, discipline, inspections, staff meeting | | Yes | Yes | Yes |
 | Evaluations, observations, discipline and inspections for **GMC** cadets | | Yes | Yes | Yes |
 | Evaluations, observations, discipline and inspections for **POC** cadets | | | Yes | Yes |
@@ -109,9 +109,9 @@ Every account has one role. The database enforces these rules, not just the menu
 
 A few important limits:
 
-- **Cadets never see observations, evaluations or rankings, or anyone else's discipline or inspections.** On **My record** a GMC cadet sees their own attendance, PFRA, inspections and discipline, and nothing about anyone else.
+- **Cadets never see observations or rankings, or anyone else's evaluations, discipline or inspections.** On **My record** a GMC cadet sees their own attendance, PFRA, LLAB evaluations, inspections and discipline, and nothing about anyone else.
 - **Observations are for staff eyes only.** A cadet can't read what staff wrote about them.
-- **POC can't see each other's evaluations, observations, discipline or inspections.** Only cadre can. (Each POC still sees their own inspections and discipline on My record.)
+- **POC can't see each other's evaluations, observations, discipline or inspections.** Only cadre can. (Each POC still sees their own evaluations, inspections and discipline on My record.)
 - **Taskings are open to the whole staff.** Every POC, and every cadet with a job on the org chart, can read every tasking, RFF and POAM, notes included. Write them like a staff email.
 
 ### Getting around
@@ -224,8 +224,10 @@ Your posts are under **My posts**, where you can edit or delete them.
 
 ### My record
 
-**My record** is your own semester. It shows your PT and LLAB attendance, unexcused count, latest PFRA and latest inspection at the top, and every event with how you were marked underneath. Below that:
+**My record** is your own semester. The top shows your PT and LLAB attendance, unexcused count, latest PFRA, latest inspection and the color of your latest LLAB evaluation. Use **Semester** at the top to look back at an earlier one. Below that:
 
+- **Evaluations.** Every LLAB evaluation written about you this semester, newest first: the date and event, who evaluated you, the overall color, anything rated below green, what you did well, what to focus on, the evaluator's comments and any follow-up they recommended. Under them is a grid of every SOB and trait you were rated on, one column per evaluation, so you can see what's improving. A shaded row was below green more than once. GMC always see this section; POC see it once they've been evaluated.
+- **Attendance.** Every event this semester with how you were marked.
 - **Inspections.** Every uniform inspection this semester: the date and event, the uniform, your score out of 100, pass or fail, what was marked wrong, any comment and who inspected you. It also says how scoring works, so you can check the math (see [Inspections](#inspections)).
 - **Discipline.** Any entries logged for you: the date, the reason and the action taken. *Nothing on file* is what you want to see.
 - **PFRA.** Every test this semester and your score.
@@ -479,6 +481,8 @@ The site replaces the GMC LLAB Performance Evaluation form. **Green** meets stan
 ![New evaluation, comments and follow-up](docs/screenshots/evals-new-bottom.jpg)
 
 You can edit your own evaluations later. Cadre can edit anyone's.
+
+The cadet reads every evaluation written about them on **My record**: the ratings, your comments, the follow-up and your name. Write it to them.
 
 #### Reading the results
 
@@ -985,6 +989,9 @@ Your account doesn't have a role yet. Ask the admin.
 **My attendance looks wrong.**
 Open **My record** to see how each event was marked. *Not taken yet* doesn't count. If a mark is wrong, tell your flight commander or the A3. Staff can fix it in seconds.
 
+**Where are my LLAB evaluations?**
+On **My record**, newest first. Each one shows your ratings, what you did well, what to focus on and any follow-up. If one doesn't make sense, ask the cadet who evaluated you or your flight commander.
+
 **How was my inspection scored?**
 Open **My record → Inspections**. It lists what was marked wrong on each one and explains the math: 80 points for appearance, split evenly across the uniform's items, and 10 for each of the two knowledge questions. Both questions wrong, or a score under 80, is a fail.
 
@@ -1016,7 +1023,7 @@ The site caches data for about a minute to stay fast. Refresh the page to load t
 Most things can be changed back: re-tap the right status, edit the post or evaluation, or clear the line. Deleting an event or a PFRA test can't be undone, which is why only cadre can do it and it asks first.
 
 **Who can see what I write in an observation or evaluation?**
-Staff and cadre: POC for GMC cadets, cadre for everyone. Never the cadet. Write it as if the cadet's flight commander and the cadre will read it, because they will.
+Staff: POC for GMC cadets, cadre for everyone. The cadet also reads their own evaluations on My record (ratings, comments, follow-up and who wrote it), but never an observation. Write an evaluation to the cadet, and an observation as if their flight commander and the cadre will read it, because they will.
 
 **Does it work on my phone?**
 Yes. Use it from the browser and add it to your home screen for one-tap access.
@@ -1058,5 +1065,7 @@ After changing any file under `js/` or `css/`, run `python3 scripts/bump-version
 New migrations go in `supabase/migrations/`. On the hosted project, run them in the Supabase SQL Editor. New tables need explicit grants to `authenticated` as well as row-level security policies.
 
 `20261212000000_audit_fixes.sql` tightens the rules after the December 2026 audit: only an admin renames an account, records and posts are filed under whoever saved them, admins manage only the detachments they cover, hidden ranking cycles hide who wrote each list, and staff to-dos stay with staff.
+
+`20261213000000_own_evaluations.sql` lets each cadet read the evaluations written about them, for My record, and lets every member read the SOB and trait names.
 
 The Jobs workflow lives in the database (`20261211000000_jobs.sql`). Every accept, submit, greenlight and send-back goes through `tasking_act()`, which checks it's that person's turn and writes the activity log, and a trigger stops a plain update from changing a tasking's status or greenlights. The org chart is saved whole through `save_org_chart()`. The outline format is parsed in `js/lib/orgtext.js`, which has no page or database code in it, so it can be tested on its own.

@@ -282,6 +282,26 @@ begin
   perform pg_temp.ok(pg_temp.val(poc, 'select count(*) from public.discipline where reason = ''own r''') = '1', 'a POC cadet reads their own discipline');
   perform pg_temp.ok(pg_temp.val(gmc, 'select count(*) from public.discipline') = (select count(*)::text from public.discipline where cadet_id = '00000000-0000-0000-0000-0000000000a1'), 'a cadet reads only their own discipline');
   perform pg_temp.ok(pg_temp.val(poc, 'select count(*) from public.evaluations where evaluator_label = ''P''') = '1', 'POC reads GMC evaluations');
+  -- Own evaluations: a1 is the GMC account's cadet, a2 the POC account's, a3 the pending account's.
+  insert into public.evaluations (cadet_id, evaluator_id, evaluator_label, eval_date, scores, did_well) values
+    ('00000000-0000-0000-0000-0000000000a3', cadre, 'E3', current_date, '{"7.1":"green"}', 'kept'),
+    ('00000000-0000-0000-0000-0000000000a2', cadre, 'E2', current_date, '{}', 'kept'),
+    ('00000000-0000-0000-0000-0000000000a5', cadre, 'E5', current_date, '{}', 'kept');
+  perform pg_temp.ok(pg_temp.val(gmc, 'select count(*) from public.evaluations') = (select count(*)::text from public.evaluations where cadet_id = '00000000-0000-0000-0000-0000000000a1')
+    and pg_temp.val(gmc, 'select count(*) from public.evaluations') <> '0', 'a cadet reads their own evaluations and no one else''s');
+  perform pg_temp.ok(pg_temp.val(poc, 'select count(*) from public.evaluations where evaluator_label in (''E2'', ''E5'')') = '1', 'a POC cadet reads their own evaluation, not another POC''s');
+  perform pg_temp.ok(pg_temp.val(pend, 'select count(*) from public.evaluations') = '0', 'a pending account reads no evaluations, even about its roster row');
+  perform pg_temp.ok(pg_temp.val(gmc, 'select count(*) from public.eval_items') = (select count(*)::text from public.eval_items)
+    and (select count(*) from public.eval_items) > 0, 'a cadet reads the SOB and trait names');
+  perform pg_temp.ok(pg_temp.val(pend, 'select count(*) from public.eval_items') = '0', 'a pending account does not');
+  m := pg_temp.try(gmc, 'update public.evaluations set did_well = ''changed'', overall = ''green''');
+  m := pg_temp.try(gmc, 'delete from public.evaluations');
+  perform pg_temp.ok((select count(*) from public.evaluations where did_well = 'changed') = 0
+    and exists (select 1 from public.evaluations where cadet_id = '00000000-0000-0000-0000-0000000000a1'), 'a cadet cannot change or delete their own evaluations');
+  m := pg_temp.try(gmc, format('insert into public.evaluations (cadet_id, evaluator_id, evaluator_label, eval_date) values (%L, %L, %L, current_date)', '00000000-0000-0000-0000-0000000000a1', gmc, 'Self'));
+  perform pg_temp.ok(m like '%row-level security%', 'or write one');
+  m := pg_temp.try(gmc, 'update public.eval_items set label = ''x''');
+  perform pg_temp.ok(not exists (select 1 from public.eval_items where label = 'x'), 'or rename an SOB');
   perform pg_temp.ok(pg_temp.val(poc, format('select count(*) from public.tasking_log where tasking_id = %L', tk2)) = (select count(*)::text from public.tasking_log where tasking_id = tk2), 'the log follows its tasking (staff)');
   perform pg_temp.ok(pg_temp.val(pend, format('select count(*) from public.tasking_log where tasking_id = %L', tk2)) = '0', 'and hides it from a pending account');
   perform pg_temp.ok(pg_temp.val(gmc, format('select count(*) from public.tasking_log where tasking_id = %L', tk2)) <> '0', 'an assignee reads its log');
