@@ -588,6 +588,10 @@ input.ee-n{flex:1;min-width:220px;font:650 17px/1.2 var(--sans)!important}
 .ee-w .form{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));margin-bottom:12px}
 .ee-w textarea{min-height:46px;font-size:13.5px}
 .ee-add .lbl{margin:0 4px 0 0}
+.ee-top{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:12px}
+.ee-top h2{margin:0}
+@media (prefers-reduced-motion:no-preference){.wx-new{animation:wxNew 2.4s ease-out}}
+@keyframes wxNew{from{background-color:var(--orange-soft)}}
 .ee-signed{margin:0 0 14px}
 @media (prefers-reduced-motion:no-preference){.ee-new{animation:eeNew 1.6s ease-out}}
 @keyframes eeNew{from{box-shadow:inset 6px 0 0 var(--tc,var(--line)),0 0 0 3px var(--orange-hi)}to{box-shadow:inset 6px 0 0 var(--tc,var(--line)),0 0 0 3px transparent}}

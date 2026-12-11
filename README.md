@@ -661,6 +661,14 @@ Under **More**:
 
    ![Editing OPORD events](docs/screenshots/opord-edit-events.jpg)
 
+   **Fill the weather**, at the top of the events, fills in the weather boxes for each event's date:
+   - **Sunrise** and **sunset**, worked out on the spot for any date, in local time (*0705*, *1611*).
+   - The **forecast**, **high**, **low**, **precip** and **winds/gusts** from the [National Weather Service](https://www.weather.gov), for events in the next 7 days. The low is the overnight low before the event, so it's the morning's. Precip is the day's total in inches; amounts come out about 3 days ahead. Winds/gusts is the forecast's top wind speed, then the gusts when it gives them: *15-26* is wind up to 15 mph, gusting to 26.
+   - Only empty boxes are filled, so anything typed stays as it is. A message says what it filled and what it left blank and why (more than 7 days out, already past). Click it again closer to the day to fill the rest, or clear a box to have it filled again.
+   - It needs the detachment's **location**, which an admin sets once in [Settings → Admin → Settings](#settings-semesters-cutoffs-and-the-ladder).
+
+   ![Fill the weather](docs/screenshots/opord-weather.jpg)
+
 3. **Save draft** keeps it as a draft, which only staff can see.
 4. **Save and publish** (or **Publish** on a saved draft) puts it on everyone's Calendar, opens sign-ups, and adds its mandatory events to Attendance. Voluntary and non-PMT events don't count.
 5. **Get it signed.** The CW/CC and the OFC sign it on its page (see below).
@@ -926,6 +934,7 @@ Communication lines feed the greenlight chain: when someone in A35 sends a taski
 - **PFRA: flag below** and **highlight at or above.** These are the red and orange lines on the PFRA chart, used everywhere scores are flagged.
 - **Attendance goal (%).** The line on attendance bars and the "below goal" lists.
 - **Inspection pass mark (out of 100).** Below it is a fail (80 by default). It applies to inspections saved from then on; earlier results keep the mark they were scored against.
+- **Location** and **Time zone.** Where the detachment is, as latitude and longitude, and its time zone (it starts as this computer's). In Google Maps, right-click the detachment and click the numbers at the top of the menu to copy them. **Fill the weather** in the [OPORD editor](#writing-and-publishing-the-opord) uses them for sunrise, sunset and the forecast. In the US the longitude is negative, and a missing minus sign is caught when you save.
 - **Standard flight positions.** One position per line, as `Name | how many`. New flights start from this list.
 - **Unexcused PT ladder** and **Unexcused LLAB ladder.** One rung per line, as `count | action`. Edit the wording to match current policy. **Back to defaults** restores the original.
 
@@ -1071,7 +1080,7 @@ To set up a copy, follow [SETUP.md](SETUP.md).
 
 ### Working on it locally
 
-You need Docker, the [Supabase CLI](https://supabase.com/docs/guides/local-development) and Node 18 or later.
+You need Docker, the [Supabase CLI](https://supabase.com/docs/guides/local-development) and Node 22 or later.
 
 ```bash
 supabase start
@@ -1090,6 +1099,15 @@ That one resets the local accounts. The second set of rule tests runs inside one
 ```bash
 docker exec -i supabase_db_tiger-hq psql -X -q -U postgres -d postgres < tests/rules-test.sql
 ```
+
+The unit tests need no database. `js/lib/sun.js` (NOAA's sunrise and sunset formulas) and `js/lib/weather.js` (reading the National Weather Service forecast) have no page code in them, so they're tested on their own: the sun times against the US Naval Observatory's, including the days the clocks change, and the forecast against sample data in the shape of `api.weather.gov`.
+
+```bash
+node tests/sun-test.mjs
+node tests/weather-test.mjs
+```
+
+They also run in a browser: open `tests/unit.html` from the local server or the live site.
 
 After changing any file under `js/` or `css/`, run `python3 scripts/bump-version.py` so browsers pick up the new version.
 

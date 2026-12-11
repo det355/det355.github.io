@@ -3,12 +3,14 @@
 // approval block. The document is laid out like the detachment's OPORD: a cover with the operations overview and
 // references, then each event's mission, admin and point of contact in date order, then the cadre approval block.
 // It prints, or saves as a PDF, the same way.
-import { sb, S, need, stale, T, ok, isStaff, isCadre, defaultDet } from "../lib/data.js";
+import { sb, S, need, stale, T, ok, isStaff, isCadre, isAdmin, defaultDet, settingsFor } from "../lib/data.js";
 import { esc, toast, today, addDays, weekStart, fmtDay, parseDay, by, plural, listAnd, localDay } from "../lib/util.js";
 import { pageHead, confirmDialog, menu, mi } from "../lib/ui.js";
 import { opordsOf, opordFor, opordOf, eventsOf, kindOf, byWhen, TYPES, typeOf, PMT, pmtOf, refsOf, refLink, wxVal,
   signupCounts, signupBox, wireSignups, linkify, portalSetup } from "../lib/portal.js";
 import { icon } from "../lib/icons.js";
+import { sunTimes } from "../lib/sun.js";
+import { getForecast, dayWeather, forecastDays } from "../lib/weather.js";
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LONG_DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -18,6 +20,7 @@ const tcls = (e) => "t-" + typeOf(e).replace(/\W/g, ""); // the event's color: P
 const BG = { m: "Mandatory PMT (mPMT)", v: "Voluntary PMT (vPMT)", n: "Non-PMT" };
 const CONDUCTED = "In-Person With Necessary Mitigation Measures In Place";
 const WX = ["wx", "hi", "lo", "precip", "wind", "sunrise", "sunset"]; // the forecast, new every week
+const FC = WX.slice(0, 5); // the part that comes from the National Weather Service
 // The CW/CC box on the org chart. The database checks the same way before it takes a CW/CC signature.
 const isCwccBox = (p) => /(^|[^a-z])cw\s*\/\s*cc([^a-z]|$)/i.test(p.title) || /^\s*(cadet\s+)?wing\s+commander\s*$/i.test(p.title);
 const sigsOf = (o) => Object.fromEntries(T("opord_signatures").filter((s) => s.opord_id === o.id).map((s) => [s.slot, s]));
@@ -38,7 +41,7 @@ const fit = () => {
 addEventListener("resize", fit);
 
 export async function render(el, r) {
-  await need("opords", "opord_events", "opord_signatures", ...(isStaff() ? ["schedule_items", "org_positions"] : []));
+  await need("opords", "opord_events", "opord_signatures", ...(isStaff() ? ["schedule_items", "org_positions", "det_settings"] : []));
   if (S.missing.portal) return portalSetup(el, "OPORD");
   const [a, b] = r.args;
   if (a === "new" && isStaff()) return editor(el, null, r.query.get("week"));
@@ -332,7 +335,7 @@ function editor(el, o, weekArg) {
         <label class="f wide">Quote<input type="text" name="quote" maxlength="300" value="${esc(st.o.quote || "")}"></label>
         <label class="f">Quote by<input type="text" name="quote_by" maxlength="80" value="${esc(st.o.quote_by || "")}"></label>
       </div></div>
-      <div class="panel section"><h2>Events · ${st.evs.length}</h2>
+      <div class="panel section"><div class="ee-top"><h2>Events · ${st.evs.length}</h2>${st.evs.length ? `<button type="button" class="btn small" id="wxfill" title="Sunrise and sunset for every event, and the National Weather Service forecast for the next 7 days. Only empty boxes are filled.">Fill the weather</button>` : ""}</div>
         <div class="ees">${st.evs.map(evHTML).join("") || `<p class="mut">No events yet. Add them below, one at a time.</p>`}</div>
         <div class="toolbar ee-add" style="margin:14px 0 0"><span class="lbl">Add an event</span>${TYPES.map((k) => `<button type="button" class="btn" data-add="${k}">${icon("plus")}${k}</button>`).join("")}${missing.length ? `<button type="button" class="btn" id="fill">${icon("plus")}${plural(missing.length, "event")} from the master schedule</button>` : ""}</div></div>
       <div class="savebar"><span class="st" id="st">${o ? (o.published ? "Published. Saving updates what cadets see." : "Draft. Only staff can see it.") : "Not saved yet."}</span><span class="sp" style="flex:1"></span>
@@ -385,6 +388,7 @@ function editor(el, o, weekArg) {
       const box = el.querySelector(`.ee[data-i="${st.evs.indexOf(e)}"]`);
       box.classList.add("ee-new"); box.querySelector(".ee-n").focus();
     }));
+    el.querySelector("#wxfill")?.addEventListener("click", (ev) => fillWeather(ev.currentTarget));
     el.querySelector("#fill")?.addEventListener("click", () => {
       readTop();
       for (const x of sched(st.o.week_start)) if (!st.evs.some((e) => e.name.trim().toLowerCase() === x.name.trim().toLowerCase() && e.event_date === x.event_date)) st.evs.push(fromSchedule(det, st.o.week_start, x));
@@ -449,6 +453,54 @@ function editor(el, o, weekArg) {
         f.querySelectorAll("button[type=submit]").forEach((b) => (b.disabled = false));
       }
     };
+  };
+  // Fill the weather: sunrise and sunset for every event with a date (worked out here, for any date), and the National
+  // Weather Service forecast for the days it covers. Only empty boxes are filled, so nothing anyone typed changes.
+  const fillWeather = async (btn) => {
+    const loc = settingsFor(det).location;
+    if (!loc) return toast(`Fill the weather needs the detachment's location. ${isAdmin() ? "Add it" : "An admin adds it"} under Settings → Admin → Settings.`, "err", 8000);
+    const blank = (e, k) => !String(e.details[k] || "").trim(), here = location.hash;
+    let f = null, err = "";
+    if (st.evs.some((e) => e.event_date >= today() && FC.some((k) => blank(e, k)))) {
+      btn.disabled = true; btn.textContent = "Getting the forecast...";
+      try { f = await getForecast(loc.lat, loc.lon); } catch (x) { err = x.message; }
+      btn.disabled = false; btn.textContent = "Fill the weather";
+      if (location.hash !== here) return; // they left the editor while it loaded
+    }
+    const days = f && forecastDays(f), undated = [], past = [], later = [], noPrecip = [];
+    let sun = 0, fc = 0;
+    // The events as they are now, in case one was added or removed while the forecast loaded.
+    st.evs.forEach((e, i) => {
+      if (!e.event_date) { if (WX.some((k) => blank(e, k))) undated.push(e); return; }
+      const put = (k, v) => {
+        if (!v || !blank(e, k)) return false;
+        e.details[k] = v;
+        const inp = el.querySelector(`.ee[data-i="${i}"] [data-d="${k}"]`);
+        if (inp) { inp.value = v; inp.classList.remove("wx-new"); void inp.offsetWidth; inp.classList.add("wx-new"); }
+        return true;
+      };
+      const s = sunTimes(e.event_date, loc.lat, loc.lon, loc.tz);
+      if ([put("sunrise", s.sunrise), put("sunset", s.sunset)].some(Boolean)) sun++;
+      if (!FC.some((k) => blank(e, k))) return;
+      if (e.event_date < today()) { past.push(e); return; }
+      if (!f) return;
+      const w = dayWeather(f, e.event_date);
+      if (!w) { (days && e.event_date > days[1] ? later : past).push(e); return; }
+      if (FC.map((k) => put(k, w[k])).some(Boolean)) fc++;
+      if (blank(e, "precip")) noPrecip.push(e);
+    });
+    if (sun || fc) dirty = true;
+    const who = (l) => (l.length > 3 ? plural(l.length, "event") : listAnd(l.map((e) => e.name.trim() || "an untitled event")));
+    const msg = [
+      sun || fc ? `Filled ${[sun && `sunrise and sunset for ${plural(sun, "event")}`, fc && `the forecast for ${sun ? fc : plural(fc, "event")}`].filter(Boolean).join(" and ")}.`
+        : err || undated.length || past.length || later.length || noPrecip.length ? "Nothing filled." : "Nothing to fill: every weather box already has something in it.",
+      err && `The forecast stays blank: ${err}.`,
+      later.length && `No forecast yet for ${who(later)}: the National Weather Service forecasts to ${fmtDay(days[1])}.`,
+      noPrecip.length && `No precip amount yet for ${who(noPrecip)}: amounts come out about 3 days ahead.`,
+      past.length && `No forecast for ${who(past)}, already past.`,
+      undated.length && `Skipped ${who(undated)}: no date.`,
+    ].filter(Boolean).join(" ");
+    toast(msg, err && !sun && !fc ? "err" : "", Math.min(12000, 3000 + msg.length * 35));
   };
   const leave = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", leave);

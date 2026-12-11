@@ -193,10 +193,10 @@ export function rng(seed) {
 
 // ---------- misc UI ----------
 let toastTimer;
-export function toast(msg, kind = "") {
+export function toast(msg, kind = "", ms = 0) {
   const t = document.getElementById("toast");
   t.textContent = msg; t.className = "toast " + kind; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), kind === "err" ? 6000 : 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms || (kind === "err" ? 6000 : 2600));
 }
 export function download(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type: type || "text/plain" });

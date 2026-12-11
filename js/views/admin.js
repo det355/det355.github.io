@@ -205,20 +205,42 @@ export async function newSemester(det, redraw) {
   return done.start;
 }
 
+// The detachment's location, for the OPORD's weather: "38.8895, -77.0353" the way Google Maps copies it (N, S, E and W
+// work too). It's checked against the time zone, so a longitude typed without its minus sign isn't taken for Asia.
+const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const offsetH = (tz) => {
+  const d = new Date(), p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - d.getTime()) / 36e5;
+};
+function parseLocation(text, tzText) {
+  if (!text.trim()) return undefined;
+  const m = text.trim().match(/^(-?\d{1,2}(?:\.\d+)?)\s*°?\s*([NS])?\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?$/i);
+  if (!m) throw new Error("Check the location: latitude, then longitude, like 38.8895, -77.0353.");
+  const lat = /s/i.test(m[2] || "") ? -Math.abs(m[1]) : +m[1], lon = /w/i.test(m[4] || "") ? -Math.abs(m[3]) : +m[3];
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error("Check the location: latitude goes from -90 to 90 and longitude from -180 to 180.");
+  const tz = tzText.trim() || HERE;
+  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); } catch { throw new Error(`"${tz}" isn't a time zone this browser knows. Pick one from the list, like America/New_York.`); }
+  if (Math.abs(offsetH(tz) - lon / 15) > 3) throw new Error(`${lat}, ${lon} is a long way from ${tz}. Longitudes west of Greenwich are negative: the US runs from about -65 to -170.`);
+  return { lat: +lat.toFixed(5), lon: +lon.toFixed(5), tz };
+}
+
 function settings(el, redraw) {
   el.innerHTML = S.dets.map((d) => {
-    const s = settingsFor(d.id);
+    const s = settingsFor(d.id), loc = s.location;
     const lad = (l) => l.map((r) => `${r.n} | ${r.action}`).join("\n");
     return semesters(d) + `<form class="panel section" data-det="${d.id}"><h2>Det ${esc(d.code)}</h2><div class="form">
       <label class="f">PFRA: flag below<input type="number" step="0.5" min="0" max="100" required name="pfa_pass" value="${esc(s.pfa_pass)}"></label>
       <label class="f">PFRA: highlight at or above<input type="number" step="0.5" min="0" max="100" required name="pfa_top" value="${esc(s.pfa_top)}"></label>
       <label class="f">Attendance goal (%)<input type="number" min="0" max="100" required name="attendance_goal" value="${esc(Math.round(s.attendance_goal * 100))}"></label>
       <label class="f">Inspection pass mark (out of 100)<input type="number" step="0.5" min="0" max="100" required name="insp_pass" value="${esc(s.insp_pass)}"></label>
+      <label class="f">Location <span class="mut">latitude, longitude</span><input type="text" name="latlon" value="${loc ? esc(`${loc.lat}, ${loc.lon}`) : ""}" placeholder="38.8895, -77.0353" autocomplete="off" spellcheck="false"></label>
+      <label class="f">Time zone<input type="text" name="tz" list="tzs" value="${esc((loc && loc.tz) || HERE)}" autocomplete="off" spellcheck="false"></label>
+      <p class="wide note" style="margin:-4px 0 0">The location is for the OPORD's weather: <b>Fill the weather</b> in the OPORD editor works out sunrise and sunset there and gets the National Weather Service forecast. In Google Maps, right-click the detachment and click the numbers at the top of the menu to copy them.</p>
       <label class="f wide">Unexcused PT ladder: <span class="mut">count | action, one per line</span><textarea name="ladder_pt" style="min-height:140px">${esc(lad(s.ladder_pt))}</textarea></label>
       <label class="f wide">Unexcused LLAB ladder<textarea name="ladder_llab">${esc(lad(s.ladder_llab))}</textarea></label>
       <label class="f wide">Standard flight positions <span class="mut">name | how many, one per line. Each flight commander can change their own flight's list.</span><textarea name="positions" style="min-height:160px">${esc(unitsFor(d.id).positions.map((x) => `${x.name} | ${x.slots}`).join("\n"))}</textarea></label>
     </div><div class="toolbar"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-reset>Back to defaults</button></div></form>`;
-  }).join("");
+  }).join("") + `<datalist id="tzs">${(Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : []).map((z) => `<option value="${z}">`).join("")}</datalist>`;
   const parsePos = (t) => [...new Set(t.split(/\n/).map((x) => x.trim()).filter(Boolean))].map((l) => { const [n, k] = l.split("|"); return { name: n.trim().slice(0, 60), slots: Math.min(6, Math.max(1, parseInt(k, 10) || 1)) }; }).filter((x) => x.name);
   // "3 | Letter of counseling": a line without a number first would apply from the first absence, so it's refused.
   const parseLad = (t) => t.split(/\n/).filter((l) => l.trim()).map((l) => {
@@ -228,18 +250,18 @@ function settings(el, redraw) {
   });
   el.querySelectorAll("form[data-det]").forEach((f) => {
     const det = Number(f.dataset.det);
-    // Keeps the keys this form doesn't edit (semesters, To-do owners, the rest of the units block).
+    // Keeps the keys this form doesn't edit (semesters, To-do owners, the rest of the units block). An empty location removes it.
     const save = async (change) => {
       try { await saveSettings(det, (data) => ({ ...data, ...change(data) })); toast("Settings saved."); redraw(); } catch (e) { toast(e.message, "err"); }
     };
     f.onsubmit = (e) => {
       e.preventDefault();
-      let lad;
-      try { lad = { ladder_pt: parseLad(f.ladder_pt.value), ladder_llab: parseLad(f.ladder_llab.value) }; } catch (x) { return toast(x.message, "err"); }
-      save((data) => ({ pfa_pass: +f.pfa_pass.value, pfa_top: +f.pfa_top.value, attendance_goal: +f.attendance_goal.value / 100, insp_pass: +f.insp_pass.value, units: { ...(data.units || {}), positions: parsePos(f.positions.value) }, ...lad }));
+      let lad, location;
+      try { lad = { ladder_pt: parseLad(f.ladder_pt.value), ladder_llab: parseLad(f.ladder_llab.value) }; location = parseLocation(f.latlon.value, f.tz.value); } catch (x) { return toast(x.message, "err"); }
+      save((data) => ({ pfa_pass: +f.pfa_pass.value, pfa_top: +f.pfa_top.value, attendance_goal: +f.attendance_goal.value / 100, insp_pass: +f.insp_pass.value, units: { ...(data.units || {}), positions: parsePos(f.positions.value) }, ...lad, location }));
     };
     f.querySelector("[data-reset]").onclick = async () => {
-      if (await confirmDialog("Go back to the default settings?", "The cutoffs, both unexcused ladders and the standard flight positions go back to the defaults. Semesters and To-do owners stay.", "Use defaults")) save((data) => ({ ...DEFAULT_SETTINGS, units: { ...(data.units || {}), positions: undefined } }));
+      if (await confirmDialog("Go back to the default settings?", "The cutoffs, both unexcused ladders and the standard flight positions go back to the defaults. Semesters, To-do owners and the location stay.", "Use defaults")) save((data) => ({ ...DEFAULT_SETTINGS, units: { ...(data.units || {}), positions: undefined } }));
     };
   });
   el.querySelectorAll("[data-newterm]").forEach((b) => (b.onclick = () => newSemester(Number(b.dataset.newterm), redraw)));
