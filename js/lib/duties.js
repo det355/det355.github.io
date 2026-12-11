@@ -6,8 +6,9 @@
 // An owner is { box: org position id, title, under: true to include the offices under it }, { fltcc: true } for
 // each flight's own commander, or { box: null } for all staff. An office nobody holds yet falls back to all staff,
 // so nothing goes unseen.
-import { S, T, isStaff, defaultDet, settingsFor, unitsFor, flightRow, flightPositions, cadetsActive } from "./data.js";
+import { S, T, isStaff, onDuty, defaultDet, settingsFor, unitsFor, flightRow, flightPositions, cadetsActive, audLabel } from "./data.js";
 import { esc, by, today, addDays, weekStart, fmtDay, parseDay, plural } from "./util.js";
+import { attKey, eventApplies } from "./calc.js";
 import { orgTree, orgOf, meCid } from "./jobs.js";
 import { opordFor } from "./portal.js";
 import { icon } from "./icons.js";
@@ -107,9 +108,33 @@ const row = (ic, href, title, meta, btn) => `<div class="wo-r"><span class="wo-i
   <div class="wo-a"><a class="btn small" href="${href}">${btn}</a></div></div>`;
 const forWho = (det, key) => { const l = ownerLabel(det, key); return l === "All staff" ? "" : ` · for ${esc(l.replace(" and the offices under it", ""))}`; };
 
+// ---------- a flight's own attendance ----------
+// The cadets in a flight's rotation as ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL take its attendance at that week's
+// events. T("duty") is the weeks and flights the database says that covers; T("duty_roster") is those flights.
+const inWeek = (d, date) => date >= d.week_start && date <= addDays(d.week_start, 6);
+const dutyFlights = (ev) => T("duty").filter((d) => d.detachment_id === ev.detachment_id && inWeek(d, ev.event_date)).map((d) => d.flight);
+export const dutyEvents = () => T("events").filter((e) => dutyFlights(e).length).sort(by((e) => e.event_date + e.name));
+export const dutyCadets = (ev) => { const fl = dutyFlights(ev); return T("duty_roster").filter((c) => c.detachment_id === ev.detachment_id && fl.includes(c.flight) && eventApplies(ev, c)); };
+// "Bravo Flight", or "Your flights" in the rare week someone covers two.
+export const dutyName = () => { const f = [...new Set(T("duty").map((d) => d.flight))]; return f.length === 1 ? audLabel("flt:" + f[0]) : "Your flights"; };
+export const dutyNameOf = (ev) => dutyFlights(ev).map((f) => audLabel("flt:" + f)).join(", ");
+
+// Each event so far this week with someone in the flight not marked yet.
+function flightAttendance() {
+  if (!onDuty() || !has("events", "attendance", "duty_roster")) return [];
+  const now = today(), A = attKey(T("attendance"));
+  return dutyEvents().filter((e) => e.event_date <= now).flatMap((e) => {
+    const cs = dutyCadets(e).filter((c) => c.status === "active"), left = cs.filter((c) => !A[e.id + "|" + c.id]).length;
+    if (!left) return [];
+    const href = `#/attendance/event/${e.id}`;
+    return [{ key: "attendance", rank: 1, late: false, due: e.event_date, text: `Take attendance for ${e.name}`, href,
+      html: row("att", href, `Take attendance: ${esc(e.name)}`, `${esc(fmtDay(e.event_date))} · ${esc(dutyNameOf(e))} · ${left === cs.length ? "nobody marked yet" : `${left} of ${cs.length} not marked`}`, "Take it") }];
+  });
+}
+
 // Every standing duty that lands on my list: { key, rank, due, late, text, href, html }.
 export function myDuties(det = defaultDet()) {
-  if (!isStaff()) return [];
+  if (!isStaff()) return flightAttendance();
   const out = [], now = today();
   const add = (key, x) => out.push({ key, rank: 1, late: false, ...x });
 

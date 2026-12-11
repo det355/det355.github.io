@@ -1,5 +1,5 @@
 // Today: the first page after signing in. What's next, what needs you, this week at a glance, and where you stand.
-import { S, need, T, isStaff, defaultDet, termOf, myCadet, settingsFor, sameTerm } from "../lib/data.js";
+import { S, need, T, isStaff, onDuty, defaultDet, termOf, myCadet, settingsFor, sameTerm } from "../lib/data.js";
 import { esc, today, addDays, weekStart, fmtDay, by, parseDay, pct, localDay, DOW, DAY } from "../lib/util.js";
 import { attendanceStats, attKey, ATTENDED, eventApplies, belowGoal } from "../lib/calc.js";
 import { opordFor, opordOf, eventsOf, signupCounts, wireSignups, tasksFor } from "../lib/portal.js";
@@ -40,7 +40,7 @@ function isOver(e) {
 }
 
 export async function render(el) {
-  await need("cadets", "det_settings", "events", "attendance", "schedule_items", "opords", "opord_events", "tasks", "task_done", "flight_roles", "org_positions", "taskings", "tasking_log", ...(isStaff() ? ["inspections", "flights"] : []));
+  await need("cadets", "det_settings", "events", "attendance", "schedule_items", "opords", "opord_events", "tasks", "task_done", "flight_roles", "org_positions", "taskings", "tasking_log", ...(isStaff() ? ["inspections", "flights"] : []), ...(onDuty() ? ["duty_roster"] : []));
   const det = defaultDet(), now = today(), ws = weekStart(now), we = addDays(ws, 6);
   const sem = termOf(det, now), me = myCadet(), staff = isStaff();
 
@@ -125,7 +125,7 @@ function side(det, me, sem, ws, we, staff) {
     const roles = T("flight_roles").filter((r) => r.cadet_id === me.id && r.week_start === ws);
     out.push(`<section class="panel pos-c"><h2>Your position this week</h2>${roles.length
       ? roles.map((r) => `<b>${term(r.position)}</b><small>${esc(r.flight)} · <a href="#/flights">Flights</a></small>`).join("")
-      : `<b class="mut">None this week</b><small>${me.flight ? esc(me.flight) + " · " : ""}<a href="#/flights">See the rotation</a></small>`}</section>`);
+      : `<b class="mut">None this week</b><small>${me.flight ? esc(me.flight) + " · " : ""}<a href="#/flights">See the rotation</a></small>`}${onDuty() ? `<a class="btn small primary" href="#/attendance">${icon("att")}Take attendance</a>` : ""}</section>`);
     out.push(attPanel(me, sem));
   }
   if (!S.missing.portal) {

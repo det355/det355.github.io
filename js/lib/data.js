@@ -55,6 +55,9 @@ export const isCadre = () => ["cadre", "admin"].includes(role());
 export const isAdmin = () => role() === "admin";
 export const canSeeSensitive = (c) => isCadre() || (c && c.tier === "GMC");
 export const isMember = () => role() !== "pending";
+// A cadet taking their flight's attendance this week, as its ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL. (The database
+// decides, from the rotation.) POC, cadre and admins take everyone's attendance, so this is for GMC accounts.
+export const onDuty = () => !isStaff() && T("duty").length > 0;
 export const ROLE_LABEL = { admin: "Admin", cadre: "Cadre", poc: "POC", gmc: "GMC", pending: "No access yet" };
 
 // ---------- the roster row behind an account, and the groups it belongs to ----------
@@ -119,6 +122,9 @@ const optional = (name, order, flag = name) => () => selectAll(name, order).then
 const TABLES = {
   // Cadets without staff access get only their own row (without the staff notes on it).
   cadets: () => (isStaff() ? selectAll("cadets", ["last_name", "first_name", "id"]) : sb.rpc("my_cadet_row").then((r) => (r.error ? [] : r.data))),
+  // A cadet taking their flight's attendance gets the weeks and flights it covers, and those flights' roster.
+  duty: () => (isStaff() ? Promise.resolve([]) : sb.rpc("my_attendance_duty").then((r) => (r.error ? [] : r.data))),
+  duty_roster: () => sb.rpc("duty_roster").then((r) => (r.error ? [] : r.data)),
   events: () => selectAll("events", ["event_date", "name", "id"]),
   attendance: () => selectAll("attendance", ["event_id", "cadet_id"]),
   pfa_tests: () => selectAll("pfa_tests", ["test_date", "name", "id"]),

@@ -1,8 +1,9 @@
-import { sb, S, need, stale, T, cadetsAll, ok, isCadre, inDet, defaultDet, settingsFor, multiDet, detName, termsFor, termOf, sameTerm, statusTag } from "../lib/data.js";
-import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural } from "../lib/util.js";
+import { sb, S, need, stale, T, cadetsAll, ok, isStaff, isCadre, inDet, defaultDet, settingsFor, multiDet, detName, termsFor, termOf, sameTerm, statusTag, audLabel } from "../lib/data.js";
+import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural, listAnd } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, menu, mi } from "../lib/ui.js";
 import { ATT, ATT_ORDER, ATTENDED, attendanceStats, attKey, eventApplies, ladderAction, belowGoal } from "../lib/calc.js";
 import { icon } from "../lib/icons.js";
+import { dutyEvents, dutyCadets, dutyName, dutyNameOf } from "../lib/duties.js";
 
 // termRef: a date inside the semester being viewed; asOf: the ladder's date (null for both = today, whatever day that is now)
 let tab = "events", asOf = null, termRef = null;
@@ -18,8 +19,14 @@ const termPicker = () => {
 const wireTerm = (el, redraw) => { const t = el.querySelector("#term"); if (t) t.onchange = () => { termRef = t.value; redraw(); }; };
 
 export async function render(el, r) {
-  await need("cadets", "events", "attendance", "det_settings");
-  if (r.args[0] === "event" && r.args[1]) return r.query.get("mode") === "checkin" ? checkinView(el, r.args[1]) : eventView(el, r.args[1]);
+  const staff = isStaff();
+  await need(staff ? "cadets" : "duty_roster", "events", "attendance", "det_settings");
+  if (r.args[0] === "event" && r.args[1]) {
+    // Someone taking their flight's attendance opens that week's events only.
+    if (!staff && !dutyEvents().some((e) => e.id === r.args[1])) { el.innerHTML = `<div class="panel empty">You take your flight's attendance for this week's events only. <a href="#/attendance">Back to attendance</a></div>`; return; }
+    return r.query.get("mode") === "checkin" ? checkinView(el, r.args[1]) : eventView(el, r.args[1]);
+  }
+  if (!staff) return flightView(el);
   tab = r.query.get("tab") || tab;
   const draw = () => {
     const tabs = [["events", "Events"], ["tracker", "Tracker"], ["ladder", "Unexcused ladder"]];
@@ -37,25 +44,29 @@ export async function render(el, r) {
 
 const events = () => T("events").filter((e) => inDet(e.detachment_id));
 const termEvents = () => sameTerm(events(), termRef || today());
-const applicable = (ev) => cadetsAll().filter((c) => c.detachment_id === ev.detachment_id && eventApplies(ev, c));
+// Who an event lists: everyone it applies to, or for a flight's attendance taker, their flight.
+const applicable = (ev) => (isStaff() ? cadetsAll().filter((c) => c.detachment_id === ev.detachment_id && eventApplies(ev, c)) : dutyCadets(ev));
 
 // ---------------------------------------------------------------- events list
+// One week of events: how many of the cadets each lists are marked, attended and unexcused. Staff can edit them here.
+const weekPanel = ([ws, list], A) => `<div class="panel section"><h2>${esc(fmtWeek(ws))}</h2><div class="tablewrap"><table class="t"><thead><tr><th>Date</th><th>Event</th><th>Type</th>${multiDet() ? "<th>Det</th>" : ""}<th class="num">Marked</th><th class="num">Attended</th><th class="num">Unexcused</th><th></th></tr></thead><tbody>
+  ${list.map((ev) => {
+    const cs = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
+    const marks = cs.map((c) => A[ev.id + "|" + c.id]).filter(Boolean);
+    const att = marks.filter((a) => ATTENDED.has(a.status)).length;
+    const unx = marks.filter((a) => a.status === "unexcused").length;
+    const denom = marks.filter((a) => ATTENDED.has(a.status) || a.status === "unexcused").length;
+    return `<tr data-href="#/attendance/event/${ev.id}" tabindex="0"><td class="nowrap">${esc(fmtDay(ev.event_date))}</td><td><b>${esc(ev.name)}</b>${ev.counts ? "" : ' <span class="tag">not counted</span>'}${ev.required_levels && ev.required_levels.length ? ` <span class="mut small">${esc(ev.required_levels.join(", "))}</span>` : ""}</td><td>${esc(ev.kind)}</td>${multiDet() ? `<td>${esc(detName(ev.detachment_id))}</td>` : ""}
+      <td class="num">${marks.length} of ${cs.length}</td><td class="num">${denom ? pct(att / denom) : ""}</td><td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>
+      <td class="num nowrap"><a class="btn small" href="#/attendance/event/${ev.id}">${marks.length ? "Open" : "Take attendance"}</a>${isStaff() ? ` <button class="btn small" data-edit="${ev.id}">Edit</button>` : ""}</td></tr>`;
+  }).join("")}</tbody></table></div></div>`;
+
 function eventsView(el) {
   const evs = [...termEvents()].sort(by((e) => e.event_date + e.name)).reverse();
   const A = attKey(T("attendance"));
   const weeks = groupBy(evs, (e) => weekStart(e.event_date));
   const draw = () => {
-    const week = ([ws, list]) => `<div class="panel section"><h2>${esc(fmtWeek(ws))}</h2><div class="tablewrap"><table class="t"><thead><tr><th>Date</th><th>Event</th><th>Type</th>${multiDet() ? "<th>Det</th>" : ""}<th class="num">Marked</th><th class="num">Attended</th><th class="num">Unexcused</th><th></th></tr></thead><tbody>
-        ${list.map((ev) => {
-          const cs = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
-          const marks = cs.map((c) => A[ev.id + "|" + c.id]).filter(Boolean);
-          const att = marks.filter((a) => ATTENDED.has(a.status)).length;
-          const unx = marks.filter((a) => a.status === "unexcused").length;
-          const denom = marks.filter((a) => ATTENDED.has(a.status) || a.status === "unexcused").length;
-          return `<tr data-href="#/attendance/event/${ev.id}" tabindex="0"><td class="nowrap">${esc(fmtDay(ev.event_date))}</td><td><b>${esc(ev.name)}</b>${ev.counts ? "" : ' <span class="tag">not counted</span>'}${ev.required_levels && ev.required_levels.length ? ` <span class="mut small">${esc(ev.required_levels.join(", "))}</span>` : ""}</td><td>${esc(ev.kind)}</td>${multiDet() ? `<td>${esc(detName(ev.detachment_id))}</td>` : ""}
-            <td class="num">${marks.length} of ${cs.length}</td><td class="num">${denom ? pct(att / denom) : ""}</td><td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>
-            <td class="num nowrap"><a class="btn small" href="#/attendance/event/${ev.id}">${marks.length ? "Open" : "Take attendance"}</a> <button class="btn small" data-edit="${ev.id}">Edit</button></td></tr>`;
-        }).join("")}</tbody></table></div></div>`;
+    const week = (w) => weekPanel(w, A);
     const cutoff = addDays(weekStart(today()), -7);
     let recent = Object.entries(weeks).filter(([ws]) => ws >= cutoff), earlier = Object.entries(weeks).filter(([ws]) => ws < cutoff);
     if (!recent.length) [recent, earlier] = [earlier, []]; // a past semester: nothing to fold away
@@ -71,6 +82,19 @@ function eventsView(el) {
   draw();
 }
 const rerender = (el) => eventsView(el);
+
+// ---------------------------------------------------------------- one flight's attendance
+// A cadet in their flight's rotation as ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL takes its attendance for that week's
+// events: the same sheets staff use, listing only their flight.
+function flightView(el) {
+  const A = attKey(T("attendance")), evs = dutyEvents();
+  const who = T("duty").map((d) => `${esc(audLabel("flt:" + d.flight))}'s ${esc(listAnd(d.positions || []))} for the week of ${esc(fmtDay(d.week_start))}`);
+  const n = T("duty_roster").filter((c) => c.status === "active").length;
+  el.innerHTML = pageHead(`${dutyName()} attendance`, `You're ${listAnd(who)}, so you take attendance for ${plural(n, "cadet")} at ${who.length > 1 ? "those weeks'" : "that week's"} events. Your marks go straight onto the detachment's tracker.`, "",
+    `<p>There are five statuses: Present, Late, Excused, Pending and Unexcused. Cadets an event doesn't apply to (by AS level) aren't listed for it.</p><p>Check-in mode is for a phone at the door: tap a name and they're Present. Late, Excused and Unexcused are on the full sheet.</p><p>Staff take attendance for everyone, so they can see and change what you mark.</p>`)
+    + (evs.length ? nextCard(evs, A) + Object.entries(groupBy(evs, (e) => weekStart(e.event_date))).reverse().map((w) => weekPanel(w, A)).join("")
+      : `<div class="panel empty">No events this week yet. Published OPORDs add their events here on their own.</div>`);
+}
 
 // The event to take next: the latest one up to today that isn't fully marked, else the next one coming.
 function nextCard(evs, A) {
@@ -160,7 +184,7 @@ function eventView(el, id) {
     const base = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
     const list = applyFilter(base, fst).sort(by((c) => (c.school || "~") + "|" + c.last_name));
     const counts = {}; base.forEach((c) => { const a = A[ev.id + "|" + c.id]; const k = a ? a.status : "unmarked"; counts[k] = (counts[k] || 0) + 1; });
-    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}. Tap a status to save it right away.</p></div><div class="toolbar" style="margin:0"><a class="btn" href="#/attendance">${icon("back")}Attendance</a><a class="btn" href="#/attendance/event/${ev.id}?mode=checkin">Check-in mode</a></div></div>
+    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}${isStaff() ? "" : " · " + esc(dutyNameOf(ev))}. Tap a status to save it right away.</p></div><div class="toolbar" style="margin:0"><a class="btn" href="#/attendance">${icon("back")}Attendance</a><a class="btn" href="#/attendance/event/${ev.id}?mode=checkin">Check-in mode</a></div></div>
       <div class="facts">${["unmarked", ...ATT_ORDER].filter((k) => counts[k]).map((k) => `<div class="fact${k === "unexcused" ? " bad" : ""}"><div class="v">${counts[k]}</div><div class="l">${k === "unmarked" ? "Not marked yet" : `<i class="sw ${ATT[k].cls}"></i>${ATT[k].label}`}</div></div>`).join("")}</div>
       ${filterBar(base, fst, `<span class="sp"></span><button class="btn" id="allP">Mark everyone not marked as Present</button>`)}
       <div class="panel tablewrap"><table class="t"><thead><tr><th>Cadet</th><th>AS</th><th>School</th><th>Status</th><th>Note</th></tr></thead><tbody>
@@ -207,7 +231,7 @@ function checkinView(el, id) {
     const mark = (c) => A[ev.id + "|" + c.id];
     const list = base.filter((c) => (cst.show === "all" || !mark(c)) && (!q || `${c.last_name} ${c.first_name}`.toLowerCase().includes(q)));
     const done = base.filter(mark).length;
-    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>Check-in · ${esc(fmtDayY(ev.event_date))}. Tap a name to mark them Present.</p></div>
+    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>Check-in · ${esc(fmtDayY(ev.event_date))}${isStaff() ? "" : " · " + esc(dutyNameOf(ev))}. Tap a name to mark them Present.</p></div>
         <div class="toolbar" style="margin:0"><a class="btn" href="#/attendance/event/${ev.id}">${icon("back")}Full sheet</a></div></div>
       <div class="ci-top"><div class="ci-n"><b>${done}</b> of ${base.length} marked</div><div class="ci-bar" aria-hidden="true"><i style="width:${base.length ? (100 * done) / base.length : 0}%"></i></div></div>
       <div class="toolbar ci-tools"><input type="search" id="ciq" placeholder="Find a name" value="${esc(cst.q)}" aria-label="Find a name">

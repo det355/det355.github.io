@@ -1,11 +1,11 @@
 // App shell: sign-in, the menu (a sidebar on laptops; a tab bar and a drawer on phones), and routing.
 import { CONFIG } from "./config.js";
-import { sb, S, T, need, loadMe, signIn, signOut, resetCache, isStaff, isAdmin, isMember, multiDet, setDet, defaultDet, ROLE_LABEL } from "./lib/data.js";
+import { sb, S, T, need, loadMe, signIn, signOut, resetCache, isStaff, isAdmin, isMember, onDuty, multiDet, setDet, defaultDet, ROLE_LABEL } from "./lib/data.js";
 import { esc, $, today } from "./lib/util.js";
 import { openFinder, setPages } from "./lib/finder.js";
 import { jobsAccess } from "./lib/jobs.js";
 import { needsMe } from "./lib/needs.js";
-import { DUTY_TABLES } from "./lib/duties.js";
+import { DUTY_TABLES, dutyName } from "./lib/duties.js";
 import { icon } from "./lib/icons.js";
 import { MARK, SHARK } from "./lib/art.js";
 import { maybeTour, startTour, closeTour } from "./lib/tour.js";
@@ -17,13 +17,14 @@ const SECTIONS = {
   cal: { label: "Calendar", icon: "cal", home: "calendar" },
   wing: { label: "Wing", icon: "wing", home: "org" },
   jobs: { label: "Taskings", icon: "clip", home: "poam" },
-  staff: { label: "Staff tools", icon: "grid", home: "staff" },
+  staff: { get label() { return isStaff() ? "Staff tools" : dutyName(); }, icon: "grid", home: "staff" },
   me: { label: "My record", icon: "me", home: "me" },
   settings: { label: "Settings", icon: "gear", home: "import" },
   terms: { label: "Tiger terms", icon: "book", home: "terms" },
 };
 // who: "member" anyone with a role, "linked" accounts tied to a cadet, "jobs" staff and cadets with a job
-// on the org chart, "admin", "any" signed in at all; left out = staff (POC, cadre, admins).
+// on the org chart, "att" staff and cadets taking their flight's attendance this week, "admin", "any" signed in
+// at all; left out = staff (POC, cadre, admins).
 // kw: other words people search for, used by Search & go.
 const isRff = (r) => T("taskings").find((t) => t.id === r.args[0])?.kind === "rff" && jobsAccess();
 const ROUTES = {
@@ -44,7 +45,7 @@ const ROUTES = {
   tasking: { mod: "tasking", sec: (r) => (isRff(r) ? "jobs" : "todo"), parent: (r) => (isRff(r) ? "rff" : "todo"), who: "member" },
   jobs: { to: "todo" }, // the old My jobs page is part of To-do now
   staff: { mod: "dashboard", sec: "staff", label: "Overview", icon: "grid", kw: "staff dashboard" },
-  attendance: { mod: "attendance", sec: "staff", label: "Attendance", icon: "att", kw: "pt llab take attendance excused" },
+  attendance: { mod: "attendance", sec: "staff", label: "Attendance", icon: "att", who: "att", kw: "pt llab take attendance excused acco dacco ptl flight" },
   evals: { mod: "evals", sec: "staff", label: "Evaluations", icon: "eval", kw: "feedback ratings" },
   pfra: { mod: "pfra", sec: "staff", label: "Fitness (PFRA)", icon: "fit", kw: "pfra physical fitness readiness assessment test pfa scores" },
   rankings: { mod: "rankings", sec: "staff", label: "Rankings", icon: "rank", kw: "rank order merit" },
@@ -84,6 +85,7 @@ function allowed(p) {
     case "member": return isMember();
     case "linked": return isMember() && !!S.me.cadet_id;
     case "jobs": return isMember() && jobsAccess();
+    case "att": return isStaff() || onDuty();
     default: return isStaff();
   }
 }
@@ -135,7 +137,7 @@ function shell() {
   document.title = `${labelOf(def) || (parent && labelOf(ROUTES[parent])) || SECTIONS[sec].label} · ${CONFIG.SITE_NAME}`;
 
   const main = ["today", "todo", "cal", "wing", ...(jobsAccess() ? ["jobs"] : [])];
-  const staffPages = isStaff() ? Object.entries(ROUTES).filter(([, p]) => p.sec === "staff" && allowed(p)) : [];
+  const staffPages = Object.entries(ROUTES).filter(([, p]) => p.sec === "staff" && allowed(p));
   const more = [...(S.me.cadet_id ? ["me"] : []), ...(isStaff() ? ["settings"] : []), "terms"];
   const detSel = multiDet()
     ? `<select id="detSel" aria-label="Detachment"><option value="all"${S.det === "all" ? " selected" : ""}>All detachments</option>${S.dets.map((d) => `<option value="${d.id}"${String(d.id) === S.det ? " selected" : ""}>Det ${esc(d.code)}</option>`).join("")}</select>`
@@ -143,7 +145,7 @@ function shell() {
   $("#side").innerHTML = `${BRAND}
     <button class="find" id="findBtn" type="button" aria-keyshortcuts="/">${icon("search")}<span>Search &amp; go</span><kbd>/</kbd></button>
     <nav class="nav-g" aria-label="Main">${main.map((k) => navLink("#/" + homeOf(k), SECTIONS[k].icon, SECTIONS[k].label, k === sec, k === "todo" ? " data-badge" : "")).join("")}</nav>
-    ${staffPages.length ? `<div class="nav-h" id="navStaff">Staff tools</div><nav class="nav-g" aria-labelledby="navStaff">${staffPages.map(([k, p]) => navLink("#/" + k, p.icon, p.label, k === active)).join("")}</nav>` : ""}
+    ${staffPages.length ? `<div class="nav-h" id="navStaff">${esc(SECTIONS.staff.label)}</div><nav class="nav-g" aria-labelledby="navStaff">${staffPages.map(([k, p]) => navLink("#/" + k, p.icon, p.label, k === active)).join("")}</nav>` : ""}
     <div class="side-sp"></div>
     <div class="side-foot">
       <nav class="nav-g" aria-label="More">${more.map((k) => navLink("#/" + homeOf(k), SECTIONS[k].icon, SECTIONS[k].label, k === sec)).join("")}</nav>
@@ -278,11 +280,12 @@ async function render() {
   if (!S.me) {
     try { await loadMe(); } catch (e) { console.error(e); }
   }
-  // The org chart decides who sees Taskings. Read it before the first page; after that, refresh it in the background.
+  // The org chart decides who sees Taskings, and the flight rotation who takes their flight's attendance this week.
+  // Read them before the first page; after that, refresh them in the background.
   if (S.me && isMember()) {
-    const was = S.at.org_positions;
-    if (!S.t.org_positions) await need("org_positions").catch((e) => console.error(e));
-    else need("org_positions").then(() => { if (seq === renderSeq && S.at.org_positions !== was) shell(); }, (e) => console.error(e));
+    const nav = ["org_positions", ...(S.me.cadet_id && !isStaff() ? ["duty"] : [])], was = nav.map((n) => S.at[n]);
+    if (nav.some((n) => !S.t[n])) await need(...nav).catch((e) => console.error(e));
+    else need(...nav).then(() => { if (seq === renderSeq && nav.some((n, i) => S.at[n] !== was[i])) shell(); }, (e) => console.error(e));
   }
   if (seq !== renderSeq) return;
   const r = route();
@@ -291,7 +294,7 @@ async function render() {
   shell();
   // The To-do count needs the taskings and suspenses (and, for staff, which events still need attendance);
   // load them without holding up the page. Once loaded they stay, so the count doesn't change from page to page.
-  if (S.me && isMember()) need("taskings", "tasks", "task_done", ...(S.me.cadet_id ? ["cadets"] : []), ...(isStaff() ? DUTY_TABLES.filter((n) => !S.t[n]) : [])).then(() => refreshBadge(), () => {});
+  if (S.me && isMember()) need("taskings", "tasks", "task_done", ...(S.me.cadet_id ? ["cadets"] : []), ...(isStaff() ? DUTY_TABLES.filter((n) => !S.t[n]) : []), ...(onDuty() ? ["events", "attendance", "duty_roster"] : [])).then(() => refreshBadge(), () => {});
   if (!S.me) { document.title = `Sign in · ${CONFIG.SITE_NAME}`; return loginView(); }
   // Each page draws into an element of its own. One still loading when someone moves on draws into an element
   // that's no longer on screen, instead of over the page they moved to.

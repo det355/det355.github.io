@@ -29,6 +29,7 @@ This README is the user guide. It walks through the site by role:
   - [To-do: suspenses and announcements](#to-do-suspenses-and-announcements)
   - [Posting your own suspense or announcement](#posting-your-own-suspense-or-announcement)
   - [Flights and Resources](#flights-and-resources)
+  - [Taking your flight's attendance](#taking-your-flights-attendance)
   - [My record](#my-record)
 - [Part 3: Taskings, RFFs, POAMs and the org chart](#part-3-taskings-rffs-poams-and-the-org-chart)
   - [The org chart](#the-org-chart)
@@ -96,6 +97,7 @@ Every account has one role. The database enforces these rules, not just the menu
 | Give out taskings and write RFFs | | Yes | Yes | Yes |
 | Their own attendance, PFRA, evaluations, inspections and discipline (My record) | Yes | Yes | Yes | Yes |
 | Staff tools: people, attendance, evaluations, fitness (PFRA), rankings, discipline, inspections, staff meeting | | Yes | Yes | Yes |
+| Take attendance | Their own flight, in a week they're its ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL | Everyone | Everyone | Everyone |
 | Evaluations, observations, discipline and inspections for **GMC** cadets | | Yes | Yes | Yes |
 | Evaluations, observations, discipline and inspections for **POC** cadets | | | Yes | Yes |
 | Add and edit GMC on the roster | | Yes | Yes | Yes |
@@ -126,6 +128,7 @@ The menu sits down the left side on a laptop. On a phone it's a bar along the bo
 - **Wing** is the **Org chart**, this week's **Flights**, **Resources** and, for staff, **People** (the roster).
 - **Taskings** shows every office's POAM and the RFFs ([Part 3](#part-3-taskings-rffs-poams-and-the-org-chart)). It's there for staff and for any cadet with a job on the org chart.
 - **Staff tools** (POC, cadre and admins) lists **Overview**, **Attendance**, **Evaluations**, **Fitness (PFRA)**, **Rankings**, **Discipline**, **Inspections** and **Staff meeting**.
+- A GMC cadet who is their flight's ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL this week gets **Attendance** too, under the flight's name (see [Taking your flight's attendance](#taking-your-flights-attendance)).
 - At the bottom: **My record**, **Settings** (import and admin, for staff) and **Tiger terms**, the glossary.
 
 ![Today, with the menu](docs/screenshots/today.jpg)
@@ -157,7 +160,7 @@ This is your home page and the one to check every day.
 
 1. **Next up.** The next event: when, where and what to wear (UOD). If it takes sign-ups, **Sign up** is right there.
 2. **Waiting on you.** Taskings to accept, work to greenlight and suspenses you haven't checked off, with the buttons on each. **My to-do** has the full list.
-3. **Your position this week**, if your flight commander has put you in the rotation (Guidon Bearer, Flt/PTL and so on).
+3. **Your position this week**, if your flight commander has put you in the rotation (Guidon Bearer, Flt/PTL and so on). If it's a position that takes attendance, **Take attendance** is right under it.
 4. **Your attendance** this semester, **announcements**, and the rest of **this week**.
 
 ![Today](docs/screenshots/today.jpg)
@@ -231,6 +234,20 @@ Your posts are under **My posts**, where you can edit or delete them.
 - **Wing → Resources** holds links and documents from staff, grouped by category: getting started, uniforms, fitness, forms and so on. Use the search box to find one quickly.
 
   ![Resources](docs/screenshots/resources.jpg)
+
+### Taking your flight's attendance
+
+In a week you're your flight's **ACCO**, **DACCO**, **Flt/CC**, **Flt/CD** or **Flt/PTL** in the rotation, you take your flight's attendance. **Attendance** shows up in the menu under your flight's name, **Take attendance** is under your position on Today, and each event that still needs marking is in **Waiting on you**.
+
+![Taking your flight's attendance](docs/screenshots/attendance-flight.jpg)
+
+It's the same sheet staff use (see [Attendance](#attendance)), listing your flight only:
+
+1. **Take next** is the event to do now. **Check-in mode** is for a phone at the door: tap a name and they're Present.
+2. On the full sheet, **Mark everyone not marked as Present**, then fix the exceptions: **Late**, **Exc** (Excused), **Pnd** (Pending) or **Unx** (Unexcused). Each tap saves right away.
+3. Add a **Note** where it helps, like "5 min late".
+
+Your marks go straight onto the detachment's tracker, under your name, and staff can see and change them. You can mark your own flight, for that week's events, from its Monday through the Monday after. The tab goes away after that, and the next week's ACCO, DACCO, Flt/CC, Flt/CD and Flt/PTL take over. POC, cadre and admins take attendance for everyone, any week.
 
 ### My record
 
@@ -428,6 +445,8 @@ Where events come from:
 - **Add a week of events** creates PT *n*.1, LLAB *n* and PT *n*.2 for the coming week, numbered after the last week this semester. Untick any you don't need and fix names or dates before saving.
 - **More → Add one event** creates a one-off.
 - An event marked **not counted** (such as Extra Drill) can be marked, but it doesn't affect anyone's percentage.
+
+Each flight's ACCO, DACCO, Flt/CC, Flt/CD and Flt/PTL for the week can mark their own flight at that week's events too (see [Taking your flight's attendance](#taking-your-flights-attendance)). Their marks show up here like anyone's.
 
 **To take attendance:**
 
@@ -704,6 +723,7 @@ On **Wing → Flights**, your flight's card has **Edit rotation**, which opens t
 
 - **Pick a name in any box.** It saves immediately and appears on that cadet's Today page as *Your position this week*. The current week is highlighted. Fill a few weeks ahead so cadets can prepare.
 - **Edit positions** changes your flight's list of positions and how many slots each has. Flights start from the detachment's standard list.
+- **Who takes attendance.** The cadets you put in as **ACCO**, **DACCO**, **Flt/CC**, **Flt/CD** or **Flt/PTL** take your flight's attendance that week (see [Taking your flight's attendance](#taking-your-flights-attendance)). If you rename positions, keep those words in the names, like *Deputy Flt/CC* or *PTL*.
 
 ![Flight commander editing the rotation](docs/screenshots/poc-flight-commander.jpg)
 
@@ -1008,7 +1028,7 @@ This is how a normal OPORD week runs through the site.
 | **Every day** | Cadets | **Today**: what's on, what's due, sign up, check off suspenses. |
 | | Anyone with a job | **To-do**: accept new taskings, submit finished work, greenlight what's waiting on you. |
 | **As work comes up** | Staff | **Org chart → Task them** for CONOPs, plans and anything else with a deliverable. |
-| **At PT** | Whoever takes attendance | **Attendance → Take attendance** from a phone. Mark everyone present, then fix the exceptions. |
+| **At PT** | Whoever takes attendance: staff, or each flight's ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL for their own flight | **Attendance → Take attendance** from a phone. Mark everyone present, then fix the exceptions. |
 | **At LLAB** | Attendance | Same as PT. |
 | | Inspectors | **Staff tools → Inspections** from a phone. Check the event, then tap what's wrong and **Save and next** down the line. |
 | | Evaluators | **New evaluation** for each cadet you're assigned, the same day while it's fresh. |
@@ -1120,6 +1140,8 @@ New migrations go in `supabase/migrations/`. On the hosted project, run them in 
 `20261213000000_own_evaluations.sql` lets each cadet read the evaluations written about them, for My record, and lets every member read the SOB and trait names.
 
 `20261214000000_opord_signatures.sql` adds the OPORD's approval block and the Extra Drill event type. Signing goes through `opord_sign()` and `opord_unsign()`, which check who is signing (the CW/CC from the org chart, the OFC from cadre) and stamp the name and time. A trigger takes the signatures off when what an OPORD says changes. Until it's run, the approval block says so and Extra Drill saves as *Other* (its name still marks it).
+
+`20261215000000_flight_attendance.sql` lets the cadets in a flight's rotation as ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL take that flight's attendance for that week's events, from its Monday through the Monday after. `my_attendance_duty()` tells the page which flights and weeks, `duty_roster()` gives those flights' cadets (names, AS level, school and status, not the staff notes), and four policies on `attendance` let them read, mark, change and clear only those marks. Positions are matched by name (`app.takes_attendance()`), so a flight's own position list works as long as it keeps those words, like "Deputy Flt/CC" or "PTL". Every attendance mark is filed under whoever made it. Until it's run, no cadet gets the tab.
 
 The unit patch, `img/unit-patch.png`, is on the sign-in page, at the top of the menu and on the OPORD's cover, next to the Air Force ROTC crest (`img/afrotc-crest.png`). Replace the file to change it everywhere.
 

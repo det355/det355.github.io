@@ -91,6 +91,12 @@ declare
   m text; v text; n int;
   cy_open uuid; cy_closed uuid; s_cadre uuid; s_poc uuid; s_poc2 uuid;
   tk uuid; tk2 uuid; t_todo uuid; t_sus uuid; oe uuid; op uuid; op2 uuid;
+  ws date := date_trunc('week', current_date)::date;
+  a1 uuid := '00000000-0000-0000-0000-0000000000a1'; a2 uuid := '00000000-0000-0000-0000-0000000000a2';
+  a4 uuid := '00000000-0000-0000-0000-0000000000a4'; a5 uuid := '00000000-0000-0000-0000-0000000000a5';
+  a6 uuid := '00000000-0000-0000-0000-0000000000a6';
+  e1 uuid := '00000000-0000-0000-0000-0000000000e1'; e2 uuid := '00000000-0000-0000-0000-0000000000e2';
+  e3 uuid := '00000000-0000-0000-0000-0000000000e3'; e4 uuid := '00000000-0000-0000-0000-0000000000e4';
 begin
   -- 1. Names
   m := pg_temp.try(gmc, format('update public.profiles set display_name = %L where id = %L', 'Lt Col Fake', gmc));
@@ -374,7 +380,69 @@ begin
   perform pg_temp.ok(not has_table_privilege('anon', 'public.opord_signatures', 'select')
     and not has_function_privilege('anon', 'public.opord_sign(uuid, text, boolean)', 'execute'), 'signed-out visitors cannot read or sign');
 
-  -- 10. Directorates
+  -- 10. Flight attendance. a1 (the GMC account's cadet) and a6 are in Bravo; a5 is in Alpha; a4 is in det 2's Bravo.
+  -- e1 (section 8) is today, e2 today in det 2, e3 last week, e4 this Sunday.
+  perform pg_temp.ok(app.takes_attendance(p) = want, p || case when want then ' takes attendance' else ' does not take attendance' end)
+    from (values ('ACCO', true), ('DACCO', true), ('Flt/CC', true), ('GMC Flt/CC', true), ('Flt/CD', true), ('Deputy Flt/CC', true),
+      ('Flt/PTL', true), ('PTL', true), ('AO', false), ('Guidon Bearer', false), ('STANDO', false), ('Lead STANDO', false),
+      ('CHANT-O', false), ('Flt/CCX', false)) x(p, want);
+  insert into public.cadets (id, detachment_id, last_name, first_name, as_level, tier, flight) values (a6, 1, 'Tmate', 'Flo', 'AS200', 'GMC', 'Bravo');
+  update public.cadets set flight = 'Bravo' where id in (a1, a4);
+  update public.cadets set flight = 'Alpha' where id = a5;
+  insert into public.events (id, detachment_id, name, kind, event_date) values (e3, 1, 'Old PT', 'PT', ws - 7), (e4, 1, 'Sunday PT', 'PT', ws + 6);
+  m := pg_temp.try(gmc, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L)', e1, a6, 'present'));
+  perform pg_temp.ok(m like '%row-level security%', 'a cadet with no position this week cannot take attendance');
+  insert into public.flight_roles (detachment_id, week_start, flight, position, cadet_id) values (1, ws, 'Bravo', 'STANDO', a1);
+  m := pg_temp.try(gmc, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L)', e1, a6, 'present'));
+  perform pg_temp.ok(m like '%row-level security%' and pg_temp.val(gmc, 'select count(*) from public.my_attendance_duty()') = '0', 'nor can this week''s STANDO');
+  insert into public.flight_roles (detachment_id, week_start, flight, position, cadet_id) values (1, ws, 'Bravo', 'ACCO', a1);
+  perform pg_temp.ok(pg_temp.val(gmc, 'select flight || ''|'' || week_start || ''|'' || array_to_string(positions, '','') from public.my_attendance_duty()') = 'Bravo|' || ws || '|ACCO',
+    'this week''s ACCO takes Bravo''s attendance');
+  perform pg_temp.ok(pg_temp.val(gmc, 'select string_agg(last_name, '','' order by last_name) from public.duty_roster()') = 'Tgmc,Tmate',
+    'and reads Bravo''s roster, not another flight''s or another detachment''s Bravo');
+  m := pg_temp.try(gmc, format('insert into public.attendance (event_id, cadet_id, status, updated_by) values (%L, %L, %L, %L)', e1, a6, 'present', cadre));
+  perform pg_temp.ok(m is null and (select status || '|' || updated_by from public.attendance where event_id = e1 and cadet_id = a6) = 'present|' || gmc,
+    'marks a flight mate, filed under their own account (' || coalesce(m, 'ok') || ')');
+  m := pg_temp.try(gmc, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L) on conflict (event_id, cadet_id) do update set status = excluded.status', e1, a6, 'late'));
+  m := coalesce(m, pg_temp.try(gmc, format('update public.attendance set note = %L where event_id = %L and cadet_id = %L', 'traffic', e1, a6)));
+  perform pg_temp.ok(m is null and (select status || '|' || note from public.attendance where event_id = e1 and cadet_id = a6) = 'late|traffic',
+    'changes a mark the way the page saves one, and adds a note');
+  perform pg_temp.ok(pg_temp.val(gmc, format('select string_agg(cadet_id::text, '','' order by cadet_id) from public.attendance where event_id = %L', e1)) = a1 || ',' || a6,
+    'reads their flight''s marks and no one else''s');
+  perform pg_temp.ok(pg_temp.val(poc, format('select count(*) from public.attendance where event_id = %L', e1)) = '3', 'staff still read every mark');
+  m := pg_temp.try(poc, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L), (%L, %L, %L)', e3, a5, 'present', e4, a1, 'excused'));
+  perform pg_temp.ok(m is null and (select count(*) from public.attendance where (event_id, cadet_id) in ((e3, a5), (e4, a1))) = 2,
+    'a POC with no position still marks any flight, any week (' || coalesce(m, 'ok') || ')');
+  m := pg_temp.try(gmc, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L)', e1, a5, 'present'));
+  perform pg_temp.ok(m like '%row-level security%', 'cannot mark another flight');
+  m := pg_temp.try(gmc, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L)', e2, a4, 'present'));
+  perform pg_temp.ok(m like '%row-level security%', 'or another detachment''s flight of the same name');
+  m := pg_temp.try(gmc, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L)', e3, a6, 'present'));
+  perform pg_temp.ok(m like '%row-level security%', 'or last week''s events');
+  m := pg_temp.try(gmc, format('update public.attendance set event_id = %L where event_id = %L and cadet_id = %L', e3, e1, a6));
+  perform pg_temp.ok(m like '%row-level security%', 'or move a mark there');
+  m := pg_temp.try(gmc, format('update public.attendance set status = %L where event_id = %L and cadet_id = %L', 'unexcused', e1, a2));
+  m := coalesce(m, pg_temp.try(gmc, format('delete from public.attendance where event_id = %L and cadet_id = %L', e1, a2)));
+  perform pg_temp.ok(m is null and (select status from public.attendance where event_id = e1 and cadet_id = a2) = 'present', 'or change or clear a mark outside their flight');
+  m := pg_temp.try(gmc, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L)', e4, a6, 'excused'));
+  m := coalesce(m, pg_temp.try(gmc, format('delete from public.attendance where event_id = %L and cadet_id = %L', e4, a6)));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.attendance where event_id = e4 and cadet_id = a6), 'marks and clears any event this week, through Sunday');
+  m := pg_temp.try(gmc, format('insert into public.events (detachment_id, name, kind, event_date) values (1, %L, %L, current_date)', 'Fake PT', 'PT'));
+  perform pg_temp.ok(m like '%row-level security%', 'cannot add events');
+  insert into public.flight_roles (detachment_id, week_start, flight, position, cadet_id) values (1, ws - 14, 'Alpha', 'Flt/PTL', a1), (1, ws + 7, 'Alpha', 'Flt/PTL', a1);
+  perform pg_temp.ok(pg_temp.val(gmc, 'select count(*) from public.duty_roster() where flight = ''Alpha''') = '0', 'a position two weeks ago, or next week, gives nothing now');
+  insert into public.flight_roles (detachment_id, week_start, flight, position, cadet_id) values (1, ws - 7, 'Charlie', 'DACCO', a1);
+  perform pg_temp.ok((pg_temp.val(gmc, 'select count(*) from public.my_attendance_duty() where flight = ''Charlie''') = '1') = (current_date = ws), 'last week''s position lasts through Monday');
+  insert into public.flight_roles (detachment_id, week_start, flight, position, cadet_id) values (1, ws, 'Bravo', 'DACCO', '00000000-0000-0000-0000-0000000000a3');
+  perform pg_temp.ok(pg_temp.val(pend, 'select count(*) from public.duty_roster()') = '0', 'an account still waiting for access gets nothing from its position');
+  update public.profiles set active = false where id = gmc;
+  perform pg_temp.ok(pg_temp.val(gmc, 'select count(*) from public.duty_roster()') = '0'
+    and pg_temp.val(gmc, format('select count(*) from public.attendance where cadet_id = %L', a6)) = '0', 'nor does a turned-off account');
+  update public.profiles set active = true where id = gmc;
+  perform pg_temp.ok(not has_function_privilege('anon', 'public.duty_roster()', 'execute')
+    and not has_function_privilege('anon', 'public.my_attendance_duty()', 'execute'), 'signed-out visitors cannot read a flight''s roster');
+
+  -- 11. Directorates
   update public.cadets set directorate = repeat('x', 80) where id = '00000000-0000-0000-0000-0000000000a1';
   perform pg_temp.ok(true, 'an 80-character directorate saves');
   -- deleting a roster cadet who sent an approved tasking works too
