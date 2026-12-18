@@ -1,6 +1,7 @@
 // Cadet profile: one page with everything staff know about a cadet for a semester (or all of them):
-// attendance, PFRA, every evaluation with a trait-by-evaluation grid, rankings, flight positions,
-// suspenses, inspections, and one feed of comments, observations, ranking notes, inspections and discipline.
+// attendance, PFRA, every evaluation with a trait-by-evaluation grid, Form 2s with a competency grid, rankings,
+// flight positions, suspenses, inspections, and one feed of comments, observations, Form 2s, ranking notes,
+// inspections and discipline.
 import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, settingsFor, detName, multiDet, termsFor, termOf, statusTag, tokensOf, aimedAt } from "../lib/data.js";
 import { esc, toast, fs, f1, signed, fmtDay, fmtDayY, by, pct, plural, today, localDay } from "../lib/util.js";
 import { editDialog, confirmDialog, menu, mi } from "../lib/ui.js";
@@ -12,14 +13,17 @@ import { noteRecent } from "../lib/finder.js";
 import { resultPill, uniformName, marksText, UNIFORMS } from "../lib/inspect.js";
 import { COLOR, sortItems, shortNames, ratedItems, timesBelow, evalCard, ratingGrid } from "../lib/evals.js";
 import { positionsOf, jobsAccess } from "../lib/jobs.js";
+import { passes } from "../lib/form2.js";
+import { scoreText, form2Card, markGrid, sortByDate } from "../lib/form2ui.js";
+import { downloadPDF } from "./form2.js";
 import { icon } from "../lib/icons.js";
 
-const FEED = { all: "All", eval: "Evaluations", note: "Observations", insp: "Inspections", rank: "Rankings", disc: "Discipline" };
+const FEED = { all: "All", eval: "Evaluations", form2: "Form 2s", note: "Observations", insp: "Inspections", rank: "Rankings", disc: "Discipline" };
 let feedKind = "all", showAllItems = false, gen = 0;
 
 export async function render(el, r) {
   const my = ++gen;
-  await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "evaluations", "eval_items", "cadet_notes", "discipline", "det_settings", "profiles", "tasks", "task_done", "flight_roles", "inspections");
+  await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "evaluations", "eval_items", "cadet_notes", "discipline", "det_settings", "profiles", "tasks", "task_done", "flight_roles", "inspections", "form2s");
   const c = T("cadets").find((x) => x.id === r.args[0]);
   if (!c) { el.innerHTML = `<div class="panel empty">Cadet not found. <a href="#/roster">People</a></div>`; return; }
   noteRecent(c.id);
@@ -63,6 +67,8 @@ export async function render(el, r) {
   const disc = sens ? T("discipline").filter((d) => d.cadet_id === c.id && inT(d.incident_date)) : [];
   const insp = sens ? T("inspections").filter((i) => i.cadet_id === c.id && inT(i.inspection_date)).sort(by((i) => i.inspection_date + i.created_at)) : [];
   const lastI = insp[insp.length - 1], inspFails = insp.filter((i) => !i.passed).length;
+  const f2 = sens ? sortByDate(T("form2s").filter((f) => f.cadet_id === c.id && inT(f.assess_date))) : [];
+  const lastF2 = f2[f2.length - 1], f2Fails = f2.filter((f) => !passes(f.score)).length;
 
   // ---- positions and suspenses
   const roles = T("flight_roles").filter((x) => x.cadet_id === c.id && inT(x.week_start)).sort(by((x) => x.week_start));
@@ -84,14 +90,14 @@ export async function render(el, r) {
   const lastF = follow[follow.length - 1];
 
   const jobs = S.missing.jobs ? [] : positionsOf(c.id, c.detachment_id);
-  const more = (jobsAccess() ? mi("", "Task them", { href: `#/todo?task=${c.id}` }) + mi("", "Their taskings and POAM", { href: `#/poam?who=${c.id}` }) + "<hr>" : "") + (sens && c.status === "active" ? mi("", "Score an inspection", { href: `#/inspections?cadet=${c.id}` }) : "") + (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
+  const more = (jobsAccess() ? mi("", "Task them", { href: `#/todo?task=${c.id}` }) + mi("", "Their taskings and POAM", { href: `#/poam?who=${c.id}` }) + "<hr>" : "") + (sens && c.status === "active" ? mi("", "Fill out a Form 2", { href: `#/form2?cadet=${c.id}` }) + mi("", "Score an inspection", { href: `#/inspections?cadet=${c.id}` }) : "") + (sens ? mi('id="addDisc"', "Log a discipline entry") : "") + mi('id="print"', "Print this profile")
     + (isCadre() || c.tier === "GMC" ? "<hr>" + mi('id="edit"', "Edit details (class, flight, status)") : "") + (isCadre() ? mi('id="del"', "Delete cadet", { danger: true }) : "");
   // Only sections with something in them; the empty ones become one line under the tiles.
   const side = `        ${P.tests.length ? pfraPanel(P, p, s) : ""}
         ${sens && insp.length ? inspPanel(c, insp) : ""}
         ${roles.length ? `<section class="panel"><h2>Flight positions</h2>${`<table class="t"><tbody>${roles.map((x) => `<tr><td class="nowrap mono small">${esc(fmtDay(x.week_start))}</td><td><b>${esc(x.position)}</b></td><td class="mut small">${esc(x.flight)}</td></tr>`).join("")}</tbody></table>`}</section>` : ""}
         ${prof && susp.length ? `<section class="panel"><h2>Suspenses</h2>${`<ul class="pf-sus">${susp.map((t) => { const d = doneSet.has(t.id), o = !d && t.due && t.due < now; return `<li class="${d ? "done" : o ? "late" : ""}"><span>${d ? "Done" : o ? "Overdue" : "Open"}</span>${esc(t.title)}${t.due ? ` <small>due ${esc(fmtDay(t.due))}</small>` : ""}</li>`; }).join("")}</ul>`}<p class="small" style="margin:10px 0 0"><a href="#/tasks">Suspense tracker</a></p></section>` : ""}`;
-  const empties = [sens && !ev.length && "evaluations", !P.tests.length && "PFRA tests", sens && !insp.length && "inspections", !roles.length && "flight positions", prof && !susp.length && "suspenses"].filter(Boolean);
+  const empties = [sens && !ev.length && "evaluations", sens && !f2.length && "Form 2s", !P.tests.length && "PFRA tests", sens && !insp.length && "inspections", !roles.length && "flight positions", prof && !susp.length && "suspenses"].filter(Boolean);
   el.innerHTML = `<div class="toolbar no-print pf-tb"><a class="btn" href="#/roster">${icon("back")}People</a>
       <label class="pf-term">Semester <select id="term">${terms.map((t, i) => `<option value="${i}"${i === ti ? " selected" : ""}>${esc(t.name)}${i === curIdx ? " (now)" : ""}</option>`).join("")}<option value="all"${all ? " selected" : ""}>All semesters</option></select></label>
       <span class="sp"></span>${menu("More", more)}
@@ -107,6 +113,7 @@ export async function render(el, r) {
       ${tile("Unexcused", String(unx), unx ? esc([ladPT && `PT: ${ladPT.action}`, ladLL && `LLAB: ${ladLL.action}`].filter(Boolean).join(" · ")) : `None ${scope}`, unx ? "bad" : "")}
       ${tile("PFRA", p.latest == null ? "None" : fs(p.latest), p.latest == null ? "No complete score" : `${p.delta != null ? `<b class="${p.delta > 0 ? "pos" : p.delta < 0 ? "neg" : ""}">${signed(p.delta)}</b> since first · ` : ""}pass is ${s.pfa_pass}`, p.latest != null && p.latest < s.pfa_pass ? "bad" : "")}
       ${sens ? tile("Evaluations", String(ev.length), ev.length ? ["green", "yellow", "red"].map((k) => `${nCol[k]} ${RATING[k].label.toLowerCase()}`).join(" · ") : `None ${scope}`, nCol.red ? "bad" : nCol.yellow ? "warn" : "", evBar) : ""}
+      ${sens ? tile("Form 2s", lastF2 ? scoreText(lastF2.score) : "None", lastF2 ? `Latest ${passes(lastF2.score) ? "pass" : "fail"} · ${esc(lastF2.event_label)}${f2.length > 1 ? ` · ${f2.length} filed${f2Fails ? `, ${f2Fails} below +1` : ""}` : ""}` : `None ${scope}`, lastF2 && !passes(lastF2.score) ? "bad" : f2Fails ? "warn" : "") : ""}
       ${sens ? tile("Follow-ups", String(follow.length), lastF ? `Latest: ${esc(lastF.follow_up)}, ${esc(fmtDay(lastF.eval_date))}` : "None recommended", follow.some((e) => e.follow_up === "significant") ? "bad" : follow.length ? "warn" : "") : ""}
       ${sens ? tile("Inspections", insp.length ? `${insp.length - inspFails}/${insp.length}` : "None", lastI ? `Latest ${lastI.passed ? "pass" : "fail"} ${fs(+lastI.score)} · ${esc(lastI.event_label || fmtDay(lastI.inspection_date))}${inspFails ? ` · ${inspFails} failed` : ""}` : `None ${scope}`, lastI && !lastI.passed ? "bad" : inspFails ? "warn" : "") : ""}
       ${prof && susp.length ? tile("Suspenses", `${susp.filter((t) => doneSet.has(t.id)).length}/${susp.length}`, late.length ? plural(late.length, "overdue", "overdue") : "None overdue", late.length ? "bad" : "") : ""}
@@ -116,6 +123,7 @@ export async function render(el, r) {
     <div class="pf${side.trim() ? "" : " solo"}">
       <div class="pf-main">
         ${sens && ev.length ? evalPanel(ev, col, items) : ""}
+        ${sens && f2.length ? form2Panel(f2) : ""}
         ${sens ? `<section class="panel section"><h2>Comments and observations</h2><div class="seg no-print" role="group" aria-label="Show" id="feedSeg"></div><div id="feed" class="feed"></div></section>` : ""}
         ${attPanel(c, counted, A, at, termName)}
       </div>
@@ -125,6 +133,7 @@ export async function render(el, r) {
   // ---- feed (ranking notes join it once they load)
   const feed = [
     ...ev.map((e) => ({ k: "eval", d: e.eval_date, t: e.created_at, e })),
+    ...f2.map((f) => ({ k: "form2", d: f.assess_date, t: f.created_at, f })),
     ...notes.map((n) => ({ k: "note", d: localDay(n.created_at), t: n.created_at, n })),
     ...disc.map((x) => ({ k: "disc", d: x.incident_date, t: x.incident_date, x })),
     // Inspections that found something: a discrepancy, a missed question, a comment or a fail.
@@ -137,7 +146,7 @@ export async function render(el, r) {
     if (feedKind !== "all" && !cnt(feedKind)) feedKind = "all";
     el.querySelector("#feedSeg").innerHTML = Object.entries(FEED).map(([k, l]) => `<button data-fk="${k}" aria-pressed="${k === feedKind}"${cnt(k) || k === "all" ? "" : " disabled"}>${l} <span class="mut">${cnt(k)}</span></button>`).join("");
     const list = feed.filter((f) => feedKind === "all" || f.k === feedKind).sort((a, b) => (b.d + b.t).localeCompare(a.d + a.t));
-    box.innerHTML = list.length ? list.map((f) => feedItem(f, items, lab)).join("") : `<p class="mut" style="margin:0">Nothing ${scope}. Evaluation comments, observations, ranking comments and discipline entries show up here.</p>`;
+    box.innerHTML = list.length ? list.map((f) => feedItem(f, items, lab)).join("") : `<p class="mut" style="margin:0">Nothing ${scope}. Evaluation and Form 2 comments, observations, ranking comments and discipline entries show up here.</p>`;
     box.querySelectorAll("[data-delnote]").forEach((b) => (b.onclick = async () => {
       if (!(await confirmDialog("Delete this observation?", "This cannot be undone."))) return;
       try { ok(await sb.from("cadet_notes").delete().eq("id", b.dataset.delnote)); stale("cadet_notes"); await need("cadet_notes"); render(el, r); } catch (e) { toast(e.message, "err"); }
@@ -160,6 +169,7 @@ export async function render(el, r) {
     stale("cadet_notes"); await need("cadet_notes");
   }).then((x) => x && render(el, r));
   const tg = el.querySelector("#mxAll"); if (tg) tg.onclick = () => { showAllItems = !showAllItems; render(el, r); };
+  const fp = el.querySelector("#f2pdf"); if (fp) fp.onclick = () => downloadPDF(f2, `Form 2s ${c.last_name} ${termName}`);
 
   // ---- rankings load last (one request per cycle)
   if (sens) placementsFor(c.id).then((list) => {
@@ -186,8 +196,19 @@ function evalPanel(ev, col, items) {
   </section>`;
 }
 
+// ------------------------------------------------------------------ Form 2s
+function form2Panel(f2) {
+  return `<section class="panel section"><h2>Form 2s <span class="mut mono small">${f2.length}</span></h2>
+    <div class="etl">${f2.map((f) => `<a class="etl-i" href="#/form2/${f.id}" style="--c:${passes(f.score) ? "var(--green)" : "var(--red)"}" title="Open this Form 2">
+      <i>${scoreText(f.score)} ${passes(f.score) ? "Pass" : "Fail"}</i><b>${esc(fmtDay(f.assess_date))}</b><span>${esc(f.event_label)}</span><small>${esc(f.assessor_label)}</small></a>`).join("")}</div>
+    <div class="mx-h"><h3>Competencies marked</h3><button class="linkbtn no-print" id="f2pdf">Download PDF</button></div>
+    ${markGrid(f2)}
+  </section>`;
+}
+
 function feedItem(f, items, lab) {
   if (f.k === "eval") return evalCard(f.e, items, lab, ` <a class="no-print" href="#/evals/${f.e.id}">Open</a>`);
+  if (f.k === "form2") return form2Card(f.f, ` <a class="no-print" href="#/form2/${f.f.id}">Open</a>`);
   if (f.k === "note") {
     const n = f.n;
     return `<article class="fe" style="--c:var(--navy-ink)"><header><span class="fe-k">Observation</span><span>${esc(fmtDayY(f.d))} · ${esc(n.source || "")}</span>${n.author_id === S.me.id || isCadre() ? `<span class="fe-r"><button class="linkbtn no-print" data-delnote="${n.id}">Delete</button></span>` : ""}</header><p>${esc(n.body)}</p></article>`;

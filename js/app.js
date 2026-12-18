@@ -46,7 +46,9 @@ const ROUTES = {
   jobs: { to: "todo" }, // the old My jobs page is part of To-do now
   staff: { mod: "dashboard", sec: "staff", label: "Overview", icon: "grid", kw: "staff dashboard" },
   attendance: { mod: "attendance", sec: "staff", label: "Attendance", icon: "att", who: "att", kw: "pt llab take attendance excused acco dacco ptl flight" },
-  evals: { mod: "evals", sec: "staff", label: "Evaluations", icon: "eval", kw: "feedback ratings" },
+  evals: { mod: "evals", sec: "staff", label: "Evaluations", icon: "eval", kw: "feedback ratings form 2 form2s leadership attribute assessment ola competencies" },
+  // A Form 2: staff fill them out from Evaluations; a cadet opens their own from My record.
+  form2: { mod: "form2", sec: () => (isStaff() ? "staff" : "me"), parent: () => (isStaff() ? "evals" : "me"), who: "member" },
   pfra: { mod: "pfra", sec: "staff", label: "Fitness (PFRA)", icon: "fit", kw: "pfra physical fitness readiness assessment test pfa scores" },
   rankings: { mod: "rankings", sec: "staff", label: "Rankings", icon: "rank", kw: "rank order merit" },
   discipline: { mod: "discipline", sec: "staff", label: "Discipline", icon: "disc", kw: "loc conduct" },

@@ -2,17 +2,17 @@
 
 The detachment site for AFROTC Det 355, The Flying Tigers: <https://det355.github.io/>
 
-It replaces the pile of spreadsheets, forms and slide decks a week runs on. The weekly OPORD and sign-ups, suspenses, PT and LLAB attendance, PFRA scores, LLAB evaluations, uniform inspections, cadet rankings, discipline, flight rotations, the wing's org chart, taskings and RFFs, and the Wednesday staff meeting all live in one place and feed each other. Mark someone unexcused at PT and the ladder, their profile and the staff meeting slide all update. Fail someone at the inspection line and it's on their profile, their own record and the staff meeting before the LLAB is over. Task your PFO with a CONOP from the org chart and it lands on their list and on your POAM, then climbs the chain one greenlight at a time once they submit it.
+It replaces the pile of spreadsheets, forms and slide decks a week runs on. The weekly OPORD and sign-ups, suspenses, PT and LLAB attendance, PFRA scores, LLAB evaluations and Form 2s, uniform inspections, cadet rankings, discipline, flight rotations, the wing's org chart, taskings and RFFs, and the Wednesday staff meeting all live in one place and feed each other. Mark someone unexcused at PT and the ladder, their profile and the staff meeting slide all update. Fail someone at the inspection line and it's on their profile, their own record and the staff meeting before the LLAB is over. Task your PFO with a CONOP from the org chart and it lands on their list and on your POAM, then climbs the chain one greenlight at a time once they submit it.
 
 This README is the user guide. It walks through the site by role:
 
 - **[GMC cadets](#part-2-gmc-cadets)** read the week, sign up, check off suspenses and see their own record.
 - **[Anyone with a job on the org chart](#part-3-taskings-rffs-poams-and-the-org-chart)**, GMC included, takes taskings and RFFs and greenlights work on its way up the chain.
-- **[POC](#part-4-poc-cadet-staff)** run the week: OPORDs, attendance, evaluations, inspections, PFRA, rankings, flights, taskings, RFFs and the staff meeting.
+- **[POC](#part-4-poc-cadet-staff)** run the week: OPORDs, attendance, evaluations and Form 2s, inspections, PFRA, rankings, flights, taskings, RFFs and the staff meeting.
 - **[Cadre](#part-6-cadre)** see everything, review the trends and drive the staff meeting.
 - **[Admins](#part-7-admins)** handle accounts, settings and the org chart.
 
-> **About the screenshots.** Every screenshot uses made-up sample cadets (names, scores, evaluations, inspections, notes and discipline are all invented). No real cadet data appears in this repository. Every screenshot shows the current design (December 2026).
+> **About the screenshots.** Every screenshot uses made-up sample cadets (names, scores, evaluations, Form 2s, inspections, notes and discipline are all invented). No real cadet data appears in this repository. Every screenshot shows the current design (December 2026).
 
 ---
 
@@ -44,6 +44,7 @@ This README is the user guide. It walks through the site by role:
   - [People and cadet profiles](#people-and-cadet-profiles)
   - [Attendance](#attendance)
   - [LLAB evaluations](#llab-evaluations)
+  - [Form 2s](#form-2s)
   - [Fitness (PFRA)](#fitness-pfra)
   - [Rankings](#rankings)
   - [Discipline](#discipline)
@@ -95,11 +96,11 @@ Every account has one role. The database enforces these rules, not just the menu
 | The org chart, and the taskings and RFFs they're on (To-do) | Yes | Yes | Yes | Yes |
 | Everyone's taskings, RFFs and POAMs | With a job on the org chart | Yes | Yes | Yes |
 | Give out taskings and write RFFs | | Yes | Yes | Yes |
-| Their own attendance, PFRA, evaluations, inspections and discipline (My record) | Yes | Yes | Yes | Yes |
-| Staff tools: people, attendance, evaluations, fitness (PFRA), rankings, discipline, inspections, staff meeting | | Yes | Yes | Yes |
+| Their own attendance, PFRA, evaluations, Form 2s, inspections and discipline (My record) | Yes | Yes | Yes | Yes |
+| Staff tools: people, attendance, evaluations and Form 2s, fitness (PFRA), rankings, discipline, inspections, staff meeting | | Yes | Yes | Yes |
 | Take attendance | Their own flight, in a week they're its ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL | Everyone | Everyone | Everyone |
-| Evaluations, observations, discipline and inspections for **GMC** cadets | | Yes | Yes | Yes |
-| Evaluations, observations, discipline and inspections for **POC** cadets | | | Yes | Yes |
+| Evaluations, Form 2s, observations, discipline and inspections for **GMC** cadets | | Yes | Yes | Yes |
+| Evaluations, Form 2s, observations, discipline and inspections for **POC** cadets | | | Yes | Yes |
 | Add and edit GMC on the roster | | Yes | Yes | Yes |
 | Add and edit POC on the roster | | | Yes | Yes |
 | Rank GMC | | Yes | Yes | Yes |
@@ -109,13 +110,14 @@ Every account has one role. The database enforces these rules, not just the menu
 | Change a flight's rotation | | That flight's commander | Yes | Yes |
 | Sign an OPORD as the CW/CC | | The CW/CC on the org chart | | |
 | Approve or disapprove an OPORD as the OFC | | | Yes | Yes |
+| Set an event's required Form 2 competencies | | If cadre picked them | Yes | Yes |
 | Accounts, roles, semesters, settings, to-do owners and the org chart | | | | Yes |
 
 A few important limits:
 
-- **Cadets never see observations or rankings, or anyone else's evaluations, discipline or inspections.** On **My record** a GMC cadet sees their own attendance, PFRA, LLAB evaluations, inspections and discipline, and nothing about anyone else.
+- **Cadets never see observations or rankings, or anyone else's evaluations, Form 2s, discipline or inspections.** On **My record** a GMC cadet sees their own attendance, PFRA, LLAB evaluations, Form 2s, inspections and discipline, and nothing about anyone else.
 - **Observations are for staff eyes only.** A cadet can't read what staff wrote about them.
-- **POC can't see each other's evaluations, observations, discipline or inspections.** Only cadre can. (Each POC still sees their own evaluations, inspections and discipline on My record.)
+- **POC can't see each other's evaluations, Form 2s, observations, discipline or inspections.** Only cadre can. (Each POC still sees their own on My record.)
 - **Taskings are open to the whole staff.** Every POC, and every cadet with a job on the org chart, can read every tasking, RFF and POAM, notes included. Write them like a staff email.
 
 ### Getting around
@@ -251,9 +253,10 @@ Your marks go straight onto the detachment's tracker, under your name, and staff
 
 ### My record
 
-**My record** is your own semester. The top shows your PT and LLAB attendance, unexcused count, latest PFRA, latest inspection and the color of your latest LLAB evaluation. Use **Semester** at the top to look back at an earlier one. Below that:
+**My record** is your own semester. The top shows your PT and LLAB attendance, unexcused count, latest PFRA, latest inspection, the color of your latest LLAB evaluation and your latest Form 2 score. Use **Semester** at the top to look back at an earlier one. Below that:
 
 - **Evaluations.** Every LLAB evaluation written about you this semester, newest first: the date and event, who evaluated you, the overall color, anything rated below green, what you did well, what to focus on, the evaluator's comments and any follow-up they recommended. Under them is a grid of every SOB and trait you were rated on, one column per evaluation, so you can see what's improving. A shaded row was below green more than once. GMC always see this section; POC see it once they've been evaluated.
+- **Form 2s.** Every Form 2 filled out on you this semester: the event, who assessed you, your score and pass or fail, the competencies the event required, everything else marked +1 or −1 and why, and the assessor's comments. **Open** shows it in the Form 2's own layout, and **Download PDF** saves them all as the form. A grid under them shows every competency you were marked on, one column per Form 2. GMC always see this section; POC see it once they have a Form 2.
 - **Attendance.** Every event this semester with how you were marked.
 - **Inspections.** Every uniform inspection this semester: the date and event, the uniform, your score out of 100, pass or fail, what was marked wrong, any comment and who inspected you. It also says how scoring works, so you can check the math (see [Inspections](#inspections)).
 - **Discipline.** Any entries logged for you: the date, the reason and the action taken. *Nothing on file* is what you want to see.
@@ -391,7 +394,7 @@ POC accounts have everything GMC have (Parts 2 and 3), plus **People** under Win
 **Staff tools → Overview** answers "what's going on this week, and what's waiting on me?" It shows:
 
 - **The numbers.** Active cadets, attendance this week, unexcused absences, cadets who moved up the ladder in the last 7 days, and evaluation follow-ups flagged recently.
-- **To do.** Personal items like *Take attendance for PT 14.1*, *Submit your ranking*, *Score inspections for LLAB 14* or *Greenlight: Spring semester calendar*, each with an **Open** button.
+- **To do.** Personal items like *Take attendance for PT 14.1*, *Submit your ranking*, *Score inspections for LLAB 14*, *Set the Form 2 competencies for LLAB 15* or *Greenlight: Spring semester calendar*, each with an **Open** button.
 - **This week's events** and whether attendance has been taken.
 - **Inspections this week**, once any are scored: how many were inspected and passed, and who failed, with their score and what was wrong.
 
@@ -411,9 +414,10 @@ POC accounts have everything GMC have (Parts 2 and 3), plus **People** under Win
 
 **Click a name to open their profile.** The profile is the cadet's whole semester on one page:
 
-- **Tiles.** PT and LLAB attendance with a bar against the goal, unexcused count, latest PFRA with change since their first, evaluation colors, follow-ups, suspenses done and inspections passed (with the latest score).
+- **Tiles.** PT and LLAB attendance with a bar against the goal, unexcused count, latest PFRA with change since their first, evaluation colors, follow-ups, Form 2s passed (with the latest score), suspenses done and inspections passed (with the latest score).
 - **Evaluations.** Every evaluation as a card, then a table of the SOBs and traits rated below green, by date. A dot means the evaluator left a comment. Click **Show all rated** to see every item.
-- **Comments and observations.** One feed of evaluation comments, observations, ranking notes, discipline and inspection discrepancies, which you can filter.
+- **Form 2s.** Every Form 2 as a card, a grid of every competency marked across them, and **Download PDF**.
+- **Comments and observations.** One feed of evaluation and Form 2 comments, observations, ranking notes, discipline and inspection discrepancies, which you can filter.
 - **Inspections.** Every inspection this semester with the score, uniform and what was wrong.
 - **Attendance** for every event.
 
@@ -426,7 +430,7 @@ The buttons along the top:
 - **Semester** switches to an earlier semester.
 - **Add observation** records something you saw at PT, LLAB, in class or around the detachment. Staff and cadre can read it; the cadet can't. Use it often: it's what makes the profile useful at ranking time and at the staff meeting.
 - **New evaluation** opens the evaluation form with this cadet already picked.
-- **More** has **Score an inspection**, **Log a discipline entry** and **Print this profile**, which gives a one-cadet packet for counseling or a board.
+- **More** has **Fill out a Form 2**, **Score an inspection**, **Log a discipline entry** and **Print this profile**, which gives a one-cadet packet for counseling or a board.
 - The small links under the buttons (for example *C/Alvarez →*) step to the previous and next cadet by name.
 
 ### Attendance
@@ -497,13 +501,15 @@ The site replaces the GMC LLAB Performance Evaluation form. **Green** meets stan
 
 #### Writing an evaluation
 
-1. Click **New evaluation**, on the Evaluations page or on a cadet's profile.
-2. Pick the **Cadet** and check the **Date**. Type the **LLAB or training event**, and list the **Primary SOBs for this LLAB** (for example "7.1-7.6, 8.1-8.2").
+1. Click **Evaluate a cadet** on the event card at the top of the Evaluations page, or **New evaluation** on a cadet's profile.
+2. Pick the **Cadet** and the **Event on the OPORD**. It starts on the event at hand (today's LLAB, else the latest of the past week), and the date comes from the event. **Primary SOBs for this LLAB** is filled in from the OPORD; change it if you focused on others.
 3. Rate each **SOB** and **trait** Green, Yellow or Red. Leave **Not observed** on anything you didn't see. Not-observed items don't count for or against the cadet. Each trait has a comment box: say what you saw, especially for anything below green.
 4. Fill in **What did this cadet do particularly well?** and **One area this cadet should focus on developing**. These are what the cadet's flight commander and cadre read first.
 5. Set **POC follow-up** if it's needed: *Developmental* or *Significant follow-up recommended*. Follow-ups are flagged on the overview and in the staff meeting.
 6. Leave **Overall** on *Work it out from the ratings* unless you have a reason to override it.
-7. Click **Submit evaluation**.
+7. Click **Submit evaluation**. The next form opens on the same event, ready for the next cadet.
+
+Evaluations, Form 2s and inspections only go with events on a published OPORD, so they line up with attendance and the OPORD's SOBs. An evaluation from before this change keeps the event name it was saved with.
 
 ![New evaluation, ratings](docs/screenshots/evals-new.jpg)
 
@@ -515,9 +521,9 @@ The cadet reads every evaluation written about them on **My record**: the rating
 
 #### Reading the results
 
-The **Evaluations** page has four tabs:
+The **Evaluations** page opens on the **event card**: the event at hand on the OPORD, its required Form 2 competencies, how many Form 2s and evaluations are filed for it, and the two ways in, **Evaluate a cadet** and **Fill out Form 2s**. Below it are five tabs, for the dates you pick:
 
-- **Green / Yellow / Red** puts each cadet under their latest color, by AS level, for the dates you pick. Cadets with a follow-up are tagged.
+- **Green / Yellow / Red** puts each cadet under their latest color, by AS level. Cadets with a follow-up are tagged, and the number after a name is their latest Form 2 score.
 
   ![Evaluations board](docs/screenshots/evals-board.jpg)
 
@@ -525,8 +531,12 @@ The **Evaluations** page has four tabs:
 
   ![Evaluations by SOB](docs/screenshots/evals-by-sob.jpg)
 
+- **Form 2s** has the numbers for Form 2s: how many, the share passed, the average score and the competency with the most −1s; each cadet's latest score, lowest first; and how often each competency was marked +1 or −1. **Every Form 2** below is the log, with **Download PDF** for all of them. See [Form 2s](#form-2s).
+
+  ![Evaluations, Form 2s tab](docs/screenshots/evals-form2.jpg)
+
 - **Every evaluation** is the full log. Click a row to open that evaluation.
-- **Evaluators** counts how many evaluations each POC has written, so you can spread the load.
+- **Evaluators** counts how many evaluations and Form 2s each POC has written, so you can spread the load.
 
 Responses from the old Google Form can be brought in through [Import](#import).
 
@@ -591,6 +601,55 @@ Cadre start ranking cycles (see [Part 6](#part-6-cadre)). POC rankings are visib
 
 POC see entries for GMC cadets; cadre see everyone. Cadets see their own entries on **My record**.
 
+### Form 2s
+
+A **Form 2** is the Leadership Attribute Assessment (OTS Form 2, AFROTC modified). It marks 25 officer leadership attributes in five areas: **Professionalism, Communication, Warfighting, Leadership** and **Mission Execution**. Each one is **+1** (meets), **−1** (does not meet, with a comment) or left **not observed** (0). The three Leader of Character lines must each be marked pass or fail. The site fills it out on a phone, works out the score and prints it back in the Form 2's own layout. Form 2s are for events on the OPORD, LLABs mostly, and they live on the **Evaluations** page next to LLAB evaluations.
+
+#### Setting up an event
+
+Before an LLAB, its setter picks the competencies every Form 2 there has to score. Open **Evaluations → Form 2 setup**, or click **Set them** on the event card, then **Set up** on the event:
+
+- Tick the **required competencies**, for example *C2 Teamwork* and *L1 Decision Making* for a leadership reaction course. They're the trainee's OLA objectives on the form.
+- Add a **Situation** if you like: what the cadets were doing. Each Form 2 at that event starts with it.
+
+![Form 2 setup](docs/screenshots/form2-setup.jpg)
+
+You can set an event up while its OPORD is still a draft. Changing the setup later doesn't change Form 2s already filed: each keeps the competencies it was filed with.
+
+**Who sets events up.** Cadre and admins always can. They pick who else may on the same page, under **Who sets up Form 2s**: the A5/8 Director, for example. Whoever is picked gets a to-do when an LLAB in the coming week has no competencies yet. While nobody is picked, cadre and admins get it.
+
+#### Filling one out
+
+1. On **Evaluations**, click **Fill out Form 2s** on the event card. From a cadet's profile, use **More → Fill out a Form 2**.
+2. Pick a cadet from the list. Cadets marked absent at the event are set aside, and anyone with a Form 2 there already moves to **Filed** with their score.
+3. Score each **required** competency **+1** or **−1**. A −1 needs a comment saying why.
+4. Under **Anything else you saw**, mark any other competency +1 or −1 (a −1 needs a comment here too). Everything you leave is not observed and counts 0. Tap a mark again to clear it.
+5. Mark **Leader of character** pass or fail on all three lines (Live Honorably, Lift Others, Elevate Performance). It's required on every Form 2. Add **Comments** if you want.
+6. **Form details** holds the rest of the form's header: the assessing instructor (you), the flight instructor (the cadet's flight commander), class and flight, USAF or USSF, and Lower or Upper class. They're filled in for you, from the cadet's last Form 2 where there is one.
+7. Click **Save and next**, or press **Enter**. The next cadet opens, and a banner offers **Undo**.
+
+The bar along the bottom shows the score, pass or fail and each area's total as you mark, and says what's still missing before it will save.
+
+![Filling out a Form 2](docs/screenshots/form2-fill.jpg)
+
+**The score.** Each area counts **−1, 0 or +1**: its +1s minus its −1s, held to that range. The five areas are added up, so a score runs from −5 to +5, and **+1 or better passes**. For example, +1 on C2 and L1 and −1 on P4 is Communication +1, Leadership +1 and Professionalism −1: a score of **+1, a pass**.
+
+#### Reading and printing them
+
+- **Open** a Form 2 from the log, a profile or My record to see it in the Form 2's own layout, with **Download PDF**. Whoever filled it out, and cadre, can edit or delete it from **More**.
+
+  ![A Form 2 in the form's own layout](docs/screenshots/form2-doc.jpg)
+
+- **Download PDF** on the Form 2s tab, a profile or My record saves every Form 2 showing as one PDF, a page each, in the form's layout.
+- The **Form 2s** tab on Evaluations has the numbers across cadets, and the board shows each cadet's latest score (see [Reading the results](#reading-the-results)).
+- A cadet's profile has a **Form 2s** tile and section, and each cadet reads their own on **My record**, comments included. Write them to the cadet.
+
+Who can do what:
+
+- POC fill out and read Form 2s on GMC; cadre on everyone. It's the same rule as evaluations.
+- Whoever filled one out, and cadre, can change or delete it. An edit can't move it to another cadet or event.
+- Setting up events: cadre, admins and whoever they pick.
+
 ### Inspections
 
 **Inspections** is the uniform inspection line on a phone. It replaces one scoresheet workbook per cadet: you tap only what's wrong, and the score, result and history are worked out for you.
@@ -599,7 +658,7 @@ POC see entries for GMC cadets; cadre see everyone. Cadets see their own entries
 
 **Set up once,** at the top of the page:
 
-- **Event.** It picks today's LLAB for you, or the most recent LLAB in the last week. Pick another event, or *No event (just the date)* for an inspection outside an LLAB.
+- **Event.** It picks today's LLAB on the OPORD for you, or the most recent one in the last week. Pick another event on the OPORD if you need to. Inspections go with an event on a published OPORD.
 - **Inspector.** Your name, already filled in. It goes on every result you save.
 
 **Then, for each cadet:**
@@ -1120,14 +1179,17 @@ That one resets the local accounts. The second set of rule tests runs inside one
 docker exec -i supabase_db_tiger-hq psql -X -q -U postgres -d postgres < tests/rules-test.sql
 ```
 
-The unit tests need no database. `js/lib/sun.js` (NOAA's sunrise and sunset formulas) and `js/lib/weather.js` (reading the National Weather Service forecast) have no page code in them, so they're tested on their own: the sun times against the US Naval Observatory's, including the days the clocks change, and the forecast against sample data in the shape of `api.weather.gov`.
+The unit tests need no database. `js/lib/sun.js` (NOAA's sunrise and sunset formulas) and `js/lib/weather.js` (reading the National Weather Service forecast) have no page code in them, so they're tested on their own: the sun times against the US Naval Observatory's, including the days the clocks change, and the forecast against sample data in the shape of `api.weather.gov`. `js/lib/form2.js` (the Form 2's competencies, scoring and what stops one saving) is tested the same way.
 
 ```bash
 node tests/sun-test.mjs
 node tests/weather-test.mjs
+node tests/form2-test.mjs
 ```
 
 They also run in a browser: open `tests/unit.html` from the local server or the live site.
+
+`tests/harness/` opens the site in headless Chrome against made-up data, with no server and no database: a sweep of every page as each role, the save flows, the Form 2 flows, before-and-after snapshots and the README screenshots. Its [README](tests/harness/README.md) says how to run it. The site never loads anything from `tests/`.
 
 After changing any file under `js/` or `css/`, run `python3 scripts/bump-version.py` so browsers pick up the new version.
 
@@ -1142,6 +1204,8 @@ New migrations go in `supabase/migrations/`. On the hosted project, run them in 
 `20261214000000_opord_signatures.sql` adds the OPORD's approval block and the Extra Drill event type. Signing goes through `opord_sign()` and `opord_unsign()`, which check who is signing (the CW/CC from the org chart, the OFC from cadre) and stamp the name and time. A trigger takes the signatures off when what an OPORD says changes. Until it's run, the approval block says so and Extra Drill saves as *Other* (its name still marks it).
 
 `20261215000000_flight_attendance.sql` lets the cadets in a flight's rotation as ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL take that flight's attendance for that week's events, from its Monday through the Monday after. `my_attendance_duty()` tells the page which flights and weeks, `duty_roster()` gives those flights' cadets (names, AS level, school and status, not the staff notes), and four policies on `attendance` let them read, mark, change and clear only those marks. Positions are matched by name (`app.takes_attendance()`), so a flight's own position list works as long as it keeps those words, like "Deputy Flt/CC" or "PTL". Every attendance mark is filed under whoever made it. Until it's run, no cadet gets the tab.
+
+`20261216000000_form2.sql` adds Form 2s. `form2_setters` is who cadre picked to set events up, `form2_plans` is each OPORD event's required competencies and situation (one row per OPORD event, so it works on drafts), and `form2s` is the Form 2s themselves. A trigger on `form2s` checks the marks (+1 or −1 on the 25 codes; a comment on every −1), copies the event's required competencies when a Form 2 is filed and refuses it if one is left blank, works out the score by the same rule as `js/lib/form2.js`, and stops an edit from moving a Form 2 to another cadet or event. A Form 2 can only be filed at an attendance event that came from an OPORD (`app.on_opord()`). It reads like evaluations: cadre any cadet, POC GMC, and each cadet their own. It also adds `evaluations.event_id`. Until it's run, the Form 2 pages say so and evaluations save without the event link.
 
 The unit patch, `img/unit-patch.png`, is on the sign-in page, at the top of the menu and on the OPORD's cover, next to the Air Force ROTC crest (`img/afrotc-crest.png`). Replace the file to change it everywhere.
 

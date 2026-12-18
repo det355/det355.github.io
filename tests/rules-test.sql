@@ -97,6 +97,8 @@ declare
   a6 uuid := '00000000-0000-0000-0000-0000000000a6';
   e1 uuid := '00000000-0000-0000-0000-0000000000e1'; e2 uuid := '00000000-0000-0000-0000-0000000000e2';
   e3 uuid := '00000000-0000-0000-0000-0000000000e3'; e4 uuid := '00000000-0000-0000-0000-0000000000e4';
+  e5 uuid := '00000000-0000-0000-0000-0000000000e5'; e6 uuid := '00000000-0000-0000-0000-0000000000e6';
+  poc_b uuid; poc_two uuid; op3 uuid; op4 uuid; oe3 uuid; oe4 uuid; f1 uuid; f2 uuid; f3 uuid;
 begin
   -- 1. Names
   m := pg_temp.try(gmc, format('update public.profiles set display_name = %L where id = %L', 'Lt Col Fake', gmc));
@@ -452,6 +454,146 @@ begin
   -- Signed-out visitors don't see these tables at all
   perform pg_temp.ok(not has_table_privilege('anon', 'public.' || t, 'select'), 'anon has no access to ' || t)
     from unnest(array['inspections', 'org_positions', 'taskings', 'tasking_log']) t;
+
+  -- 12. Form 2s. Det 1's OPORD op3 has LLAB 9 (oe3), which made attendance event e5; det 2's op4 has its own
+  -- LLAB 9 (oe4, e6). e3 (section 10) is on no OPORD. a1 is the GMC account's cadet, a3 the pending account's,
+  -- a5 a POC cadet, a6 another GMC. poc_b is a second det 1 POC, poc_two a det 2 POC.
+  poc_b := app.create_login('t_poc_b', 'password123');
+  poc_two := app.create_login('t_poc_two', 'password123');
+  insert into public.profiles (id, username, display_name, role, detachment_id) values
+    (poc_b, 't_poc_b', 'Poc_b Test', 'poc', 1), (poc_two, 't_poc_two', 'Poc_two Test', 'poc', det2);
+  insert into public.events (id, detachment_id, name, kind, event_date) values
+    (e5, 1, 'LLAB 9', 'LLAB', '2030-01-23'), (e6, det2, 'LLAB 9', 'LLAB', '2030-01-23');
+  insert into public.opords (detachment_id, number, week_start, published) values (1, 97, '2030-01-21', true) returning id into op3;
+  insert into public.opords (detachment_id, number, week_start, published) values (det2, 97, '2030-01-21', true) returning id into op4;
+  insert into public.opord_events (opord_id, name, kind, event_date, event_id) values (op3, 'LLAB 9', 'LLAB', '2030-01-23', e5) returning id into oe3;
+  insert into public.opord_events (opord_id, name, kind, event_date, event_id) values (op4, 'LLAB 9', 'LLAB', '2030-01-23', e6) returning id into oe4;
+  -- setting up an event's Form 2s
+  m := pg_temp.try(poc, format('insert into public.form2_plans (opord_event_id, required) values (%L, %L)', oe3, '{P1}'));
+  perform pg_temp.ok(m like '%row-level security%', 'a POC who isn''t a setter cannot set up an event''s Form 2s');
+  m := pg_temp.try(poc, format('insert into public.form2_setters (detachment_id, profile_id) values (1, %L)', poc));
+  perform pg_temp.ok(m like '%row-level security%', 'or make themself a setter');
+  m := pg_temp.try(cadre, format('insert into public.form2_setters (detachment_id, profile_id) values (%s, %L)', det2, poc_two));
+  perform pg_temp.ok(m like '%row-level security%', 'cadre cannot pick setters in another detachment');
+  m := pg_temp.try(cadre, format('insert into public.form2_setters (detachment_id, profile_id) values (1, %L)', poc));
+  perform pg_temp.ok(m is null and (select added_by from public.form2_setters where detachment_id = 1 and profile_id = poc) = cadre, 'cadre pick a POC as a setter');
+  m := pg_temp.try(poc, format('insert into public.form2_plans (opord_event_id, required, situation) values (%L, %L, %L)', oe3, '{C3,P1,P1}', 'Lead the flight through the obstacle course.'));
+  perform pg_temp.ok(m is null and (select array_to_string(required, ',') || '|' || updated_by from public.form2_plans where opord_event_id = oe3) = 'P1,C3|' || poc,
+    'the setter sets up LLAB 9: each competency once, in form order (' || coalesce(m, 'ok') || ')');
+  m := pg_temp.try(poc, format('update public.form2_plans set required = %L where opord_event_id = %L', '{P1,Z9}', oe3));
+  perform pg_temp.ok(m = 'Z9 is not a Form 2 competency.', 'a code that isn''t one of the 25 is refused');
+  m := pg_temp.try(cadre, format('insert into public.form2_plans (opord_event_id, required, situation) values (%L, %L, %L) on conflict (opord_event_id) do update set required = excluded.required, situation = excluded.situation',
+    oe3, '{C3,P1}', 'Brief the flight, then lead it through the obstacle course.'));
+  perform pg_temp.ok(m is null and (select array_to_string(required, ',') || '|' || updated_by from public.form2_plans where opord_event_id = oe3) = 'P1,C3|' || cadre,
+    'cadre can set up an event too, saved the way the page saves it (' || coalesce(m, 'ok') || ')');
+  insert into public.form2_setters (detachment_id, profile_id) values (det2, poc_two);
+  m := pg_temp.try(poc_two, format('insert into public.form2_plans (opord_event_id, required) values (%L, %L)', oe4, '{W1}'));
+  perform pg_temp.ok(m is null, 'a det 2 setter sets up det 2''s LLAB 9 (' || coalesce(m, 'ok') || ')');
+  m := pg_temp.try(poc_two, format('insert into public.form2_plans (opord_event_id, required) values (%L, %L)', oe3, '{W2}'));
+  perform pg_temp.ok(m like '%row-level security%', 'but not det 1''s');
+  m := pg_temp.try(poc_two, format('update public.form2_plans set required = %L where opord_event_id = %L', '{W2}', oe3));
+  m := coalesce(m, pg_temp.try(poc_two, format('delete from public.form2_plans where opord_event_id = %L', oe3)));
+  perform pg_temp.ok(m is null and (select array_to_string(required, ',') from public.form2_plans where opord_event_id = oe3) = 'P1,C3', 'nor change or delete it');
+  perform pg_temp.ok(pg_temp.val(poc_b, format('select string_agg(opord_event_id::text, '','') from public.form2_plans where opord_event_id in (%L, %L)', oe3, oe4)) = oe3::text
+    and pg_temp.val(gmc, 'select count(*) from public.form2_plans') = '0', 'staff read their own detachment''s setups, setters or not; cadets read none');
+  -- filing Form 2s
+  f1 := pg_temp.val(poc, format('insert into public.form2s (cadet_id, event_id, event_label, assessor_label, required, marks, comments, loc) values (%L, %L, %L, %L, %L, %L, %L, %L) returning id',
+    a1, e5, ' ', 'C/Lt Col Roe, Alex', '{W5}', '{"P1": 1, "P2": 1, "C3": -1, "W1": 0}', '{"C3": "  Talked over the team.  ", "W4": "Not marked."}', '{"live": "P", "lift": "P", "elevate": "F"}'))::uuid;
+  perform pg_temp.ok((select score from public.form2s where id = f1) = 0, 'a POC files a Form 2 on a GMC: two +1s in Professionalism and a -1 in Communication score 0');
+  perform pg_temp.ok((select array_to_string(required, ',') from public.form2s where id = f1) = 'P1,C3', 'what it has to score comes from the event''s setup, whatever the page sends');
+  perform pg_temp.ok((select marks = '{"P1": 1, "P2": 1, "C3": -1}' and comments = '{"C3": "Talked over the team."}' from public.form2s where id = f1),
+    'blank marks are dropped, and comments kept only on marked competencies, trimmed');
+  perform pg_temp.ok((select event_label || '|' || assess_date || '|' || assessor_id || '|' || (loc ->> 'elevate') from public.form2s where id = f1) = 'LLAB 9|2030-01-23|' || poc || '|F',
+    'the event''s name and date fill in, and it''s filed under the POC');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"W1": 1}'));
+  perform pg_temp.ok(m = 'Score P1 and C3: required at this event.', 'leaving out what the event requires is refused');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, comments) values (%L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": -1, "W2": -1}', '{"C3": "   "}'));
+  perform pg_temp.ok(m = 'Say why for the -1 on C3 and W2.', 'so is a -1 without a comment');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1, "Q9": 1}'));
+  perform pg_temp.ok(m = 'Q9 is not a Form 2 competency.', 'so is a competency the form doesn''t have');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"P1": 2, "C3": 1}'));
+  perform pg_temp.ok(m = 'Mark P1 as +1 or -1, or leave it blank.', 'and a mark of 2');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "X"}'));
+  perform pg_temp.ok(m = 'Mark Leader of Character P (pass) or F (fail).', 'Leader of Character takes P or F');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"honor": "P"}'));
+  perform pg_temp.ok(m = 'Leader of Character is marked on Live Honorably, Lift Others and Elevate Performance only.', 'on its three lines only');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}'));
+  perform pg_temp.ok(m = 'Mark Leader of character pass or fail: Live Honorably, Lift Others and Elevate Performance.', 'Leader of Character is required');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "F", "lift": "", "elevate": null}'));
+  perform pg_temp.ok(m = 'Mark Leader of character pass or fail: Lift Others and Elevate Performance.', 'on all three lines: a blank one is refused');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, assessor_label, event_label, assess_date) values (%L, %L, %L, current_date)', a6, 'X', 'LLAB 9'));
+  perform pg_temp.ok(m = 'Pick the OPORD event this Form 2 is for.', 'a Form 2 needs an event');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, loc) values (%L, %L, %L, %L)', a6, e3, 'X', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  perform pg_temp.ok(m like '%row-level security%', 'an event that isn''t on an OPORD cannot have Form 2s');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, loc) values (%L, %L, %L, %L)', a1, e6, 'X', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  perform pg_temp.ok(m like '%row-level security%', 'nor can another detachment''s event');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a4, e6, 'X', '{"W1": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  perform pg_temp.ok(m like '%row-level security%', 'and a POC cannot file on another detachment''s cadet');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a5, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  perform pg_temp.ok(m like '%row-level security%', 'a POC cannot file a Form 2 on a POC cadet');
+  f2 := pg_temp.val(cadre, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L) returning id', a5, e5, 'Maj Cadre', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'))::uuid;
+  perform pg_temp.ok((select score from public.form2s where id = f2) = 2, 'cadre can');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L), (%L, %L, %L, %L, %L)',
+    a6, e5, 'C/Lt Col Roe, Alex', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}', '00000000-0000-0000-0000-0000000000a3', e5, '', '{"P1": -1, "C3": -1, "M2": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  perform pg_temp.ok(m = 'Say why for the -1 on P1 and C3.', 'every row is checked');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L), (%L, %L, %L, %L, %L)',
+    a6, e5, 'C/Lt Col Roe, Alex', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}', '00000000-0000-0000-0000-0000000000a3', e5, '', '{"P1": 1, "C3": 1, "M2": -1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  perform pg_temp.ok(m = 'Say why for the -1 on M2.', 'including ones the event doesn''t require');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L), (%L, %L, %L, %L, %L)',
+    a6, e5, 'C/Lt Col Roe, Alex', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}', '00000000-0000-0000-0000-0000000000a3', e5, '', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  f3 := (select id from public.form2s where cadet_id = a6);
+  perform pg_temp.ok(m is null and f3 is not null and (select assessor_label from public.form2s where cadet_id = '00000000-0000-0000-0000-0000000000a3') = 'Poc Test',
+    'a blank assessor name fills in from the account (' || coalesce(m, 'ok') || ')');
+  -- who reads them
+  perform pg_temp.ok(pg_temp.val(gmc, 'select string_agg(id::text, '','') from public.form2s') = f1::text, 'a GMC cadet reads their own Form 2 and no one else''s');
+  perform pg_temp.ok(pg_temp.val(pend, 'select count(*) from public.form2s') = '0', 'a pending account reads none, even about its roster row');
+  perform pg_temp.ok(pg_temp.val(poc_b, format('select count(*) from public.form2s where id in (%L, %L, %L)', f1, f2, f3)) = '2'
+    and pg_temp.val(cadre, format('select count(*) from public.form2s where id in (%L, %L, %L)', f1, f2, f3)) = '3', 'POC read GMC cadets'' Form 2s; cadre read POC cadets'' too');
+  perform pg_temp.ok(pg_temp.val(poc_two, 'select count(*) from public.form2s') = '0', 'another detachment''s staff read none');
+  m := pg_temp.try(gmc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a1, e5, 'Me', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  perform pg_temp.ok(m like '%row-level security%', 'a GMC cadet cannot file one');
+  m := pg_temp.try(gmc, format('update public.form2s set execution = %L, marks = %L', 'changed', '{"P1": 1, "C3": 1}'));
+  m := coalesce(m, pg_temp.try(gmc, 'delete from public.form2s'));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.form2s where execution = 'changed') and (select score from public.form2s where id = f1) = 0,
+    'or change or delete their own');
+  -- who changes them
+  m := pg_temp.try(poc_b, format('update public.form2s set execution = %L where id = %L', 'Not mine.', f1));
+  m := coalesce(m, pg_temp.try(poc_b, format('delete from public.form2s where id = %L', f1)));
+  perform pg_temp.ok(m is null and (select execution is null from public.form2s where id = f1), 'another POC cannot change or delete it');
+  m := pg_temp.try(poc, format('update public.form2s set cadet_id = %L, event_id = %L, required = %L, created_at = %L, assessor_id = %L, marks = %L, comments = %L where id = %L',
+    a6, e1, '{W1}', '2001-01-01', cadre, '{"P1": 1, "C1": 1, "C3": 1, "W1": 1, "L1": 1, "L2": -1, "M1": -1}', '{"L2": "Froze at the wall.", "M1": "Lost the map."}', f1));
+  perform pg_temp.ok(m is null and (select cadet_id = a1 and event_id = e5 and required = '{P1,C3}' and created_at > '2001-01-02' and assessor_id = poc from public.form2s where id = f1),
+    'the assessor''s edit cannot move it to another cadet or event, change what it had to score, or hand it to someone else (' || coalesce(m, 'ok') || ')');
+  perform pg_temp.ok((select score from public.form2s where id = f1) = 2, 'the score is worked out again: +1, +1, +1, 0 for a +1 and a -1, and -1 make 2');
+  m := pg_temp.try(poc, format('update public.form2s set marks = marks - %L where id = %L', 'C3', f1));
+  perform pg_temp.ok(m = 'Score C3: required at this event.', 'an edit still has to score what the event required');
+  m := pg_temp.try(poc, format('update public.form2s set loc = loc - %L where id = %L', 'lift', f1));
+  perform pg_temp.ok(m = 'Mark Leader of character pass or fail: Lift Others.', 'or leave a Leader of Character line blank');
+  m := pg_temp.try(cadre, format('update public.form2s set execution = %L, assessor_id = %L where id = %L', 'Strong brief.', poc_b, f3));
+  m := coalesce(m, pg_temp.try(poc_b, format('update public.form2s set other = %L where id = %L', 'Day 2', f3)));
+  perform pg_temp.ok(m is null and (select execution || '|' || assessor_id || '|' || other from public.form2s where id = f3) = 'Strong brief.|' || poc_b || '|Day 2',
+    'cadre can change it, and hand it to another assessor, who can then change it');
+  m := pg_temp.try(cadre, format('delete from public.form2s where id = %L', f2));
+  perform pg_temp.ok(m is null and not exists (select 1 from public.form2s where id = f2), 'cadre can delete one');
+  -- the setup changes, the Form 2s already filed don't
+  m := pg_temp.try(poc, format('update public.form2_plans set required = %L where opord_event_id = %L', '{W1}', oe3));
+  perform pg_temp.ok(m is null and (select array_to_string(required, ',') from public.form2s where id = f1) = 'P1,C3', 'changing the setup later doesn''t change Form 2s already filed');
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1}'));
+  perform pg_temp.ok(m = 'Score W1: required at this event.', 'new ones follow the new setup');
+  m := pg_temp.try(poc, format('delete from public.form2_setters where detachment_id = 1 and profile_id = %L', poc));
+  perform pg_temp.ok(m is null and exists (select 1 from public.form2_setters where detachment_id = 1 and profile_id = poc), 'a setter cannot take themself off the list');
+  m := pg_temp.try(cadre, format('delete from public.form2_setters where detachment_id = 1 and profile_id = %L', poc));
+  m := coalesce(m, pg_temp.try(poc, format('update public.form2_plans set required = %L where opord_event_id = %L', '{M5}', oe3)));
+  perform pg_temp.ok(m is null and (select array_to_string(required, ',') from public.form2_plans where opord_event_id = oe3) = 'W1', 'once cadre take them off, they cannot change the setup');
+  -- evaluations, and deleting the attendance event
+  m := pg_temp.try(poc, format('insert into public.evaluations (cadet_id, evaluator_label, eval_date, event_id, event_label) values (%L, %L, %L, %L, %L)', a1, 'Ev9', '2030-01-23', e5, 'LLAB 9'));
+  perform pg_temp.ok(m is null and (select event_id from public.evaluations where evaluator_label = 'Ev9') = e5, 'an evaluation can be tied to an event (' || coalesce(m, 'ok') || ')');
+  m := pg_temp.try(cadre, format('delete from public.events where id = %L', e5));
+  perform pg_temp.ok(m is null and (select event_id is null and event_label = 'LLAB 9' and score = 2 from public.form2s where id = f1)
+    and (select event_id is null from public.evaluations where evaluator_label = 'Ev9'),
+    'deleting the attendance event keeps its Form 2s, under the event''s name, and its evaluations (' || coalesce(m, 'ok') || ')');
+  perform pg_temp.ok(not has_table_privilege('anon', 'public.' || t, 'select, insert, update, delete'), 'anon has no access to ' || t)
+    from unnest(array['form2_setters', 'form2_plans', 'form2s']) t;
   raise notice 'ALL TESTS PASSED';
 end $$;
 

@@ -1,6 +1,6 @@
 // Shared pieces for the pages every cadet sees: OPORDs, sign-ups, tasks and who a post is aimed at.
 import { sb, S, T, ok, stale, need, isAdmin, isStaff, unitsFor, tokensOf, aimedAt, audLabel, myTokens } from "./data.js";
-import { esc, toast, today, fmtDay, parseDay, by, AS_LEVELS, plural, DOW } from "./util.js";
+import { esc, toast, today, addDays, fmtDay, parseDay, by, AS_LEVELS, plural, DOW } from "./util.js";
 import { pageHead } from "./ui.js";
 import { CONFIG } from "../config.js";
 import { icon } from "./icons.js";
@@ -30,6 +30,24 @@ export const kindOf = (name) => (/^\s*pt\b|\bpt\s*\d/i.test(name) ? "PT" : /llab
 export const TYPES = ["PT", "LLAB", "Extra Drill", "Other"];
 // Extra Drill typed before it was its own type is an "Other" event by that name.
 export const typeOf = (e) => (e.kind === "Other" && /extra\s*drill/i.test(e.name || "") ? "Extra Drill" : e.kind);
+// Events on a published OPORD: the attendance events its events became. Form 2s, LLAB evaluations and inspections
+// are only for these. opordEventOf finds the OPORD event behind one (its SOBs, its Form 2 setup).
+const oeIdx = new WeakMap();
+const oeIndex = () => { const all = T("opord_events"); let m = oeIdx.get(all); if (!m) oeIdx.set(all, (m = new Map(all.filter((e) => e.event_id).map((e) => [e.event_id, e])))); return m; };
+export const opordEventOf = (eventId) => oeIndex().get(eventId) || null;
+// From six weeks back to a week ahead, newest first and the LLAB first on a day; keep adds one more (an older event a link names).
+export function opordEvents(det, now = today(), keep = null) {
+  const lo = addDays(now, -42), hi = addDays(now, 7);
+  return T("events").filter((e) => e.detachment_id === det && oeIndex().has(e.id) && ((e.event_date >= lo && e.event_date <= hi) || e.id === keep))
+    .sort((a, b) => b.event_date.localeCompare(a.event_date) || (a.kind === "LLAB" ? -1 : b.kind === "LLAB" ? 1 : a.name.localeCompare(b.name)));
+}
+// The event a page starts on: today's (an LLAB first), else the latest of the past week, else the next one coming.
+export function pickEvent(evs, now = today()) {
+  const first = (l) => (l.find((e) => e.kind === "LLAB") || l[0] || null);
+  const e = first(evs.filter((x) => x.event_date === now)) || first(evs.filter((x) => x.event_date < now && x.event_date >= addDays(now, -7)))
+    || first(evs.filter((x) => x.event_date > now).reverse());
+  return e ? e.id : "";
+}
 export const PMT = { m: "Mandatory PMT", v: "Voluntary PMT", n: "Non-PMT" };
 export const pmtOf = (e) => (e.mandatory ? "m" : (e.details || {}).nonpmt ? "n" : "v");
 

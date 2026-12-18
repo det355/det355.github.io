@@ -35,6 +35,7 @@ export async function render(el) {
             ${o.box ? `<label class="check"><input type="checkbox" data-under${o.under ? " checked" : ""}${admin ? "" : " disabled"}> and the offices under it</label>` : ""}</td>
           <td class="dty-w">${now(d)}</td></tr>`; }).join("")}
       </tbody></table>
+      <p class="note">One more isn't picked here: an LLAB in the coming week with no Form 2 competencies goes to the people chosen on <a href="#/form2/setup">Form 2 setup</a>, or to cadre and admins while nobody is.</p>
       ${flat.length ? "" : `<p class="note">There's no org chart yet, so everything goes to all staff. An admin builds it from <a href="#/org">Wing › Org chart</a>.</p>`}</div>`;
     if (!admin) return;
     el.querySelectorAll("tr[data-k]").forEach((tr) => {

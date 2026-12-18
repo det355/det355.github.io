@@ -1,14 +1,17 @@
-// My record: a cadet's own attendance, PFRA scores, LLAB evaluations, inspections and discipline. Nothing about anyone else.
+// My record: a cadet's own attendance, PFRA scores, LLAB evaluations, Form 2s, inspections and discipline. Nothing about anyone else.
 import { need, T, myCadet, settingsFor, sameTerm, termOf, termsFor, statusTag } from "../lib/data.js";
 import { esc, today, fmtDay, fs, pct, plural, by } from "../lib/util.js";
 import { attendanceStats, attKey, ATT, eventApplies, pfaSummary, belowGoal, RATING, overallOf } from "../lib/calc.js";
 import { resultPill, uniformName, marksText } from "../lib/inspect.js";
 import { sortItems, shortNames, ratedItems, evalCard, ratingGrid } from "../lib/evals.js";
+import { passes } from "../lib/form2.js";
+import { scoreText, form2Card, markGrid, sortByDate } from "../lib/form2ui.js";
+import { downloadPDF } from "./form2.js";
 
 const termRef = {}; // the semester picked on this page, per cadet
 
 export async function render(el) {
-  await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "det_settings", "flight_roles", "inspections", "discipline", "evaluations", "eval_items");
+  await need("cadets", "events", "attendance", "pfa_tests", "pfa_results", "det_settings", "flight_roles", "inspections", "discipline", "evaluations", "eval_items", "form2s");
   const c = myCadet();
   if (!c) { el.innerHTML = `<div class="panel empty" style="margin-top:30px">Your account isn't linked to a roster row yet. Ask an admin to link it (Admin &rsaquo; Accounts). Until then, <a href="#/calendar">the Calendar</a> and <a href="#/todo">your to-do</a> work as usual.</div>`; return; }
   const det = c.detachment_id, s = settingsFor(det);
@@ -31,6 +34,9 @@ export async function render(el) {
   const mine = T("evaluations").filter((e) => e.cadet_id === c.id), showEv = c.tier === "GMC" || mine.length > 0;
   const ev = mine.filter((e) => inT(e.eval_date)).sort(by((e) => e.eval_date + e.created_at));
   const lastO = ev.length ? overallOf(ev[ev.length - 1], items) : null, rated = ratedItems(ev, items);
+  // Form 2s, the same way: GMC always get the panel, anyone else once they have one.
+  const myF2 = T("form2s").filter((f) => f.cadet_id === c.id), showF2 = c.tier === "GMC" || myF2.length > 0;
+  const f2 = sortByDate(myF2.filter((f) => inT(f.assess_date))), lastF = f2[f2.length - 1];
 
   el.innerHTML = `${ts.length > 1 ? `<div class="toolbar no-print pf-tb"><label class="pf-term">Semester <select id="term">${[...ts].reverse().map((t) => `<option value="${t.start || t.first || "0001-01-01"}"${t.start === term.start ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label></div>` : ""}
   <header class="prof-h"><div><h1>${esc(c.last_name)}${c.first_name ? `, ${esc(c.first_name)}` : ""}</h1>
@@ -38,10 +44,13 @@ export async function render(el) {
     <div class="keys"><div><span>PT attendance</span><b class="${cls(st.PT.pct)}">${pct(st.PT.pct)}</b></div><div><span>LLAB attendance</span><b class="${cls(st.LLAB.pct)}">${pct(st.LLAB.pct)}</b></div>
       <div><span>Unexcused</span><b class="${st.PT.unx + st.LLAB.unx ? "neg" : ""}">${st.PT.unx + st.LLAB.unx}</b></div><div><span>Latest PFRA</span><b class="${p.latest != null && p.latest < s.pfa_pass ? "neg" : ""}">${p.latest == null ? "None" : fs(p.latest)}</b></div>
       <div><span>Latest inspection</span><b class="${insp.length && !insp[0].passed ? "neg" : ""}">${insp.length ? `${fs(+insp[0].score)}` : "None"}</b></div>
-      ${showEv ? `<div><span>Latest evaluation</span><b class="${lastO === "red" ? "neg" : ""}">${ev.length ? (lastO ? RATING[lastO].label : "No rating") : "None"}</b></div>` : ""}</div></header>
+      ${showEv ? `<div><span>Latest evaluation</span><b class="${lastO === "red" ? "neg" : ""}">${ev.length ? (lastO ? RATING[lastO].label : "No rating") : "None"}</b></div>` : ""}
+      ${showF2 ? `<div><span>Latest Form 2</span><b class="${lastF && !passes(lastF.score) ? "neg" : ""}">${lastF ? scoreText(lastF.score) : "None"}</b></div>` : ""}</div></header>
   <div class="split"><div>
     ${showEv ? `<section class="panel"><h2>Evaluations · ${esc(term.name)}</h2>${ev.length ? [...ev].reverse().map((e) => evalCard(e, items, lab)).join("")
       + (rated.length ? `<div class="mx-h"><h3>Every rated SOB and trait</h3></div>${ratingGrid(ev, rated, false)}` : "") : `<p class="mut">No evaluations yet this semester.</p>`}</section>` : ""}
+    ${showF2 ? `<section class="panel"><h2>Form 2s · ${esc(term.name)}</h2>${f2.length ? `<p class="note" style="margin-top:0">The Leadership Attribute Assessment. Each competency is +1 (shown at the right level), −1 (not yet, and the assessor says why) or not observed. An area counts −1, 0 or +1; the score adds up the five areas, and +1 or better passes. Open one to see it on the paper form, or download them as a PDF.</p>`
+      + [...f2].reverse().map((f) => form2Card(f, ` <a href="#/form2/${f.id}">Open</a>`)).join("") + `<div class="mx-h"><h3>Every competency marked</h3><button class="linkbtn" id="f2pdf">Download PDF</button></div>${markGrid(f2)}` : `<p class="mut">No Form 2s yet this semester.</p>`}</section>` : ""}
     <section class="panel"><h2>Attendance · ${esc(term.name)}</h2>
       <p class="note">Percent is attended (present or late) out of attended plus unexcused. Excused absences don't count against you. The goal is ${pct(s.attendance_goal)}. ${plural(st.PT.exc + st.LLAB.exc, "excused absence")}${st.PT.pend + st.LLAB.pend ? `, ${st.PT.pend + st.LLAB.pend} pending` : ""}.</p>
       ${past.length ? `<table class="t"><thead><tr><th>Date</th><th>Event</th><th>Status</th><th>Note</th></tr></thead><tbody>${past.map((e) => { const a = A[e.id + "|" + c.id], k = a && ATT[a.status]; return `<tr><td class="nowrap">${esc(fmtDay(e.event_date))}</td><td>${esc(e.name)}${e.counts ? "" : ' <span class="tag">Voluntary</span>'}</td><td>${k ? `<span class="chip ${k.cls}">${k.label}</span>` : '<span class="mut small">Not taken yet</span>'}</td><td class="mut small">${esc(a && a.note ? a.note : "")}</td></tr>`; }).join("")}</tbody></table>` : `<p class="mut">No events yet this semester.</p>`}
@@ -57,4 +66,5 @@ export async function render(el) {
       ${roles.length ? `<section class="panel"><h2>Flight positions</h2><table class="t"><tbody>${roles.map((r) => `<tr><td class="nowrap">${esc(fmtDay(r.week_start))}</td><td><b>${esc(r.position)}</b></td><td class="mut">${esc(r.flight)}</td></tr>`).join("")}</tbody></table></section>` : ""}
     </div></div>`;
   el.querySelector("#term")?.addEventListener("change", (e) => { termRef[c.id] = e.target.value; render(el); });
+  el.querySelector("#f2pdf")?.addEventListener("click", () => downloadPDF(f2, `Form 2s ${c.last_name} ${term.name}`));
 }

@@ -1,11 +1,12 @@
-// Inspections: score a line of cadets fast. Pick the event once. For each cadet everything starts
+// Inspections: score a line of cadets fast. Pick the event on the OPORD once. For each cadet everything starts
 // correct: tap only the discrepancies, mark a knowledge question they missed, then Save and next.
 // The list on the left is the roster (in flight order), minus anyone marked absent at the event.
 import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, cadetsActive, defaultDet, settingsFor, termOf, unitsFor } from "../lib/data.js";
-import { esc, toast, today, addDays, fmtDay, fs, plural, by, AS_LEVELS } from "../lib/util.js";
+import { esc, toast, today, fmtDay, fs, plural, by, AS_LEVELS } from "../lib/util.js";
 import { pageHead, exportRows, exportButtons, confirmDialog } from "../lib/ui.js";
 import { UNIFORMS, UNIFORM_KEYS, itemsOf, perItem, scoreOf, uniformFromText, resultPill, uniformName, marksText, DA_POINTS, Q_POINTS, QUESTIONS } from "../lib/inspect.js";
 import { discDialog } from "./discipline.js";
+import { opordEvents, pickEvent } from "../lib/portal.js";
 
 // Kept between visits so a POC can step away and come back to the same line.
 const st = { ev: null, date: null, who: "", flt: "", as: "", q: "", view: "event" };
@@ -15,15 +16,6 @@ let last = null; // the inspection just saved, for Undo and Log discipline
 const ABSENT = new Set(["excused", "unexcused", "pending"]);
 const canEdit = (i) => isCadre() || i.inspector_id === S.me.id;
 const cname = (c) => `C/${c.last_name}`;
-
-// Today's event (an LLAB first), else the latest LLAB in the past week, else the latest event in it.
-function pickEvent(evs, now) {
-  const on = evs.filter((e) => e.event_date === now);
-  if (on.length) return (on.find((e) => e.kind === "LLAB") || on[0]).id;
-  const wk = evs.filter((e) => e.event_date < now && e.event_date >= addDays(now, -7));
-  const l = wk.find((e) => e.kind === "LLAB") || wk[0];
-  return l ? l.id : "";
-}
 
 // The uniform a cadet most likely wore: the event's uniform of the day, except that a new cadet who
 // has been in comparative dress stays in it; with no uniform of the day, whatever they wore last.
@@ -39,9 +31,10 @@ function guessUniform(c, uod) {
 export async function render(el, r) {
   await need("cadets", "events", "attendance", "inspections", "det_settings", "opord_events");
   const det = defaultDet(), s = settingsFor(det), now = today();
-  const evs = T("events").filter((e) => e.detachment_id === det && e.event_date >= addDays(now, -42) && e.event_date <= addDays(now, 7))
-    .sort((a, b) => b.event_date.localeCompare(a.event_date) || (a.kind === "LLAB" ? -1 : b.kind === "LLAB" ? 1 : a.name.localeCompare(b.name)));
-  if (st.ev == null || (st.ev && !evs.some((e) => e.id === st.ev))) st.ev = pickEvent(evs, now);
+  // Only events on a published OPORD, from six weeks back to a week ahead; it starts on today's LLAB.
+  const evs = opordEvents(det, now);
+  if (!st.ev || !evs.some((e) => e.id === st.ev)) st.ev = pickEvent(evs, now);
+  if (!evs.length) st.view = "term";
   if (!st.who) st.who = S.me.display_name;
 
   const ctx = () => {
@@ -56,23 +49,26 @@ export async function render(el, r) {
 
   // From the roster or a profile: #/inspections?cadet=<id>
   const want = r.query.get("cadet");
-  if (want && T("cadets").some((c) => c.id === want)) { cur = fresh(want); history.replaceState(null, "", "#/inspections"); }
+  if (want && evs.length && T("cadets").some((c) => c.id === want)) cur = fresh(want);
+  if (want) history.replaceState(null, "", "#/inspections");
 
-  const help = `<p><b>Set up once:</b> pick the event (it defaults to today's LLAB) and check the inspector name. The list is the roster in flight order; tap a cadet to score them. Anyone marked absent at the event is set aside, and cadets drop to <b>Done</b> as you save them.</p>
+  const help = `<p><b>Set up once:</b> pick the event on the OPORD (it starts on today's LLAB) and check the inspector name. The list is the roster in flight order; tap a cadet to score them. Anyone marked absent at the event is set aside, and cadets drop to <b>Done</b> as you save them.</p>
     <p><b>Each cadet:</b> every item starts correct. Tap only what's wrong (tap again to undo), tap <b>Wrong</b> for a knowledge question they missed, then <b>Save and next</b> (or press Enter). The uniform is picked for you from the uniform of the day and what the cadet wore last; change it if it's wrong.</p>
     <p><b>Scoring:</b> appearance is ${DA_POINTS} points split evenly across the uniform's items (${UNIFORM_KEYS.map((u) => `${UNIFORMS[u].label} ${fs(perItem(u))} each`).join(", ")}). Each of the ${QUESTIONS} knowledge questions is ${Q_POINTS} points. Both questions wrong, or a total under ${fs(s.insp_pass)}, is a fail. Admins set the pass mark on Admin &rsaquo; Settings.</p>
     <p>Results show on the cadet's profile, on their My record page, in the staff meeting and on the Overview. You can fix or delete your own; cadre can fix anyone's.</p>`;
 
   el.innerHTML = `<div class="insp-page">` + pageHead("Inspections", "Score uniform inspections at the line. Tap only what's wrong.", exportButtons("insp"), help) +
     (S.missing.inspections ? `<div class="panel section"><p class="note" style="margin:0">The inspections update hasn't been run on the database yet. An admin runs <b>supabase/migrations/20261210000000_inspections.sql</b> in the Supabase SQL Editor; then this page saves.</p></div>` : "") +
-    `<div class="toolbar insp-set">
-      <label class="f">Event<select id="ev"><option value="">No event (just the date)</option>${evs.map((e) => `<option value="${e.id}"${e.id === st.ev ? " selected" : ""}>${esc(e.name)} · ${esc(fmtDay(e.event_date))}</option>`).join("")}</select></label>
-      <label class="f">Date<input type="date" id="dt" value="${st.date || now}"></label>
+    (evs.length ? `<div class="toolbar insp-set">
+      <label class="f">Event on the OPORD<select id="ev">${evs.map((e) => `<option value="${e.id}"${e.id === st.ev ? " selected" : ""}>${esc(e.name)} · ${esc(fmtDay(e.event_date))}</option>`).join("")}</select></label>
       <label class="f">Inspector<input type="text" id="who" value="${esc(st.who)}" maxlength="60"></label>
     </div>
     <div id="last"></div>
-    <div class="insp"><aside class="panel insp-q" id="queue"></aside><section class="panel insp-card" id="card" tabindex="-1"></section></div>
-    <section class="panel section" id="log"></section></div>`;
+    <div class="insp"><aside class="panel insp-q" id="queue"></aside><section class="panel insp-card" id="card" tabindex="-1"></section></div>`
+      // Without an event there's no line to score, but Edit on an earlier result still opens its scoresheet here.
+      : `<div class="panel empty">No events on a published OPORD in the last six weeks. Inspections go with an event on the OPORD: once this week's OPORD is published, its LLAB shows up here. <a href="#/opord">OPORDs</a></div>
+    <div id="last"></div><div class="insp solo"><aside class="panel insp-q" id="queue"></aside><section class="panel insp-card" id="card" tabindex="-1"></section></div>`) +
+    `<section class="panel section" id="log"></section></div>`;
 
   // Handlers go on this page's own wrapper, so they leave with it when you open another page.
   const root = el.querySelector(".insp-page");
@@ -168,6 +164,7 @@ export async function render(el, r) {
 
   const save = async (advance) => {
     if (!cur) return;
+    if (!cur.editId && !X.ev) { toast("Pick the event on the OPORD first.", "err"); return; }
     const btn = $("#save"); if (btn) btn.disabled = true;
     const x = result(), c = T("cadets").find((y) => y.id === cur.cadetId);
     const score = { uniform: cur.uniform, marks: itemsOf(cur.uniform).filter((k) => cur.marks.has(k)), missed: cur.wrong.filter(Boolean).length, score: x.score, passed: x.passed, comments: ($("#cm").value || "").trim() || null };
@@ -234,8 +231,7 @@ export async function render(el, r) {
   };
   root.onchange = (e) => {
     const id = e.target.id;
-    if (id === "ev") { st.ev = e.target.value; X = ctx(); $("#dt").value = st.date; if (cur && !cur.editId) cur = fresh(cur.cadetId); drawAll(); }
-    else if (id === "dt") { if (!e.target.value) return; st.date = e.target.value; if (X.ev && X.ev.event_date !== st.date) { st.ev = ""; $("#ev").value = ""; } X = ctx(); drawAll(); }
+    if (id === "ev") { st.ev = e.target.value; X = ctx(); if (cur && !cur.editId) cur = fresh(cur.cadetId); drawAll(); }
     else if (id === "qf") { st.flt = e.target.value; drawQueue(); }
     else if (id === "qa") { st.as = e.target.value; drawQueue(); }
   };

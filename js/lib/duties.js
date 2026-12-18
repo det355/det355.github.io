@@ -6,14 +6,14 @@
 // An owner is { box: org position id, title, under: true to include the offices under it }, { fltcc: true } for
 // each flight's own commander, or { box: null } for all staff. An office nobody holds yet falls back to all staff,
 // so nothing goes unseen.
-import { S, T, isStaff, onDuty, defaultDet, settingsFor, unitsFor, flightRow, flightPositions, cadetsActive, audLabel } from "./data.js";
+import { S, T, isStaff, isCadre, onDuty, defaultDet, settingsFor, unitsFor, flightRow, flightPositions, cadetsActive, audLabel } from "./data.js";
 import { esc, by, today, addDays, weekStart, fmtDay, parseDay, plural } from "./util.js";
 import { attKey, eventApplies } from "./calc.js";
 import { orgTree, orgOf, meCid } from "./jobs.js";
-import { opordFor } from "./portal.js";
+import { opordFor, opordsOf, eventsOf, typeOf } from "./portal.js";
 import { icon } from "./icons.js";
 
-export const DUTY_TABLES = ["events", "attendance", "inspections", "opords", "flight_roles", "flights", "cadets", "det_settings"];
+export const DUTY_TABLES = ["events", "attendance", "inspections", "opords", "opord_events", "form2_plans", "form2_setters", "flight_roles", "flights", "cadets", "det_settings"];
 
 export const DUTIES = [
   { key: "attendance", label: "Take attendance", what: "An event in the last week that nobody has marked.", def: { code: "A1" } },
@@ -147,6 +147,18 @@ export function myDuties(det = defaultDet()) {
     const ws = weekStart(now), done = new Set(T("inspections").map((i) => i.event_id || i.inspection_date));
     for (const e of T("events").filter((x) => x.detachment_id === det && x.kind === "LLAB" && x.event_date >= ws && x.event_date <= now && !done.has(x.id) && !done.has(x.event_date))) {
       add("inspections", { due: e.event_date, text: `Score inspections for ${e.name}`, href: "#/inspections", html: row("insp", "#/inspections", `Score inspections: ${esc(e.name)}`, `${esc(fmtDay(e.event_date))} · none scored yet${forWho(det, "inspections")}`, "Score") });
+    }
+  }
+
+  // An LLAB in the coming week (on a draft OPORD too) with no Form 2 competencies set. This one isn't picked in
+  // Settings: it goes to the people cadre chose to set Form 2s up, or to cadre and admins while nobody is chosen.
+  if (!S.missing.form2 && has("opords", "opord_events", "form2_plans", "form2_setters")) {
+    const chosen = T("form2_setters").filter((s) => s.detachment_id === det);
+    if (chosen.length ? chosen.some((s) => s.profile_id === S.me.id) : isCadre()) {
+      const set = new Set(T("form2_plans").map((p) => p.opord_event_id)), end = addDays(now, 7);
+      for (const e of opordsOf(det).flatMap(eventsOf).filter((x) => typeOf(x) === "LLAB" && x.event_date >= now && x.event_date <= end && !set.has(x.id))) {
+        add("form2", { due: e.event_date, text: `Set the Form 2 competencies for ${e.name}`, href: "#/form2/setup", html: row("check", "#/form2/setup", `Set the Form 2 competencies: ${esc(e.name)}`, `${esc(fmtDay(e.event_date))} · every Form 2 there has to score them`, "Set them") });
+      }
     }
   }
 

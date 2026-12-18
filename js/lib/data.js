@@ -139,7 +139,7 @@ const TABLES = {
   profiles: () => selectAll("profiles", ["display_name", "id"]),
   det_settings: () => selectAll("det_settings", ["detachment_id"]),
   // Added by later SQL updates: the master schedule; the portal (OPORDs, tasks, resources, sign-ups, flight roles);
-  // inspections; flights (each flight's commander and positions); Jobs (org chart, taskings).
+  // inspections; flights (each flight's commander and positions); Jobs (org chart, taskings); Form 2s.
   schedule_items: optional("schedule_items", ["event_date", "opord", "created_at"]),
   opords: optional("opords", ["week_start", "id"], "portal"),
   opord_events: optional("opord_events", ["opord_id", "sort", "created_at"], "portal"),
@@ -154,6 +154,10 @@ const TABLES = {
   org_positions: optional("org_positions", ["detachment_id", "sort", "id"], "jobs"),
   taskings: optional("taskings", ["created_at", "id"], "jobs"),
   tasking_log: optional("tasking_log", ["at", "id"], "jobs"),
+  // Form 2s: each one filed, each OPORD event's setup, and who may set events up.
+  form2s: optional("form2s", ["assess_date", "created_at", "id"], "form2"),
+  form2_plans: optional("form2_plans", ["opord_event_id"], "form2"),
+  form2_setters: optional("form2_setters", ["detachment_id", "profile_id"], "form2"),
 };
 
 // Each table is read once and kept for 45 seconds. stale() after a save makes the next need() read it again, and
