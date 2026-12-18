@@ -2,7 +2,7 @@
 import { S, need, T, isStaff, onDuty, defaultDet, termOf, myCadet, settingsFor, sameTerm } from "../lib/data.js";
 import { esc, today, addDays, weekStart, fmtDay, by, parseDay, pct, localDay, DOW, DAY } from "../lib/util.js";
 import { attendanceStats, attKey, ATTENDED, eventApplies, belowGoal } from "../lib/calc.js";
-import { opordFor, opordOf, eventsOf, signupCounts, wireSignups, tasksFor } from "../lib/portal.js";
+import { opordFor, opordOf, eventsOf, signupCounts, suFailed, wireSignups, tasksFor } from "../lib/portal.js";
 import { taskingsOf, isOpen, myLabel } from "../lib/jobs.js";
 import { needsMe, wireNeeds, unmarked, whenDay } from "../lib/needs.js";
 import { icon } from "../lib/icons.js";
@@ -92,7 +92,8 @@ function nextCard(e, counts) {
     e.uod && `<li>${icon("shirt")}<span>${term("UOD")}: ${esc(e.uod)}</span></li>`,
   ].filter(Boolean).join("");
   let su = "";
-  if (e.opord_id && e.signup) {
+  if (e.opord_id && e.signup && suFailed(counts, e)) su = `<button class="btn" data-su-retry>Try again</button><small>Sign-ups didn't load</small>`;
+  else if (e.opord_id && e.signup) {
     const c = counts[e.id] || { n: 0, mine: false };
     const full = e.signup_cap && c.n >= e.signup_cap && !c.mine;
     su = (c.mine ? `<span class="su-me">You're signed up</span><button class="btn small" data-su="${e.id}" data-on="0">Cancel</button>`

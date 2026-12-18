@@ -181,7 +181,12 @@ export async function render(el, r) {
       if (all || inT(d) || (cy.term && term && cy.term === term.name)) feed.push({ k: "rank", d, t: cy.created_at || "", n, cy });
     }));
     drawFeed();
-  }).catch(() => {});
+  }).catch((e) => {
+    if (my !== gen || !el.isConnected) return;
+    console.warn("rankings", e);
+    el.querySelector("#rk").innerHTML = `<section class="panel section"><h2>Rankings</h2><p class="mut">Couldn't load this cadet's rankings.</p><button type="button" class="btn small" data-rk-retry>Try again</button></section>`;
+    el.querySelector("[data-rk-retry]").onclick = () => render(el, r);
+  });
 }
 
 // ------------------------------------------------------------------ evaluations

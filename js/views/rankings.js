@@ -308,7 +308,12 @@ export async function placementsFor(cid) {
     const key = [S.me.id, cy.updated_at, ...elig.map((c) => c.id)].join("|");
     let hit = placed.get(cy.id);
     if (!hit || hit.key !== key || Date.now() - hit.at > 60000) {
-      hit = { key, at: Date.now(), R: sb.rpc("cycle_results", { p_cycle: cy.id }).then(({ data, error }) => (error ? null : aggregate(data, elig.map((c) => c.id), { boot: 200 }))) };
+      // A failed load is not kept, so the next look asks again.
+      const R = sb.rpc("cycle_results", { p_cycle: cy.id }).then(({ data, error }) => {
+        if (error) { if (placed.get(cy.id)?.R === R) placed.delete(cy.id); throw error; }
+        return aggregate(data, elig.map((c) => c.id), { boot: 200 });
+      });
+      hit = { key, at: Date.now(), R };
       placed.set(cy.id, hit);
     }
     return hit.R.then((R) => R && { cy, R });

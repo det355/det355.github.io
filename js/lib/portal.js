@@ -74,10 +74,19 @@ export function opExtras(e) {
 }
 
 // Spots taken per event (everyone), and whether I'm in. Names are staff-only and come from the signups table.
+// A failed load comes back empty but marked with SU_FAILED, so a sign-up box says so instead of showing 0.
+export const SU_FAILED = Symbol("sign-up counts failed");
 export async function signupCounts(opordId) {
   const r = await sb.rpc("signup_counts", { p_opord: opordId });
-  return r.error ? {} : Object.fromEntries(r.data.map((x) => [x.opord_event_id, x]));
+  if (!r.error) return Object.fromEntries(r.data.map((x) => [x.opord_event_id, x]));
+  if (r.error.code === "PGRST202" || r.error.code === "42883") return {};
+  console.warn("signup_counts", r.error);
+  toast("Couldn't load sign-up counts.", "err");
+  return { [SU_FAILED]: true };
 }
+// The sign-up line when the counts didn't load: who's in (me included) is unknown, so offer a retry instead.
+export const suFailed = (counts, e) => !!counts[SU_FAILED] && !counts[e.id];
+const SU_RETRY = `<button type="button" class="btn small" data-su-retry>Try again</button>`;
 export async function toggleSignup(evId, on) {
   if (on) ok(await sb.from("signups").insert({ opord_event_id: evId }));
   else ok(await sb.from("signups").delete().eq("opord_event_id", evId).eq("profile_id", S.me.id));
@@ -86,6 +95,7 @@ export async function toggleSignup(evId, on) {
 // The sign-up control on an event card. counts: from signupCounts().
 export function signupBox(e, counts) {
   if (!e.signup) return "";
+  if (suFailed(counts, e)) return `<div class="su"><span class="su-n">Sign-ups didn't load</span>${SU_RETRY}</div>`;
   const c = counts[e.id] || { n: 0, mine: false };
   const full = e.signup_cap && c.n >= e.signup_cap && !c.mine;
   const left = e.signup_cap ? Math.max(0, e.signup_cap - c.n) : null;
@@ -94,6 +104,7 @@ export function signupBox(e, counts) {
     <button type="button" class="btn small${c.mine ? "" : " primary"}" data-su="${e.id}" data-on="${c.mine ? 0 : 1}"${full ? " disabled" : ""}>${c.mine ? "Cancel" : full ? "Full" : "Sign up"}</button></div>`;
 }
 export function wireSignups(root, redraw) {
+  root.querySelectorAll("[data-su-retry]").forEach((b) => (b.onclick = () => { b.disabled = true; redraw(); }));
   root.querySelectorAll("[data-su]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     try { await toggleSignup(b.dataset.su, b.dataset.on === "1"); toast(b.dataset.on === "1" ? "You're signed up." : "Sign-up cancelled."); await redraw(); }
