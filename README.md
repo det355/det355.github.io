@@ -305,7 +305,8 @@ Only the admin changes the chart. See [Building the org chart](#building-the-org
 
 ![To-do](docs/screenshots/jobs-my-jobs.jpg)
 
-- **Waiting on you.** Everything that needs a move from you, with the buttons right there: taskings and RFFs to **Accept** or **Decline**, work to **Greenlight** or **Send back** (with a link to open it first), and anything sent back to you to fix.
+- **Waiting on you.** Everything that needs a move from you, with the buttons right there, most urgent first. **Taskings**: taskings and RFFs to **Accept** or **Decline**, work to **Greenlight** or **Send back** (with a link to open it first), and anything sent back to you to fix. **Standing duties**, for staff: what your office owns this week, like filling a flight's rotation or writing next week's OPORD. Events that still need attendance share one **Take attendance** row, with a button for each event; it turns red once one of them is past.
+- **Rankings to submit.** Staff only, while a ranking is open and you haven't sent your list. It isn't part of the orange count.
 - **You're doing.** Taskings you've accepted and haven't finished.
 - **You gave out.** Taskings you sent that are still open, and where each one is. Staff only.
 - **Done.** Approved, declined and cancelled taskings you were part of.
@@ -391,12 +392,17 @@ POC accounts have everything GMC have (Parts 2 and 3), plus **People** under Win
 
 ### Staff overview
 
-**Staff tools → Overview** answers "what's going on this week, and what's waiting on me?" It shows:
+**Staff tools → Overview** answers "how is the wing doing this week?" It's for looking, not doing: anything that needs you (taskings, rankings, attendance to take) is on [your to-do](#taskings-on-your-to-do). It shows:
 
-- **The numbers.** Active cadets, attendance this week, unexcused absences, cadets who moved up the ladder in the last 7 days, and evaluation follow-ups flagged recently.
-- **To do.** Personal items like *Take attendance for PT 14.1*, *Submit your ranking*, *Score inspections for LLAB 14*, *Set the Form 2 competencies for LLAB 15* or *Greenlight: Spring semester calendar*, each with an **Open** button.
-- **This week's events** and whether attendance has been taken.
-- **Inspections this week**, once any are scored: how many were inspected and passed, and who failed, with their score and what was wrong.
+- **The numbers.** Active cadets (GMC and POC), attendance (present or late, out of the resolved marks: present, late and unexcused, at events that count), unexcused marks, and evaluation follow-ups flagged in the last three weeks. A week to come says *Not yet recorded* rather than 0.
+- **Events and attendance.** The week's events in date order, with how many marks each has and how many are unexcused, or *No attendance records yet*. Click one to open its attendance sheet.
+- **Master schedule.** Anything on the schedule that week that isn't already an attendance event, like a social or a planning meeting.
+- **Attendance exceptions.** Who was unexcused and where, with the note, and who moved up the [unexcused ladder](#attendance).
+- **Evaluation follow-ups**, Developmental and Significant, from the last three weeks.
+- **Inspections**, once any are scored: how many were inspected, how many failed and the average, and each failure with its score and what was wrong. POC see GMC results; cadre see everyone's.
+- **Discipline**, when there's an entry that week.
+
+Names link to the cadet's profile.
 
 ![Staff overview](docs/screenshots/staff-overview.jpg)
 

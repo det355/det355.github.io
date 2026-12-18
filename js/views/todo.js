@@ -1,6 +1,6 @@
 // My to-do: everything that needs you in one place. Taskings someone is waiting on you for, your suspenses by
 // due date, the taskings you're doing or gave out, and what's finished.
-import { S, need, isStaff, defaultDet } from "../lib/data.js";
+import { S, T, need, isStaff, defaultDet, inDet } from "../lib/data.js";
 import { esc, by, today, addDays, fmtDay, plural } from "../lib/util.js";
 import { pageHead } from "../lib/ui.js";
 import { tasksFor, isDone, taskLine } from "../lib/portal.js";
@@ -14,7 +14,7 @@ import { postDialog } from "./tasks.js";
 
 export async function render(el, r) {
   const staff = isStaff();
-  await need("cadets", "det_settings", "tasks", "task_done", "org_positions", "taskings", "tasking_log", ...(staff ? [...DUTY_TABLES, "profiles"] : []));
+  await need("cadets", "det_settings", "tasks", "task_done", "org_positions", "taskings", "tasking_log", ...(staff ? [...DUTY_TABLES, "profiles", "ranking_cycles", "ranking_submissions"] : []));
   const det = defaultDet(), now = today(), wk = addDays(now, 7);
 
   const all = S.missing.jobs ? [] : taskingsOf(det);
@@ -37,6 +37,9 @@ export async function render(el, r) {
   const anns = posts.filter((t) => t.kind === "announcement").sort(by((t) => t.created_at)).reverse().slice(0, 8);
   const mine = S.missing.jobs ? [] : orgTree(orgOf(det)).flat.filter((n) => holdsCadet(n, meCid()));
   const waiting = turn.length + att.length;
+  // Open ranking cycles you haven't submitted a list for (staff). Not part of the To-do count, as before.
+  const owe = staff ? T("ranking_cycles").filter((c) => c.status === "open" && (!c.detachment_id || inDet(c.detachment_id))
+    && T("ranking_submissions").find((x) => x.cycle_id === c.id && x.ranker_id === S.me.id)?.status !== "submitted") : [];
   // Standing duties, with "take attendance" for several events folded into one row of buttons, one per event.
   const attD = att.filter((d) => d.key === "attendance"), otherD = att.filter((d) => d.key !== "attendance");
   const attRow = attD.length > 1 ? `<div class="wo-r${attD.some((d) => d.due && d.due < now) ? " late" : ""}"><span class="wo-i">${icon("att")}</span><div class="wo-b"><span class="wo-t">Take attendance</span>
@@ -57,6 +60,7 @@ export async function render(el, r) {
           ${waiting ? `${turn.length ? `${att.length ? `<h3 class="grp-l">Taskings</h3>` : ""}<div class="wo">${turn.map(turnRow).join("")}</div>` : ""}
             ${att.length ? `${turn.length ? `<h3 class="grp-l">Standing duties</h3>` : ""}<div class="wo">${dutyRows}</div>` : ""}`
             : `<p class="wo-none">${icon("check")}<span><b>Nothing needs you right now.</b>Taskings to accept or greenlight, and your office's standing duties, show up here.</span></p>`}</section>
+        ${owe.length ? `<section class="panel"><h2>Rankings to submit <span class="cnt">${owe.length}</span></h2><div class="wo">${owe.map((c) => `<div class="wo-r"><span class="wo-i">${icon("rank")}</span><div class="wo-b"><a class="wo-t" href="#/rankings/${c.id}/mine">${esc(c.name)}</a><span class="wo-m">Open for rankings · you haven't submitted your list</span></div><div class="wo-a"><a class="btn small primary" href="#/rankings/${c.id}/mine">Rank cadets</a></div></div>`).join("")}</div></section>` : ""}
         ${S.missing.portal ? "" : `<section class="panel"><h2>Suspenses${open.length ? ` <span class="cnt">${open.length}</span>` : ""}</h2>
           ${groups.length ? groups.map(([h, l, cls]) => `<h3 class="grp-l${cls ? " " + cls : ""}">${h}</h3><div class="tks">${l.sort(by((t) => t.due || "")).map((t) => taskLine(t)).join("")}</div>`).join("")
             : `<p class="wo-none">${icon("check")}<span><b>All caught up.</b>When a suspense is aimed at you, it shows up here.</span></p>`}

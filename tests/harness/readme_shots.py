@@ -49,7 +49,7 @@ SHOTS = [
   S("jobs-rff-builder", "poc", "rff/new", h=960),
   S("jobs-rff", "poc", f"tasking/{tk('Holiday Social RFF')}", h=960),
   S("jobs-poam", "poc", "poam", h=860),
-  S("staff-overview", "poc", "staff", h=1000),
+  S("staff-overview", "cadre", "staff", js=[CL("#wkPrev")], h=1000),
   S("people-filters", "poc", "roster", js=["document.querySelector('details.flt').open=true"], h=760),
   S("cadet-profile", "poc", f"cadet/{star}", h=1000),
   S("cadet-profile-evals", "poc", f"cadet/{star}", js=[SV(".mx-h, #rk"), UP], h=900),

@@ -17,6 +17,7 @@ python3 sync.py                 # copies ../../js, css and img into site/ and bu
 python3 sweep2.py               # every page as each persona: "74 pages, 0 flagged"
 python3 inter.py                # the save flows and what each asks the database for: "flagged: 0"
 python3 f2check.py              # Form 2s, evaluations and inspections on OPORD events: "flagged: 0"
+python3 ovcheck.py              # Staff Overview and To-do: figures, weeks to come, no personal to-do on the overview: "flagged: 0"
 python3 stubtest.py             # the stub itself: "stub: 26 checks, 0 failed"
 ```
 

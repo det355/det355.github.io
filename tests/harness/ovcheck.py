@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Staff Overview and To-do checks: the overview has no personal to-do, its figures match the attendance formula,
+weeks to come say "Not yet recorded" instead of 0, the schedule doesn't repeat events, inspections stay within what
+the account may see, rows link to the existing pages; To-do keeps its actions, folds "Take attendance" into one row,
+lists rankings to submit, and the badge doesn't move.
+Usage: python3 ovcheck.py [shots-prefix]   (run from the harness folder after sync.py)"""
+import json, sys, time
+from cdp import Chrome, Page
+
+PFX = sys.argv[1] if len(sys.argv) > 1 else "shots/ov"
+bad = 0
+
+def check(cond, msg, extra=""):
+    global bad
+    if not cond: bad += 1
+    print(("ok   " if cond else "FAIL ") + msg + (f"  [{extra}]" if extra and not cond else ""), flush=True)
+
+def J(pg, expr):
+    return json.loads(pg.js(f"JSON.stringify({expr})") or "null")
+
+def text(pg, sel):
+    return pg.js(f"(document.querySelector({json.dumps(sel)})||{{}}).innerText||''") or ""
+
+def click(pg, sel, wait=0.5):
+    pg.js(f"document.querySelector({json.dumps(sel)}).click()"); time.sleep(wait)
+
+def problems(pg, label):
+    p = pg.problems()
+    check(not p, f"{label}: no console errors", "; ".join(p)[:500])
+
+# The week's attendance figures, worked out here from the tables the way the staff meeting does:
+# active cadets, events in the week that count; attended = present or late; denominator = attended + unexcused.
+FIGURES = """(async (ws, we) => {
+  const D = await import('./js/lib/data.js');
+  const cad = new Set(D.cadetsActive().map((c) => c.id));
+  const evs = D.T('events').filter((e) => D.inDet(e.detachment_id) && e.event_date >= ws && e.event_date <= we && e.counts).map((e) => e.id);
+  const m = D.T('attendance').filter((a) => cad.has(a.cadet_id) && evs.includes(a.event_id));
+  const att = m.filter((a) => a.status === 'present' || a.status === 'late').length, unx = m.filter((a) => a.status === 'unexcused').length;
+  return { att, unx, denom: att + unx };
+})"""
+
+def fact(pg, i):
+    return J(pg, f"(()=>{{const f=document.querySelectorAll('.ov-facts .fact')[{i}];return f?{{v:f.querySelector('.v').innerText,l:f.querySelector('.l').innerText,s:f.querySelector('.s').innerText}}:null}})()")
+
+ch = Chrome()
+try:
+    pg = Page(ch, 1280, 900, light=True)
+
+    # ---- Staff Overview, this week, as cadre
+    pg.go("cadre", "staff"); st = pg.settle()
+    check(st.get("h1") == "Staff overview", "overview: titled Staff overview", st.get("h1"))
+    body = text(pg, "#view")
+    check("To do" not in body and "Greenlight" not in body and "Take attendance" not in body and "Submit your ranking" not in body,
+          "overview: no personal to-do (taskings, rankings, standing duties)")
+    check(not pg.js("document.querySelector('#view [data-do], #view .wo, #view .tk input[type=checkbox]')"), "overview: no accept / greenlight / check-off controls")
+    check(pg.js("!!document.querySelector('#wkPrev') && !!document.querySelector('#wkNext') && !!document.querySelector('#wkPick') && !!document.querySelector('a[href=\"#/meeting\"]')"),
+          "overview: week buttons, date picker and Staff meeting slides kept")
+    check("OPORD 14" in text(pg, ".ph p"), "overview: header names the OPORD", text(pg, ".ph p"))
+    check(pg.js("document.querySelectorAll('.ov-facts .fact').length") == 4, "overview: four figures")
+    rows = J(pg, "[...document.querySelectorAll('.ov .ag li .ag-n a')].map(a=>a.getAttribute('href'))")
+    check(len(rows) == 4 and all(h.startswith("#/attendance/event/") for h in rows), "overview: this week's four events, each linking to its attendance sheet", rows)
+    check("No attendance records yet" in body, "overview: events with no marks say so")
+    sched = J(pg, "[...document.querySelectorAll('.ov .panel:nth-child(2) .ag-n')].map(n=>n.firstChild.textContent.trim())")
+    evn = J(pg, "[...document.querySelectorAll('.ov .ag li .ag-n a')].map(a=>a.textContent.trim().toLowerCase())")
+    check(sched and not any(any(s.lower().startswith(e) for e in evn) for s in sched), "overview: master schedule leaves out items already listed as events", sched)
+    att = fact(pg, 1)
+    check(att and att["v"] == "n/a" and "No resolved marks" in att["s"], "overview: attendance is n/a with no resolved marks this week", att)
+    pg.shot(f"{PFX}-this-week.png")
+    problems(pg, "overview this week")
+
+    # ---- last week: the figures match the formula
+    click(pg, "#wkPrev")
+    f = J(pg, "null") or None
+    f = json.loads(pg.js(f"{FIGURES}('2026-11-30','2026-12-06').then(JSON.stringify)") or "{}")
+    att = fact(pg, 1); unx = fact(pg, 2)
+    want = f"{round(100 * f['att'] / f['denom'])}%" if f.get("denom") else "n/a"
+    check(att and att["v"] == want, f"overview last week: attendance {want} matches the formula", att)
+    check(att and str(f.get("denom")) in att["s"], "overview last week: says how many resolved marks it's out of", att)
+    check(unx and unx["v"] == str(f.get("unx")), "overview last week: unexcused count matches", unx)
+    check("Past week" in text(pg, ".ph p"), "overview last week: header says Past week")
+    names = J(pg, "[...document.querySelectorAll('.ov-l li > a[href^=\"#/cadet/\"]')].map(a=>a.getAttribute('href'))")
+    check(len(names) > 0, "overview last week: watchlist rows link to cadet profiles", names)
+    problems(pg, "overview last week")
+
+    # ---- next week: nothing recorded yet, not zeros
+    click(pg, "#wkNow"); click(pg, "#wkNext")
+    att = fact(pg, 1); unx = fact(pg, 2)
+    check(att and att["s"] == "Not yet recorded" and unx and unx["s"] == "Not yet recorded" and "0" not in att["v"] + unx["v"],
+          "overview next week: attendance and unexcused say Not yet recorded, not 0", [att, unx])
+    check("Coming week" in text(pg, ".ph p"), "overview next week: header says Coming week")
+    pg.shot(f"{PFX}-next-week.png")
+
+    # ---- a POC sees inspections for GMC only (canSeeSensitive), as before
+    pg.go("poc", "staff"); pg.settle(); click(pg, "#wkPrev")
+    tiers = json.loads(pg.js("""(async () => { const D = await import('./js/lib/data.js');
+      const ids = [...document.querySelectorAll('.ov-col .panel')].filter(p => /Inspections/.test(p.querySelector('h2').textContent))
+        .flatMap(p => [...p.querySelectorAll('a[href^="#/cadet/"]')].map(a => a.getAttribute('href').split('/')[2]));
+      return JSON.stringify(ids.map(id => D.T('cadets').find(c => c.id === id)?.tier)); })()""") or "[]")
+    check(all(t == "GMC" for t in tiers), "overview as POC: inspection rows are GMC cadets only", tiers)
+    insp_poc = text(pg, ".ov-col:last-child")
+    pg.go("cadre", "staff"); pg.settle(); click(pg, "#wkPrev")
+    check(J(pg, "/(\\d+) inspected/.exec(document.querySelector('.ov-sum')?.textContent||'')?.[1]") is not None, "overview as cadre: inspection summary shown")
+
+    # ---- GMC can't open it
+    pg.go("gmc", "staff"); st = pg.settle()
+    check(st.get("h1") != "Staff overview", "overview: a GMC cadet can't open it", st.get("h1"))
+
+    # ---- phone
+    ph = Page(ch, 390, 844, light=True, mobile=True)
+    ph.go("cadre", "staff"); ph.settle()
+    check(ph.js("document.documentElement.scrollWidth <= innerWidth + 1"), "overview phone: no sideways scrolling")
+    check(ph.js("getComputedStyle(document.querySelector('.ov')).gridTemplateColumns.split(' ').length") == 1, "overview phone: one column")
+    ph.shot(f"{PFX}-phone.png", full=True)
+    problems(ph, "overview phone")
+
+    # ---- To-do, as a POC with standing duties
+    pg.go("poc", "todo"); st = pg.settle()
+    check(st.get("h1") == "My to-do", "todo: titled My to-do", st.get("h1"))
+    badge = text(pg, "#side [data-badge] .bd")
+    check(pg.js("!!document.querySelector('[data-do=approve]') && !!document.querySelector('[data-do=accept]')"), "todo: Greenlight and Accept buttons kept")
+    grp = J(pg, "[...document.querySelectorAll('.tdo-main section:first-child .grp-l')].map(h=>h.textContent)")
+    check(grp == ["Taskings", "Standing duties"], "todo: Waiting on you grouped into Taskings and Standing duties", grp)
+    evb = J(pg, "[...document.querySelectorAll('.wo-evs a')].map(a=>a.getAttribute('href'))")
+    check(len(evb) == 4 and all(h.startswith("#/attendance/event/") for h in evb), "todo: Take attendance folded into one row, a button per event", evb)
+    check(pg.js("document.querySelector('.wo-evs').closest('.wo-r').classList.contains('late')"), "todo: the attendance row is marked late (events already past)")
+    cnt = text(pg, ".tdo-main section:first-child h2 .cnt")
+    check(cnt == "8", "todo: Waiting on you still counts each item (8)", cnt)
+    check(pg.js("!!document.querySelector('.tk input[type=checkbox]')"), "todo: suspense checkboxes kept")
+    check("Rankings to submit" not in text(pg, "#view"), "todo: no rankings section when none are open")
+    problems(pg, "todo")
+
+    # rankings to submit: an open cycle with no list from me shows up, the badge stays the same
+    pg.js("""(async () => { const D = await import('./js/lib/data.js'); await D.need('ranking_cycles', 'ranking_submissions');
+      D.S.t.ranking_cycles.push({ id: 'cy-test', name: 'Spring POC rankings', status: 'open', detachment_id: 1, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' });
+      location.hash = '#/todo?x=1'; })()"""); time.sleep(1.2)
+    rk = text(pg, "#view")
+    check("Rankings to submit" in rk and "Spring POC rankings" in rk and pg.js("!!document.querySelector('a[href=\"#/rankings/cy-test/mine\"]')"),
+          "todo: an open ranking you haven't submitted shows, linking to your list", rk[:200])
+    check(text(pg, "#side [data-badge] .bd") == badge, "todo: the To-do badge doesn't change", [badge, text(pg, "#side [data-badge] .bd")])
+    pg.shot(f"{PFX}-todo.png", full=True)
+
+    # ---- To-do as GMC: no staff groups, still works
+    pg.go("gmc", "todo"); pg.settle()
+    check("Standing duties" not in text(pg, "#view") and "Rankings to submit" not in text(pg, "#view"), "todo as GMC: no standing duties or rankings")
+    problems(pg, "todo gmc")
+
+    ph.go("poc", "todo"); ph.settle()
+    check(ph.js("document.documentElement.scrollWidth <= innerWidth + 1"), "todo phone: no sideways scrolling")
+    problems(ph, "todo phone")
+finally:
+    ch.close()
+print(f"flagged: {bad}")
+sys.exit(1 if bad else 0)
