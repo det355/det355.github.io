@@ -487,7 +487,12 @@ Go back and change **Pending** to Excused or Unexcused once it's decided. Pendin
 
 #### Tracker
 
-**Tracker** is the semester grid: every cadet down the side, grouped by school, and every event across the top. Each cell is colored by status, and a dash means the event isn't required for that AS level. Click an event name to open its sheet. **Download** exports the grid.
+**Tracker** is the semester grid. Every cadet is down the side, grouped by school, with their PT %, LLAB % and unexcused count pinned next to their name. Every event is across the top, grouped by week and dated, with a blue line under PT and an orange line under LLAB.
+
+- **Reading it.** Present is a small green dot, so Late, Excused, Pending and Unexcused stand out. A dashed ring is a past event nobody has marked yet. A striped square means the event isn't required for that AS level, and an orange corner means the mark has a note. Hover a square for the details.
+- **Turnout %** along the bottom is each event's attendance. Red percentages are below the attendance goal.
+- It opens at the latest events. Click an event name to open its sheet, and **Download** exports the grid.
+- **Edit marks** (staff) lets you change marks right on the grid. Click or tap a square to pick a status, clear it, or add a note. On a computer you can also use the keyboard: the arrow keys move, **P**, **L**, **E**, **N** and **U** mark Present, Late, Excused, Pending and Unexcused, and **Delete** clears. Every change saves straight away. **Done editing** turns it off again.
 
 ![Attendance tracker](docs/screenshots/attendance-tracker.jpg)
 

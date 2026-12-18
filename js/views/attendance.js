@@ -1,5 +1,5 @@
 import { sb, S, need, stale, T, cadetsAll, ok, isStaff, isCadre, inDet, defaultDet, settingsFor, multiDet, detName, termsFor, termOf, sameTerm, statusTag, audLabel } from "../lib/data.js";
-import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural, listAnd } from "../lib/util.js";
+import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupBy, by, pct, AS_LEVELS, plural, listAnd, DOW, parseDay } from "../lib/util.js";
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, menu, mi } from "../lib/ui.js";
 import { ATT, ATT_ORDER, ATTENDED, attendanceStats, attKey, eventApplies, ladderAction, belowGoal } from "../lib/calc.js";
 import { icon } from "../lib/icons.js";
@@ -260,34 +260,146 @@ function checkinView(el, id) {
 
 // ---------------------------------------------------------------- tracker matrix
 const tst = { q: "", as: "", tier: "", school: "", status: "" };
+// The semester at a glance: one row per cadet, one column per event, grouped into weeks. Present is a quiet dot so
+// late, excused, pending and unexcused marks stand out; an empty ring is a mark nobody has made yet.
+// Staff can turn on Edit marks to change any mark right here: click a square for the statuses and a note, or use
+// the keyboard (arrows to move, P L E N U to mark, Delete to clear, Enter for the menu).
+let trkEdit = false;
+const KEYS = { p: "present", l: "late", e: "excused", n: "pending", u: "unexcused" };
+const KEY_OF = Object.fromEntries(Object.entries(KEYS).map(([k, v]) => [v, k.toUpperCase()]));
 function trackerView(el) {
+  let focusKey = null;
   const draw = () => {
     const evs = [...termEvents()].sort(by((e) => e.event_date + e.name));
     const A = attKey(T("attendance"));
     const cad = applyFilter(cadetsAll(), tst).sort(by((c) => (c.school || "~") + "|" + c.last_name));
     const bySchool = groupBy(cad, (c) => c.school || "No school set");
     const stats = Object.fromEntries(cad.map((c) => [c.id, attendanceStats(c, evs, A)]));
-    const goal = settingsFor(defaultDet()).attendance_goal;
+    const goal = settingsFor(defaultDet()).attendance_goal, now = today();
+    // weeks, numbered within the semester; every other week is shaded so the columns read in blocks
+    const wks = [...new Set(evs.map((e) => weekStart(e.event_date)))];
+    const wkOf = (e) => wks.indexOf(weekStart(e.event_date));
+    const firsts = new Set(wks.map((w) => evs.find((e) => weekStart(e.event_date) === w).id));
+    const band = (e) => (wkOf(e) % 2 ? " wk2" : "") + (firsts.has(e.id) && wkOf(e) > 0 ? " wk-s" : "");
+    const can = isStaff();
+    const editable = (ev, c) => can && trkEdit && c.detachment_id === ev.detachment_id && eventApplies(ev, c);
+    const mark = (a, ev) => a ? (a.status === "present" || a.status === "alt_pt" ? `<i class="tm tm-p"></i>` : `<span class="tm tm-x ${ATT[a.status].cls}">${ATT[a.status].short}</span>`) + (a.note ? `<i class="tm-n" aria-hidden="true"></i>` : "")
+      : ev.event_date <= now ? `<i class="tm tm-o"></i>` : "";
+    const label = (ev, c, a) => `${c.last_name}, ${ev.name} ${fmtDay(ev.event_date)}: ${a ? ATT[a.status].label + (a.note ? ` (${a.note})` : "") : ev.event_date <= now ? "not marked" : "upcoming"}`;
     const cell = (ev, c) => {
-      if (c.detachment_id !== ev.detachment_id) return `<td></td>`;
-      if (!eventApplies(ev, c)) return `<td><span class="chip a-nr">·</span></td>`;
-      const a = A[ev.id + "|" + c.id];
-      return `<td>${a ? `<span class="chip ${ATT[a.status].cls}" title="${esc(ev.name)}: ${ATT[a.status].label}${a.note ? " (" + esc(a.note) + ")" : ""}">${ATT[a.status].short}</span>` : ""}</td>`;
+      const b = band(ev);
+      if (c.detachment_id !== ev.detachment_id) return `<td class="tc${b}"></td>`;
+      if (!eventApplies(ev, c)) return `<td class="tc nr${b}" title="${esc(ev.name)}: not required for ${esc(c.as_level || "this AS level")}"></td>`;
+      const a = A[ev.id + "|" + c.id], k = ev.id + "|" + c.id;
+      if (editable(ev, c)) return `<td class="tc${b}"><button type="button" class="tcb" data-k="${k}" aria-label="${esc(label(ev, c, a))}" tabindex="-1">${mark(a, ev)}</button></td>`;
+      return `<td class="tc${b}"${a || ev.event_date <= now ? ` title="${esc(label(ev, c, a))}"` : ""}>${mark(a, ev)}</td>`;
     };
-    const pc = (v) => v == null ? `<td class="num mut">n/a</td>` : `<td class="num"><b class="${belowGoal(v, goal) ? "neg" : ""}">${pct(v)}</b></td>`;
-    el.innerHTML = filterBar(cadetsAll(), tst, `<span class="sp"></span>${termPicker()}${exportButtons("tracker")}`) +
-      `<div class="panel tablewrap" style="max-height:75vh;overflow:auto">${evs.length && cad.length ? `<table class="matrix"><thead><tr><th></th>${evs.map((e) => `<th class="ev" title="${esc(e.name)} ${esc(fmtDay(e.event_date))}"><a href="#/attendance/event/${e.id}">${esc(e.name)}</a></th>`).join("")}<th>PT %</th><th>LLAB %</th><th>Unx</th></tr>
-        <tr><th></th>${evs.map((e) => `<th style="font-size:10px">${esc(fmtDay(e.event_date).replace(" ", " "))}</th>`).join("")}<th></th><th></th><th></th></tr></thead><tbody>
-        ${Object.entries(bySchool).map(([s, list]) => `<tr class="grp"><td colspan="${evs.length + 4}">${esc(s)}</td></tr>` + list.map((c) => { const x = stats[c.id]; const unx = x.PT.unx + x.LLAB.unx; return `<tr><td class="nm"><a href="#/cadet/${c.id}">${esc(c.last_name)}${c.first_name ? ", " + esc(c.first_name) : ""}</a>${c.status !== "active" ? ` ${statusTag(c)}` : ""}</td>${evs.map((e) => cell(e, c)).join("")}${pc(x.PT.pct)}${pc(x.LLAB.pct)}<td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td></tr>`; }).join("")).join("")}
-        </tbody></table>` : `<div class="empty">Nothing to show yet.</div>`}</div>
-      <p class="legend">${ATT_ORDER.map((k) => `<span><span class="chip ${ATT[k].cls}">${ATT[k].short}</span> ${ATT[k].label}</span>`).join("")}<span><span class="chip a-nr">·</span> Not required for this AS level</span></p>`;
+    const pc = (v) => v == null ? `<td class="ts mut">–</td>` : `<td class="ts"><b class="${belowGoal(v, goal) ? "neg" : ""}">${pct(v)}</b></td>`;
+    // each event's turnout: attended out of attended plus unexcused, like the cadets' percentages
+    const turnout = (ev) => {
+      let at = 0, unx = 0, miss = 0;
+      for (const c of cad) { if (c.detachment_id !== ev.detachment_id || !eventApplies(ev, c)) continue; const a = A[ev.id + "|" + c.id]; if (!a) miss++; else if (ATTENDED.has(a.status)) at++; else if (a.status === "unexcused") unx++; }
+      return ev.event_date > now ? "" : at + unx ? `<span class="${belowGoal(at / (at + unx), goal) ? "neg" : ""}">${Math.round((at / (at + unx)) * 100)}</span>` : miss ? '<span class="mut">–</span>' : "";
+    };
+    const wkHead = wks.map((w, i) => { const n = evs.filter((e) => weekStart(e.event_date) === w).length; return `<th class="tw${i % 2 ? " wk2" : ""}${i ? " wk-s" : ""}" colspan="${n}" title="Week of ${esc(fmtDay(w))}">${n > 1 ? `Wk ${i + 1}` : i + 1}</th>`; }).join("");
+    const evHead = evs.map((e) => `<th class="te k-${esc((e.kind || "other").toLowerCase())}${e.counts ? "" : " nc"}${e.event_date > now ? " fut" : ""}${band(e)}" title="${esc(e.name)}, ${esc(DOW[parseDay(e.event_date).getDay()])} ${esc(fmtDay(e.event_date))}${e.counts ? "" : " (not counted)"}"><a href="#/attendance/event/${e.id}"><span class="te-n">${esc(e.name)}</span></a><span class="te-d"><small>${esc(DOW[parseDay(e.event_date).getDay()].slice(0, 2))}</small>${+e.event_date.slice(8)}</span></th>`).join("");
+    const row = (c) => { const x = stats[c.id], unx = x.PT.unx + x.LLAB.unx; return `<tr><th class="tn" scope="row"><a href="#/cadet/${c.id}">${esc(c.last_name)}${c.first_name ? `<span class="mut">, ${esc(c.first_name)}</span>` : ""}</a>${c.status !== "active" ? ` ${statusTag(c)}` : ""}</th>${pc(x.PT.pct)}${pc(x.LLAB.pct)}<td class="ts ts-u">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>${evs.map((e) => cell(e, c)).join("")}<td class="tpad"></td></tr>`; };
+    const keep = el.querySelector(".trk-wrap"), sx = keep ? keep.scrollLeft : null, sy = keep ? keep.scrollTop : null;
+    el.innerHTML = filterBar(cadetsAll(), tst, `<span class="sp"></span>${termPicker()}${can ? `<button type="button" class="btn${trkEdit ? " primary" : ""}" id="trkEdit" aria-pressed="${trkEdit}">${trkEdit ? "Done editing" : "Edit marks"}</button>` : ""}${exportButtons("tracker")}`) +
+      (trkEdit ? `<p class="trk-hint"><span class="tap-only">Tap a square to change its mark or add a note.</span><span class="kb-only">Click a square to change its mark or add a note. Or use the keyboard: arrows move, <kbd>P</kbd> Present, <kbd>L</kbd> Late, <kbd>E</kbd> Excused, <kbd>N</kbd> Pending, <kbd>U</kbd> Unexcused, <kbd>Delete</kbd> clears.</span> Each change saves right away.</p>` : "") +
+      `<div class="panel trk-wrap${trkEdit ? " editing" : ""}">${evs.length && cad.length ? `<table class="trk"><thead>
+        <tr class="tr-w"><th class="tn" rowspan="2"><span class="mut">${plural(cad.length, "cadet")} · ${plural(evs.length, "event")}</span></th><th class="ts" rowspan="2" title="PT attendance">PT</th><th class="ts" rowspan="2" title="LLAB attendance">LLAB</th><th class="ts ts-u" rowspan="2" title="Unexcused PT and LLAB">Unx</th>${wkHead}<th class="tpad" rowspan="2"></th></tr>
+        <tr class="tr-e">${evHead}</tr></thead><tbody>
+        ${Object.entries(bySchool).map(([s, list]) => `<tr class="grp"><th class="tn" scope="rowgroup">${esc(s)} <span class="mut">${list.length}</span></th><td colspan="${evs.length + 4}"></td></tr>` + list.map(row).join("")).join("")}
+        </tbody><tfoot><tr><th class="tn">Turnout %</th><td class="ts"></td><td class="ts"></td><td class="ts ts-u"></td>${evs.map((e) => `<td class="tc tt${band(e)}">${turnout(e)}</td>`).join("")}<td class="tpad"></td></tr></tfoot></table>` : `<div class="empty">Nothing to show yet.</div>`}</div>
+      <p class="legend trk-legend"><span><i class="tm tm-p"></i> Present</span>${ATT_ORDER.filter((k) => k !== "present").map((k) => `<span><span class="tm tm-x ${ATT[k].cls}">${ATT[k].short}</span> ${ATT[k].label}</span>`).join("")}<span><i class="tm tm-o"></i> Not marked yet</span><span><i class="tm tm-nr"></i> Not required for their AS level</span><span><i class="tm-n tm-n-l"></i> Has a note</span><span class="mut">Red percentages are below the ${Math.round(goal * 100)}% goal.</span></p>`;
+    const wrap = el.querySelector(".trk-wrap");
+    if (sx != null) { wrap.scrollLeft = sx; wrap.scrollTop = sy; }
+    else { // start at the most recent events
+      const last = [...el.querySelectorAll("th.te")].filter((t) => !t.classList.contains("fut")).pop();
+      if (last) {
+        // ...lined up on the start of a week, so no column shows cut in half under the names
+        const pinned = [...el.querySelectorAll("thead .tn, thead .ts")].filter((t) => getComputedStyle(t).position === "sticky").reduce((w, t) => w + t.offsetWidth, 0);
+        const want = last.offsetLeft + last.offsetWidth - wrap.clientWidth + 8;
+        const max = wrap.scrollWidth - wrap.clientWidth;
+        const starts = [...el.querySelectorAll("th.te")].filter((t, i) => i === 0 || t.classList.contains("wk-s")).map((t) => t.offsetLeft - pinned).filter((x) => x >= 0 && x <= max);
+        wrap.scrollLeft = starts.find((x) => x >= want) ?? Math.max(0, want);
+      }
+    }
     wireFilter(el, tst, draw);
     wireTerm(el, draw);
+    el.querySelector("#trkEdit")?.addEventListener("click", () => { trkEdit = !trkEdit; closePop(); draw(); });
     el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows("Attendance tracker", [
       ["Last name", "First name", "AS level", "School", ...evs.map((e) => `${e.name} (${e.event_date})`), "PT %", "LLAB %", "Unexcused PT", "Unexcused LLAB"],
-      ...cad.map((c) => { const x = stats[c.id]; return [c.last_name, c.first_name, c.as_level || "", c.school || "", ...evs.map((e) => { const a = A[e.id + "|" + c.id]; return a ? ATT[a.status].label : c.detachment_id === e.detachment_id && !eventApplies(e, c) ? "Not required" : ""; }), x.PT.pct == null ? "" : Math.round(x.PT.pct * 1000) / 10, x.LLAB.pct == null ? "" : Math.round(x.LLAB.pct * 1000) / 10, x.PT.unx, x.LLAB.unx]; }),
+      ...cad.map((c) => { const x = stats[c.id]; return [c.last_name, c.first_name, c.as_level || "", c.school || "", ...evs.map((e) => { const a = A[e.id + "|" + c.id]; return a ? ATT[a.status].label : c.detachment_id === e.detachment_id && !eventApplies(e, c) ? "Not required" : ""; }), x.PT.pct == null ? "" : Math.round(x.PT.pct * 100), x.LLAB.pct == null ? "" : Math.round(x.LLAB.pct * 100), x.PT.unx, x.LLAB.unx]; }),
     ], b.dataset.fmt, "Attendance")));
+    if (!trkEdit) return;
+    // ---- editing
+    const btns = [...wrap.querySelectorAll(".tcb")];
+    const at = (k) => btns.find((b) => b.dataset.k === k);
+    const focus = (b) => { if (!b) return; btns.forEach((x) => (x.tabIndex = -1)); b.tabIndex = 0; b.focus({ preventScroll: false }); focusKey = b.dataset.k; };
+    (at(focusKey) || btns[0]) && ((at(focusKey) || btns[0]).tabIndex = 0);
+    if (focusKey && at(focusKey) && document.activeElement === document.body) focus(at(focusKey));
+    const save = async (k, status) => {
+      const [eid, cid] = k.split("|");
+      const cur = A[k];
+      if ((cur ? cur.status : "") === (status || "")) return;
+      try { focusKey = k; await setMark(eid, cid, status); draw(); focus(at(k)); }
+      catch (x) { toast(x.message, "err"); }
+    };
+    // moving with the arrows: same row or same column among the editable squares
+    const move = (b, dx, dy) => {
+      const td = b.closest("td"), tr = td.parentElement, ci = td.cellIndex;
+      if (dx) { let x = td; do { x = dx > 0 ? x.nextElementSibling : x.previousElementSibling; } while (x && !x.querySelector(".tcb")); return x && x.querySelector(".tcb"); }
+      let r = tr; do { r = dy > 0 ? r.nextElementSibling : r.previousElementSibling; } while (r && !(r.cells[ci] && r.cells[ci].querySelector(".tcb")));
+      return r && r.cells[ci].querySelector(".tcb");
+    };
+    wrap.addEventListener("click", (e) => { const b = e.target.closest(".tcb"); if (b) { focus(b); openPop(b); } });
+    wrap.addEventListener("keydown", (e) => {
+      const b = e.target.closest(".tcb"); if (!b || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase(), arrows = { arrowright: [1, 0], arrowleft: [-1, 0], arrowdown: [0, 1], arrowup: [0, -1] };
+      if (arrows[k]) { e.preventDefault(); focus(move(b, ...arrows[k])); }
+      else if (KEYS[k]) { e.preventDefault(); save(b.dataset.k, KEYS[k]); }
+      else if (k === "delete" || k === "backspace") { e.preventDefault(); save(b.dataset.k, ""); }
+      else if (k === "enter" || k === " ") { e.preventDefault(); openPop(b); }
+    });
+    // the menu for one square: the five statuses, clear, and a note once there's a mark
+    function openPop(b) {
+      closePop();
+      const k = b.dataset.k, [eid, cid] = k.split("|"), ev = evs.find((x) => x.id === eid), c = cad.find((x) => x.id === cid), a = A[k];
+      const pop = document.createElement("div");
+      pop.className = "trk-pop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", `C/${c.last_name}, ${ev.name}`);
+      pop.innerHTML = `<div class="tp-h"><b>C/${esc(c.last_name)}</b><span>${esc(ev.name)} · ${esc(DOW[parseDay(ev.event_date).getDay()])} ${esc(fmtDay(ev.event_date))}</span></div>
+        <div class="stat-row tp-s">${ATT_ORDER.map((s) => `<button type="button" data-s="${s}" aria-pressed="${!!a && a.status === s}">${ATT[s].label}<kbd>${KEY_OF[s]}</kbd></button>`).join("")}</div>
+        ${a ? `<label class="tp-note">Note<input type="text" maxlength="300" value="${esc(a.note || "")}" placeholder="e.g. doctor's note, arrived 0612"></label>` : ""}
+        <div class="tp-f">${a ? `<button type="button" class="linkbtn" data-clear>Clear mark</button>` : `<span class="mut small">Not marked yet</span>`}<button type="button" class="btn small" data-close>Done</button></div>`;
+      document.body.appendChild(pop);
+      const r = b.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+      if (innerWidth > 600) {
+        let x = Math.min(Math.max(8, r.left + r.width / 2 - pw / 2), innerWidth - pw - 8), y = r.bottom + 8;
+        if (y + ph > innerHeight - 8) y = Math.max(8, r.top - ph - 8);
+        pop.style.left = x + "px"; pop.style.top = y + "px";
+      } else pop.classList.add("sheet");
+      pop.querySelectorAll("[data-s]").forEach((x) => (x.onclick = () => { closePop(); save(k, x.dataset.s); }));
+      pop.querySelector("[data-clear]")?.addEventListener("click", () => { closePop(); save(k, ""); });
+      pop.querySelector("[data-close]").onclick = () => { closePop(); focus(at(k)); };
+      const inp = pop.querySelector(".tp-note input");
+      if (inp) {
+        const keepNote = async () => { if ((inp.value.trim() || null) === (A[k]?.note || null)) return; try { await saveNote(eid, cid, inp.value); toast("Note saved."); } catch (x) { toast(x.message, "err"); } };
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); keepNote().then(() => { closePop(); draw(); focus(at(k)); }); } });
+        pop.dataset.note = "1"; pop._keep = keepNote;
+      }
+      pop.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePop(); focus(at(k)); return; }
+        if (e.target.matches("input")) return;
+        const s = KEYS[e.key.toLowerCase()]; if (s) { e.preventDefault(); closePop(); save(k, s); }
+      });
+      (pop.querySelector('[aria-pressed="true"]') || pop.querySelector("[data-s]")).focus();
+      setTimeout(() => document.addEventListener("pointerdown", outside, true));
+    }
+    function outside(e) { const p = document.querySelector(".trk-pop"); if (p && !p.contains(e.target) && !e.target.closest(".tcb")) { const n = p._keep; closePop(); if (n) n().then(draw); } }
   };
+  function closePop() { document.querySelectorAll(".trk-pop").forEach((p) => p.remove()); }
   draw();
 }
 

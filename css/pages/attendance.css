@@ -42,3 +42,90 @@ table.matrix td.nm{text-align:left;white-space:nowrap;padding:4px 10px 4px 0;pos
 table.matrix td .chip{min-width:30px;padding:3px 2px;font-size:12px}
 table.matrix tr.grp td{background:var(--surface);font:700 13px/1 var(--sans);font-stretch:90%;color:var(--ink);text-align:left;padding:14px 6px 6px;border-bottom:1px solid var(--line-strong)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink2);align-items:center;margin:4px 0 12px}
+
+/* ---- the semester tracker: cadets down the side, events across, grouped in weeks ---- */
+.trk-wrap{padding:0;overflow:auto;max-height:76vh;overscroll-behavior:contain;--nw:184px;--sw:46px;--wk:color-mix(in srgb,var(--ink) 3.5%,var(--surface))}
+.trk-wrap.editing{box-shadow:0 0 0 2px var(--orange)}
+table.trk{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.trk th,.trk td{background:var(--surface);padding:0;border-bottom:1px solid var(--line2)}
+.trk .wk2{background:var(--wk)}
+.trk .wk-s{border-left:1px solid var(--line)}
+/* sticky: the two header rows, the name and totals columns, the turnout row */
+.trk thead th{position:sticky;z-index:2}
+.trk .tr-w th{top:0;height:26px}
+.trk .tr-e th{top:26px}
+.trk .tn{position:sticky;left:0;z-index:3;width:var(--nw);min-width:var(--nw);max-width:var(--nw);text-align:left;padding:0 10px 0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.trk .ts{position:sticky;z-index:3;width:var(--sw);min-width:var(--sw);text-align:right;padding:0 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trk th.ts,.trk td.ts:nth-child(2){left:var(--nw)}
+.trk td.ts:nth-child(3),.trk thead th.ts:nth-child(3){left:calc(var(--nw) + var(--sw))}
+.trk .ts-u,.trk thead th.ts-u{left:calc(var(--nw) + var(--sw) * 2);border-right:1px solid var(--line-strong)}
+.trk thead .tn,.trk thead .ts{z-index:4;vertical-align:bottom;padding-bottom:8px;font:600 11.5px var(--sans);color:var(--muted)}
+.trk thead .tn{font-weight:500}
+.trk tbody .tn a{color:var(--ink);text-decoration:none}
+.trk tbody .tn a:hover{text-decoration:underline}
+.trk tbody .tn .mut{font-weight:400}
+.trk .tw{font:600 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 6px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.trk .te{vertical-align:bottom;padding:6px 0 5px;width:32px;min-width:32px;box-shadow:inset 0 -3px 0 var(--kc,var(--line-strong));border-bottom:1px solid var(--line)}
+.trk .te.k-pt{--kc:#6E8BB0}
+.trk .te.k-llab{--kc:var(--orange)}
+.trk .te a{display:block;color:var(--ink2);text-decoration:none}
+.trk .te a:hover{color:var(--orange-ink)}
+.trk .te-n{display:block;writing-mode:vertical-rl;transform:rotate(180deg);margin:0 auto;max-height:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 11.5px/1 var(--sans);padding:2px 0}
+.trk .te-d{display:block;text-align:center;margin-top:6px;font:600 11.5px/1.1 var(--sans);color:var(--ink);font-variant-numeric:tabular-nums}
+.trk .te-d small{display:block;font:500 9.5px/1.2 var(--sans);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.trk .te.nc .te-n{font-style:italic;color:var(--muted)}
+.trk .te.fut a,.trk .te.fut .te-d{opacity:.5}
+.trk tbody tr:not(.grp) > *{height:30px}
+.trk tbody tr:not(.grp):hover > *{background-image:linear-gradient(color-mix(in srgb,var(--orange) 9%,transparent),color-mix(in srgb,var(--orange) 9%,transparent))}
+.trk tr.grp > *{height:auto;padding-top:16px;padding-bottom:6px;border-bottom:1px solid var(--line-strong);font:700 11px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--ink2)}
+.trk tr.grp .mut{font-weight:500;letter-spacing:0}
+.trk .tc{position:relative;width:32px;min-width:32px;text-align:center;vertical-align:middle}
+.trk .tc.nr{background-image:repeating-linear-gradient(-45deg,transparent 0 4px,color-mix(in srgb,var(--ink) 7%,transparent) 4px 5px)}
+.trk tfoot td,.trk tfoot th{position:sticky;bottom:0;z-index:2;height:28px;border-top:1px solid var(--line-strong);border-bottom:0;font:600 11px var(--sans);color:var(--ink2);font-variant-numeric:tabular-nums}
+.trk tfoot .tn,.trk tfoot .ts{z-index:4}
+.trk tfoot td.tc{position:sticky}
+.trk tfoot .tn{font-weight:600;color:var(--muted);font-size:11.5px}
+/* marks: present is a quiet dot, the rest are small labels, an empty ring is a mark still to make */
+.tm{display:inline-block;vertical-align:middle}
+.tm-p{width:8px;height:8px;border-radius:50%;background:#2E8B57;opacity:.6}
+.tm-x{min-width:27px;padding:2px 3px;border-radius:4px;font:600 10.5px/1.25 var(--sans);text-align:center}
+.tm-o{width:10px;height:10px;border-radius:50%;border:1.5px dashed var(--line-strong)}
+.tm-nr{width:14px;height:12px;border-radius:2px;background:repeating-linear-gradient(-45deg,transparent 0 3px,color-mix(in srgb,var(--ink) 18%,transparent) 3px 4px);border:1px solid var(--line)}
+.tm-n{position:absolute;top:3px;right:3px;width:0;height:0;border-left:6px solid transparent;border-top:6px solid var(--orange)}
+.tm-n-l{position:relative;display:inline-block;width:12px;height:12px;vertical-align:middle;border:1px solid var(--line);border-radius:2px;top:auto;right:auto}
+.tm-n-l::after{content:"";position:absolute;top:1px;right:1px;border-left:6px solid transparent;border-top:6px solid var(--orange)}
+.trk-legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.trk-legend > span{display:inline-flex;align-items:center;gap:6px}
+/* editing */
+.trk .tcb{display:grid;place-items:center;width:100%;height:30px;border:0;background:transparent;border-radius:6px;cursor:pointer;color:inherit;padding:0}
+.trk .tcb:hover{box-shadow:inset 0 0 0 1.5px var(--orange)}
+.trk .tcb:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--orange);background:color-mix(in srgb,var(--orange) 12%,transparent)}
+.trk-hint{margin:0 0 10px;font-size:13px;color:var(--ink2)}
+.trk-hint kbd,.trk-pop kbd{display:inline-block;font:600 10.5px/1.5 var(--mono);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--surface);color:var(--ink2)}
+.trk-pop{position:fixed;z-index:90;width:318px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:12px 12px 10px;animation:ddin .12s ease-out}
+.trk-pop.sheet{left:0;right:0;bottom:0;width:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(14px + env(safe-area-inset-bottom))}
+.tp-h{display:grid;gap:2px;margin-bottom:10px}
+.tp-h b{font-size:15px}
+.tp-h span{font-size:13px;color:var(--muted)}
+.tp-s{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tp-s button{display:flex;align-items:center;justify-content:flex-start;gap:0;padding:8px 9px}
+.tp-s button kbd{margin-left:auto}
+.tp-s button[aria-pressed="true"] kbd{background:transparent;color:inherit;border-color:currentColor}
+.tp-note{display:grid;gap:4px;margin-top:10px;font:600 12.5px var(--sans);color:var(--ink2)}
+.tp-note input{font-weight:400}
+.tp-f{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+/* phones: only the names stay put; the totals scroll with the grid */
+@media (max-width:700px){
+  .trk-wrap{--nw:128px;max-height:70vh}
+  .trk .ts{position:static}
+  .trk .tn{padding-left:10px}
+}
+@media print{.trk-wrap{max-height:none;overflow:visible}.trk thead th,.trk .tn,.trk .ts,.trk tfoot td,.trk tfoot th{position:static}}
+.trk-hint .tap-only{display:none}
+@media (pointer:coarse){.trk-hint .tap-only{display:inline}.trk-hint .kb-only,.trk-pop kbd{display:none}}
+/* room after the last event, so the grid can open lined up on a week */
+.trk .tpad{width:150px;min-width:150px;border-bottom-color:transparent}
+.trk tfoot .tpad{position:sticky}
+.trk .tn,.trk .ts{box-sizing:border-box}
+.trk-wrap{--sw:52px}
+@media (prefers-color-scheme:dark){.tm-p{background:#6BCB8F;opacity:.8}}

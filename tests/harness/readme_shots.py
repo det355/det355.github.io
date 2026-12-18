@@ -56,7 +56,7 @@ SHOTS = [
   S("attendance-events", "poc", "attendance", h=900),
   S("attendance-take", "poc", f"attendance/event/{llab}", h=900),
   S("attendance-checkin", "poc", f"attendance/event/{llab}?mode=checkin", q="", h=844, phone=True),
-  S("attendance-tracker", "poc", "attendance?tab=tracker", h=860),
+  S("attendance-tracker", "poc", "attendance", js=[CL('[data-tab="tracker"]')], h=860),
   S("attendance-ladder", "poc", "attendance?tab=ladder", h=860),
   S("attendance-flight", "gmc", "attendance", q="duty=ACCO", h=720),
   S("evals-new", "poc", f"evals/new?cadet={star}", h=1000),
