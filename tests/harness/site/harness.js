@@ -100,6 +100,10 @@ const TRIGGER = {
     row.loc = Object.fromEntries(Object.entries(row.loc || {}).filter(([, v]) => v === "P" || v === "F"));
     const LOC = { live: "Live Honorably", lift: "Lift Others", elevate: "Elevate Performance" }, unmarked = Object.keys(LOC).filter((k) => !row.loc[k]).map((k) => LOC[k]);
     if (unmarked.length) throw pgErr("P0001", `Mark Leader of character pass or fail: ${unmarked.join(", ")}.`);
+    // Part A (supabase/migrations/20261217000000_form2_part_a.sql)
+    const A = [["instructor_label", "Flight Instructor Name"], ["class_flight", "Class Number/Flight Number"], ["service", "USAF or USSF"], ["class_level", "BC or BCL"], ["situation", "Situation"]];
+    const empty = A.filter(([k]) => (k === "service" ? !["USAF", "USSF"].includes(row[k]) : k === "class_level" ? !["BC", "BCL"].includes(row[k]) : !String(row[k] || "").trim())).map(([, l]) => l);
+    if (empty.length) throw pgErr("P0001", `Fill in Part A: ${empty.length < 2 ? empty[0] : empty.slice(0, -1).join(", ") + " and " + empty[empty.length - 1]}.`);
     row.score = OLA.reduce((s, a) => s + Math.sign(Object.entries(marks).filter(([c]) => c[0] === a).reduce((t, [, v]) => t + v, 0)), 0);
     row.updated_at = nowIso();
   },

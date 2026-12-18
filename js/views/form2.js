@@ -6,8 +6,8 @@
 import { sb, S, need, stale, T, ok, isStaff, isCadre, canSeeSensitive, cadetsActive, defaultDet, unitsFor, flightRow, termOf } from "../lib/data.js";
 import { esc, toast, today, addDays, fmtDay, fmtDayY, f1, plural, by, groupBy, AS_LEVELS, download } from "../lib/util.js";
 import { pageHead, exportRows, exportButtons, confirmDialog, editDialog, menu, mi } from "../lib/ui.js";
-import { OLA, ITEM, CODES, CHARACTER, markOf, areaTotal, scoreOf, passes, cleanMarks, cleanComments, problems, fullName, sortCodes } from "../lib/form2.js";
-import { scoreText, scorePill, form2Card, sortByDate, byDate } from "../lib/form2ui.js";
+import { OLA, ITEM, CODES, CHARACTER, LOC_PASS, SERVICES, CLASSES, adminMissing, markOf, areaTotal, scoreOf, passes, cleanMarks, cleanComments, problems, fullName, sortCodes } from "../lib/form2.js";
+import { scoreText, scorePill, form2Card, sortByDate, byDate, infoBtn } from "../lib/form2ui.js";
 import { opordsOf, eventsOf, opordEventOf, opordEvents, pickEvent, typeOf } from "../lib/portal.js";
 import { positionsOf } from "../lib/jobs.js";
 import { icon } from "../lib/icons.js";
@@ -63,8 +63,8 @@ export function planDialog(oe) {
   const p = planOf(oe), req = new Set(p ? p.required : []);
   const filed = oe.event_id ? T("form2s").filter((f) => f.event_id === oe.event_id).length : 0;
   return editDialog(`Form 2 setup: ${oe.name}`, `<p class="note" style="margin-top:0">Every Form 2 at ${esc(oe.name)} has to score these, +1 or −1, with a comment for each −1. The rest stay not observed (0) unless the assessor marks them.${filed ? ` ${plural(filed, "Form 2 is", "Form 2s are")} already filed here and keep${filed === 1 ? "s" : ""} the competencies ${filed === 1 ? "it was" : "they were"} filed with.` : ""}</p>
-    <div class="f2-pick">${OLA.map((g) => `<fieldset><legend>${esc(g.name)}</legend>${g.items.map((i) => `<label class="check"><input type="checkbox" name="req" value="${i.code}"${req.has(i.code) ? " checked" : ""}><span><b>${i.code}</b> ${esc(i.airman)}${i.guardian ? `<small>${esc(i.guardian)}</small>` : ""}</span></label>`).join("")}</fieldset>`).join("")}</div>
-    <label class="f" style="margin-top:14px">Situation <span class="mut">(optional: each Form 2 here starts with it)</span><textarea name="situation" maxlength="2000" rows="3" placeholder="What the cadets were doing: the task, their roles, the conditions.">${esc(p ? p.situation || "" : "")}</textarea></label>`,
+    <div class="f2-pick">${OLA.map((g) => `<fieldset><legend>${esc(g.name)}</legend>${g.items.map((i) => `<div class="f2-pk"><label class="check"><input type="checkbox" name="req" value="${i.code}"${req.has(i.code) ? " checked" : ""}><span><b>${i.code}</b> ${esc(i.airman)}${i.guardian ? `<small>${esc(i.guardian)}</small>` : ""}</span></label>${infoBtn(i.code)}</div>`).join("")}</fieldset>`).join("")}</div>
+    <label class="f" style="margin-top:14px">Situation <span class="mut">(each Form 2 here starts with it; every Form 2 needs one)</span><textarea name="situation" maxlength="2000" rows="3" placeholder="What the cadets were doing: the task, their roles, the conditions.">${esc(p ? p.situation || "" : "")}</textarea></label>`,
   async (v) => {
     const required = sortCodes([].concat(v.req || [])), situation = String(v.situation || "").trim() || null;
     if (!required.length && !situation) { if (p) ok(await sb.from("form2_plans").delete().eq("opord_event_id", oe.id)); }
@@ -95,13 +95,14 @@ async function lineView(el, r) {
   };
   let X = ctx();
   // A new Form 2 starts with the event's situation, the cadet's class and flight, their flight commander as the
-  // flight instructor, and what their last Form 2 said about service and class.
+  // flight instructor, what their last Form 2 said about service and class, and a pass on each Leader of Character
+  // line (the default: a fail is for obvious behavior counter to the trait).
   const instructorOf = (c) => { const id = c.flight && (flightRow(c.detachment_id, c.flight) || {}).commander_id, p = id && T("profiles").find((x) => x.id === id); return p ? p.display_name : ""; };
   const fresh = (id) => {
     const c = cadetOf(id), prev = sortByDate(T("form2s").filter((f) => f.cadet_id === id)).pop();
-    return { cadetId: id, ev: st.ev, editId: null, required: X.req, marks: {}, comments: {}, loc: {}, execution: "",
+    return { cadetId: id, ev: st.ev, editId: null, required: X.req, marks: {}, comments: {}, loc: { ...LOC_PASS }, execution: "",
       d: { assessor_label: st.who, instructor_label: instructorOf(c) || (prev && prev.instructor_label) || "", class_flight: [c.as_level, c.flight].filter(Boolean).join(" / "),
-        service: (prev && prev.service) || "", class_level: (prev && prev.class_level) || (c.tier === "POC" ? "Upper" : "Lower"), other: "", situation: (X.plan && X.plan.situation) || "" } };
+        service: (prev && prev.service) || "", class_level: prev && CLASSES.includes(prev.class_level) ? prev.class_level : "", other: "", situation: (X.plan && X.plan.situation) || "" } };
   };
   const load = (f, back = false) => ({ cadetId: f.cadet_id, ev: f.event_id, editId: f.id, back, label: f.event_label, date: f.assess_date, required: sortCodes(f.required),
     marks: { ...(f.marks || {}) }, comments: { ...(f.comments || {}) }, loc: { ...(f.loc || {}) }, execution: f.execution || "",
@@ -112,8 +113,8 @@ async function lineView(el, r) {
   if (qEv || qCadet || qEdit) history.replaceState(null, "", "#/form2");
 
   const help = `<p><b>Set up once:</b> pick the event; it starts on today's LLAB. Its required competencies come from the event's setup, and everyone filling out Form 2s there scores those, +1 or −1, with a comment for every −1. Mark anything else you saw; the rest stay not observed (0).</p>
-    <p><b>Each cadet:</b> tap a name, mark, then <b>Save and next</b>. Cadets marked absent at the event are set aside. An area's total is its +1s minus its −1s, held to −1, 0 or +1; the score adds up the five areas, and +1 or better passes.</p>
-    <p>Each Form 2 shows on the cadet's profile and on their own My record page, where they can download it as a PDF in the paper form's layout. You can change or delete your own; cadre can change anyone's.</p>`;
+    <p><b>Each cadet:</b> tap a name, mark, then <b>Save and next</b>. Tap the <b>i</b> beside a competency for what it looks like at the Basic level. Every box in Part A is filled in (most fill themselves from the event and the cadet's last Form 2), and Leader of Character starts at pass on each line: fail one only for obvious behavior counter to it. Cadets marked absent at the event are set aside. An area's total is its +1s minus its −1s, held to −1, 0 or +1; the score adds up the five areas, and +1 or better passes.</p>
+    <p>Each Form 2 shows on the cadet's profile and on their own My record page, where they can download it as a PDF in the paper form's layout. The cadet and the assessing instructor both sign the printed form. You can change or delete your own; cadre can change anyone's.</p>`;
   el.innerHTML = `<div class="insp-page f2-page">` + pageHead("Form 2s", "Leadership Attribute Assessments at an event on the OPORD.", `${canSetUp(det) ? `<a class="btn" href="#/form2/setup">Set up events</a>` : ""}<a class="btn" href="#/evals">${icon("back")}Evaluations</a>`, help) + missingNote()
     + (evs.length ? `<div class="toolbar insp-set"><label class="f">Event<select id="ev">${evs.map((e) => `<option value="${e.id}"${e.id === st.ev ? " selected" : ""}>${esc(e.name)} · ${esc(fmtDay(e.event_date))}</option>`).join("")}</select></label><div id="plan" class="f2-plan"></div></div>
       <div id="last"></div><div class="insp"><aside class="panel insp-q" id="queue"></aside><section class="panel insp-card" id="card" tabindex="-1"></section></div><section class="panel section" id="log"></section>`
@@ -154,13 +155,13 @@ async function lineView(el, r) {
   const row = (i, req) => {
     const m = markOf(cur.marks, i.code), opts = req ? [[-1, "−1"], [1, "+1"]] : [[0, "N/O"], [-1, "−1"], [1, "+1"]];
     return `<div class="f2-i${m < 0 ? " neg" : m > 0 ? " pos" : ""}" data-row="${i.code}">
-      <div class="f2-n"><b>${i.code}</b><span>${esc(i.airman)}${i.guardian ? `<small>${esc(i.guardian)}</small>` : ""}</span></div>
+      <div class="f2-n"><b>${i.code}</b><span>${esc(i.airman)}${infoBtn(i.code)}${i.guardian ? `<small>${esc(i.guardian)}</small>` : ""}</span></div>
       <span class="seg f2-m" role="group" aria-label="${esc(i.code + " " + i.airman)}">${opts.map(([v, l]) => `<button type="button" data-mark="${i.code}:${v}" aria-pressed="${m === v}"${v ? ` class="${v < 0 ? "mn" : "mp"}"` : ""}>${l}</button>`).join("")}</span>
       ${m ? `<input type="text" class="f2-c" data-cm="${i.code}" value="${esc(cur.comments[i.code] || "")}" maxlength="1000" placeholder="${m < 0 ? "Why the −1? (required)" : "What did they do? (optional)"}" aria-label="Comment on ${esc(i.code)}">` : ""}
     </div>`;
   };
   const barHtml = () => {
-    const s = scoreOf(cur.marks), p = problems(cur.marks, cur.comments, reqNow(), cur.loc);
+    const s = scoreOf(cur.marks), p = problems(cur.marks, cur.comments, reqNow(), cur.loc, cur.d);
     const f = cur.editId ? T("form2s").find((x) => x.id === cur.editId) : null, ro = f && !canEdit(f);
     return `<div class="insp-sc ${passes(s) ? "ok" : "bad"}"><b>${scoreText(s)}</b><span>${passes(s) ? "Pass" : "Fail"}</span></div>
       <div class="insp-bd">${OLA.map((g) => `<span title="${esc(g.name)}">${g.key} <b>${scoreText(areaTotal(cur.marks, g))}</b></span>`).join(" · ")}${p.length ? `<br><b class="neg">${esc(p[0])}</b>` : ""}</div>
@@ -169,6 +170,10 @@ async function lineView(el, r) {
         ? `<button type="button" class="btn danger" id="del">Delete</button><button type="button" class="btn" id="cancel">Cancel</button><button type="button" class="btn primary" id="save">Save changes</button>`
         : `<button type="button" class="btn" id="skip">Skip</button><button type="button" class="btn primary" id="save">Save and next</button>`}`;
   };
+  // Part A: what's still empty, a line for the summary, and the USAF/USSF and BC/BCL buttons.
+  const adminLeft = () => adminMissing(cur.d);
+  const detSum = () => { const left = adminLeft(); return left.length ? `<b class="neg">${esc(plural(left.length, "box", "boxes"))} to fill in</b>` : esc([cur.d.assessor_label, cur.d.class_flight, cur.d.service, cur.d.class_level].filter(Boolean).join(" · ")); };
+  const seg = (k, opts) => `<span class="seg" role="group" aria-label="${k === "service" ? "USAF or USSF" : "BC or BCL"}">${opts.map((v) => `<button type="button" data-dv="${k}:${v}" aria-pressed="${cur.d[k] === v}">${v}</button>`).join("")}</span>`;
   const optCount = () => { const req = reqNow(), n = CODES.filter((k) => !req.includes(k) && markOf(cur.marks, k)).length; return n ? plural(n, "marked", "marked") : "optional"; };
   const drawCard = () => {
     const box = $("#card");
@@ -190,17 +195,16 @@ async function lineView(el, r) {
         : `<p class="mut small f2-none">No required competencies at this event. Mark what you saw.</p>`}
       <details class="f2-more"${!req.length || anyOpt ? " open" : ""}><summary>${req.length ? "Anything else you saw" : "Competencies"} <span class="mut" id="nOpt">${optCount()}</span></summary>
         ${optional.map(({ g, items }) => `<div class="f2-area"><h4>${esc(g.name)}</h4><div class="f2-l">${items.map((i) => row(i, false)).join("")}</div></div>`).join("")}</details>
-      <div class="insp-kq f2-loc"><h4>Leader of character</h4>${CHARACTER.map(([k, l]) => `<div class="insp-k"><span>${esc(l)}</span><span class="seg" role="group" aria-label="${esc(l)}">${["P", "F"].map((v) => `<button type="button" data-loc="${k}:${v}" aria-pressed="${cur.loc[k] === v}"${v === "F" ? ' class="wr"' : ""}>${v === "P" ? "Pass" : "Fail"}</button>`).join("")}</span></div>`).join("")}</div>
+      <div class="insp-kq f2-loc"><h4>Leader of character <span class="mut">Pass unless they showed obvious behavior counter to the trait</span></h4>${CHARACTER.map(([k, l]) => `<div class="insp-k"><span>${esc(l)}</span><span class="seg" role="group" aria-label="${esc(l)}">${["P", "F"].map((v) => `<button type="button" data-loc="${k}:${v}" aria-pressed="${cur.loc[k] === v}"${v === "F" ? ' class="wr"' : ""}>${v === "P" ? "Pass" : "Fail"}</button>`).join("")}</span></div>`).join("")}</div>
       <label class="f f2-x">Comments <span class="mut">(optional: the Execution box on the form)</span><textarea id="f2x" maxlength="4000" rows="3">${esc(cur.execution)}</textarea></label>
-      <details class="f2-det"><summary>Form details <span class="mut">${esc([d.assessor_label, d.class_flight, d.service, d.class_level].filter(Boolean).join(" · "))}</span></summary>
+      <details class="f2-det" id="det"${adminLeft().length ? " open" : ""}><summary>Part A, Administration <span class="mut" id="detSum">${detSum()}</span></summary>
         <div class="form">
-          <label class="f">Assessing instructor (rank last, first)<input type="text" data-d="assessor_label" value="${esc(d.assessor_label)}" maxlength="80"></label>
           <label class="f">Flight instructor (rank last, first)<input type="text" data-d="instructor_label" value="${esc(d.instructor_label)}" maxlength="80"></label>
           <label class="f">Class number / flight number<input type="text" data-d="class_flight" value="${esc(d.class_flight)}" maxlength="80"></label>
-          <label class="f">USAF / USSF<select data-d="service"><option value="">Not given</option>${["USAF", "USSF"].map((v) => `<option${d.service === v ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-          <label class="f">Class<select data-d="class_level"><option value="">Not given</option>${["Lower", "Upper"].map((v) => `<option${d.class_level === v ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-          <label class="f">Other<input type="text" data-d="other" value="${esc(d.other)}" maxlength="80"></label>
-          <label class="f wide">Situation<textarea data-d="situation" maxlength="2000" rows="3">${esc(d.situation)}</textarea></label>
+          <label class="f">Assessing instructor (rank last, first)<input type="text" data-d="assessor_label" value="${esc(d.assessor_label)}" maxlength="80"></label>
+          <div class="f f2-two"><span class="f2-sg"><span class="lbl">USAF / USSF</span>${seg("service", SERVICES)}</span><span class="f2-sg"><span class="lbl">Class</span>${seg("class_level", CLASSES)}</span></div>
+          <label class="f">Other <span class="mut">(optional)</span><input type="text" data-d="other" value="${esc(d.other)}" maxlength="80"></label>
+          <label class="f wide">Situation<textarea data-d="situation" maxlength="2000" rows="3" placeholder="What the cadet was doing: the task, their role, the conditions.">${esc(d.situation)}</textarea></label>
         </div></details>
       <div class="insp-bar" id="bar">${barHtml()}</div>`;
     const f = cur.editId && T("form2s").find((x) => x.id === cur.editId);
@@ -236,8 +240,8 @@ async function lineView(el, r) {
 
   const save = async (advance) => {
     if (!cur) return;
-    const req = reqNow(), p = problems(cur.marks, cur.comments, req, cur.loc);
-    if (p.length) { toast(p[0], "err"); return; }
+    const req = reqNow(), p = problems(cur.marks, cur.comments, req, cur.loc, cur.d);
+    if (p.length) { toast(p[0], "err"); if (p[0].startsWith("Fill in Part A")) { const det = $("#det"); if (det) { det.open = true; det.scrollIntoView({ block: "nearest", behavior: "smooth" }); } } return; }
     if (!cur.editId && !X.ev) { toast("Pick the event first.", "err"); return; }
     const btn = $("#save"); if (btn) btn.disabled = true;
     const c = cadetOf(cur.cadetId), d = cur.d, t = (v) => String(v || "").trim() || null;
@@ -255,7 +259,11 @@ async function lineView(el, r) {
       cur = nx ? fresh(nx.id) : null;
       drawAll();
       if (nx) $("#card").focus({ preventScroll: true });
-    } catch (e) { toast(e.message, "err"); if (btn) btn.disabled = false; }
+    } catch (e) {
+      // Before 20261217000000_form2_part_a.sql runs, the database still takes only Lower or Upper.
+      toast(/class_level/.test(e.message) ? "The database doesn't take BC or BCL yet. An admin runs supabase/migrations/20261217000000_form2_part_a.sql in the Supabase SQL Editor." : e.message, "err");
+      if (btn) btn.disabled = false;
+    }
   };
 
   root.onclick = async (e) => {
@@ -271,6 +279,7 @@ async function lineView(el, r) {
       const n = $("#nOpt"); if (n) n.textContent = optCount();
       return refreshBar();
     }
+    if (t.dataset.dv) { const [k, v] = t.dataset.dv.split(":"); cur.d[k] = v; t.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === t)); $("#detSum").innerHTML = detSum(); return refreshBar(); }
     if (t.dataset.loc) { const [k, v] = t.dataset.loc.split(":"); cur.loc[k] = v; t.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === t)); return refreshBar(); }
     if (t.dataset.view) { st.view = t.dataset.view; drawLog(); return; }
     if (t.dataset.edit) { const f = T("form2s").find((x) => x.id === t.dataset.edit); if (f) { cur = load(f); drawQueue(); drawCard(); $("#card").scrollIntoView({ block: "start", behavior: "smooth" }); } return; }
@@ -306,7 +315,7 @@ async function lineView(el, r) {
     if (t.id === "qq") { st.q = t.value; drawQueue(); const q = $("#qq"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     else if (t.dataset.cm && cur) { cur.comments[t.dataset.cm] = t.value; refreshBar(); }
     else if (t.id === "f2x" && cur) cur.execution = t.value;
-    else if (t.dataset.d && cur) { cur.d[t.dataset.d] = t.value; if (t.dataset.d === "assessor_label" && !cur.editId) st.who = t.value; }
+    else if (t.dataset.d && cur) { cur.d[t.dataset.d] = t.value; if (t.dataset.d === "assessor_label" && !cur.editId) st.who = t.value; $("#detSum").innerHTML = detSum(); refreshBar(); }
   };
   root.onchange = (e) => {
     const id = e.target.id;
@@ -339,7 +348,7 @@ async function docView(el, id) {
       <div class="toolbar no-print" style="margin:0">${isStaff() ? `${c ? `<a class="btn" href="#/cadet/${c.id}">C/${esc(c.last_name)}'s profile</a>` : ""}${f.event_id ? `<a class="btn" href="#/form2?event=${f.event_id}">${esc(f.event_label)}</a>` : ""}` : `<a class="btn" href="#/me">${icon("back")}My record</a>`}
         ${mine ? menu("More", (f.event_id ? mi("", "Edit", { href: `#/form2?edit=${f.id}` }) : "") + mi('id="del"', "Delete", { danger: true })) : ""}
         <button type="button" class="btn primary" id="pdf">Download PDF</button></div></div>
-    <div class="f2-doc"><div class="f2-paper">${form2SVG(paperOf(f))}</div><aside class="panel f2-sum">${form2Card(f)}</aside></div>`;
+    <div class="f2-doc"><div class="f2-paper">${form2SVG(paperOf(f))}</div><aside class="panel f2-sum">${form2Card(f)}<p class="note small no-print">Print it or download the PDF: the cadet and the assessing instructor both sign the paper Form 2.</p></aside></div>`;
   el.querySelector("#pdf").onclick = () => downloadPDF([f], `Form 2 ${c ? c.last_name : ""} ${f.event_label} ${f.assess_date}`);
   const del = el.querySelector("#del");
   if (del) del.onclick = async () => {

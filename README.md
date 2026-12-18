@@ -609,14 +609,14 @@ POC see entries for GMC cadets; cadre see everyone. Cadets see their own entries
 
 ### Form 2s
 
-A **Form 2** is the Leadership Attribute Assessment (OTS Form 2, AFROTC modified). It marks 25 officer leadership attributes in five areas: **Professionalism, Communication, Warfighting, Leadership** and **Mission Execution**. Each one is **+1** (meets), **−1** (does not meet, with a comment) or left **not observed** (0). The three Leader of Character lines must each be marked pass or fail. The site fills it out on a phone, works out the score and prints it back in the Form 2's own layout. Form 2s are for events on the OPORD, LLABs mostly, and they live on the **Evaluations** page next to LLAB evaluations.
+A **Form 2** is the Leadership Attribute Assessment (OTS Form 2, AFROTC Modified 23 Aug 24). It marks 25 officer leadership attributes in five areas: **Professionalism, Communication, Warfighting, Leadership** and **Mission Execution**. Each one is **+1** (meets or exceeds the proficiency), **−1** (does not meet it, with a comment) or left **not observed** (0). Detachments assess at the **Basic** level of proficiency. The three Leader of Character lines are pass or fail, and every box in Part A is filled in. The site fills it out on a phone, follows the form's instructions, works out the score and prints it back in the form's own layout. Form 2s are for events on the OPORD, LLABs mostly, and they live on the **Evaluations** page next to LLAB evaluations.
 
 #### Setting up an event
 
 Before an LLAB, its setter picks the competencies every Form 2 there has to score. Open **Evaluations → Form 2 setup**, or click **Set them** on the event card, then **Set up** on the event:
 
-- Tick the **required competencies**, for example *C2 Teamwork* and *L1 Decision Making* for a leadership reaction course. They're the trainee's OLA objectives on the form.
-- Add a **Situation** if you like: what the cadets were doing. Each Form 2 at that event starts with it.
+- Tick the **required competencies**, for example *C2 Teamwork* and *L1 Decision Making* for a leadership reaction course. The **i** beside each one says what it looks like at the Basic level.
+- Add a **Situation**: what the cadets were doing. Each Form 2 at that event starts with it, and every Form 2 needs one.
 
 ![Form 2 setup](docs/screenshots/form2-setup.jpg)
 
@@ -628,10 +628,10 @@ You can set an event up while its OPORD is still a draft. Changing the setup lat
 
 1. On **Evaluations**, click **Fill out Form 2s** on the event card. From a cadet's profile, use **More → Fill out a Form 2**.
 2. Pick a cadet from the list. Cadets marked absent at the event are set aside, and anyone with a Form 2 there already moves to **Filed** with their score.
-3. Score each **required** competency **+1** or **−1**. A −1 needs a comment saying why.
+3. Score each **required** competency **+1** or **−1**. A −1 needs a comment saying why. Tap the **i** beside any competency for what it looks like at the Basic level (from the Form 2 Criteria sheet): what to look for, and whether it's about Self, Others, Ideas, Teams or Warrior Ethos. On a computer, point at it.
 4. Under **Anything else you saw**, mark any other competency +1 or −1 (a −1 needs a comment here too). Everything you leave is not observed and counts 0. Tap a mark again to clear it.
-5. Mark **Leader of character** pass or fail on all three lines (Live Honorably, Lift Others, Elevate Performance). It's required on every Form 2. Add **Comments** if you want.
-6. **Form details** holds the rest of the form's header: the assessing instructor (you), the flight instructor (the cadet's flight commander), class and flight, USAF or USSF, and Lower or Upper class. They're filled in for you, from the cadet's last Form 2 where there is one.
+5. **Leader of character** (Live Honorably, Lift Others, Elevate Performance) starts at **Pass** on all three lines, as the form's instructions say. Change a line to **Fail** only for obvious behavior counter to it: berating a teammate, not stepping in when a subordinate demeans someone, or willfully doing the bare minimum without a reason. Add **Comments** if you want.
+6. **Part A, Administration** is the rest of the form's header, and every box is required: the flight instructor (the cadet's flight commander), class and flight number, the assessing instructor (you), **USAF or USSF**, **BC or BCL**, and the situation. Most fill themselves in from the event and the cadet's last Form 2; when one is empty, Part A opens and says how many are left. **Other** is optional.
 7. Click **Save and next**, or press **Enter**. The next cadet opens, and a banner offers **Undo**.
 
 The bar along the bottom shows the score, pass or fail and each area's total as you mark, and says what's still missing before it will save.
@@ -642,7 +642,7 @@ The bar along the bottom shows the score, pass or fail and each area's total as 
 
 #### Reading and printing them
 
-- **Open** a Form 2 from the log, a profile or My record to see it in the Form 2's own layout, with **Download PDF**. Whoever filled it out, and cadre, can edit or delete it from **More**.
+- **Open** a Form 2 from the log, a profile or My record to see it laid out like the paper form (OTS Form 2, AFROTC Modified 23 Aug 24), with **Download PDF**. Print it for signatures: the cadet and the assessing instructor both sign the paper Form 2. Whoever filled it out, and cadre, can edit or delete it from **More**.
 
   ![A Form 2 in the form's own layout](docs/screenshots/form2-doc.jpg)
 
@@ -1213,6 +1213,8 @@ New migrations go in `supabase/migrations/`. On the hosted project, run them in 
 `20261215000000_flight_attendance.sql` lets the cadets in a flight's rotation as ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL take that flight's attendance for that week's events, from its Monday through the Monday after. `my_attendance_duty()` tells the page which flights and weeks, `duty_roster()` gives those flights' cadets (names, AS level, school and status, not the staff notes), and four policies on `attendance` let them read, mark, change and clear only those marks. Positions are matched by name (`app.takes_attendance()`), so a flight's own position list works as long as it keeps those words, like "Deputy Flt/CC" or "PTL". Every attendance mark is filed under whoever made it. Until it's run, no cadet gets the tab.
 
 `20261216000000_form2.sql` adds Form 2s. `form2_setters` is who cadre picked to set events up, `form2_plans` is each OPORD event's required competencies and situation (one row per OPORD event, so it works on drafts), and `form2s` is the Form 2s themselves. A trigger on `form2s` checks the marks (+1 or −1 on the 25 codes; a comment on every −1), copies the event's required competencies when a Form 2 is filed and refuses it if one is left blank, works out the score by the same rule as `js/lib/form2.js`, and stops an edit from moving a Form 2 to another cadet or event. A Form 2 can only be filed at an attendance event that came from an OPORD (`app.on_opord()`). It reads like evaluations: cadre any cadet, POC GMC, and each cadet their own. It also adds `evaluations.event_id`. Until it's run, the Form 2 pages say so and evaluations save without the event link.
+
+`20261217000000_form2_part_a.sql` follows the updated form: the class is **BC** or **BCL** (older Form 2s keep their Lower or Upper), and a second trigger refuses a Form 2 saved from the site with a Part A box empty (flight instructor, class and flight number, USAF or USSF, BC or BCL, situation), in the same words as the page.
 
 The unit patch, `img/unit-patch.png`, is on the sign-in page, at the top of the menu and on the OPORD's cover, next to the Air Force ROTC crest (`img/afrotc-crest.png`). Replace the file to change it everywhere.
 

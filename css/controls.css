@@ -35,3 +35,19 @@ label.f[hidden]{display:none}
 .check{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
 .lbl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
 .err{color:var(--red);font-size:14px;font-weight:500}
+/* Info popovers (js/lib/tip.js): a small round "i", and what it shows */
+.tip-i{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;margin:0 0 0 6px;padding:0;vertical-align:1px;border:1.5px solid var(--line-strong);border-radius:50%;background:var(--surface);color:var(--muted);font:700 11px/1 Georgia,"Times New Roman",serif;font-style:italic;cursor:pointer;flex:none;transition:color .15s,border-color .15s,background .15s}
+.tip-i::before{content:"";position:absolute;inset:-9px}
+.tip-i:hover,.tip-i[aria-expanded="true"]{color:var(--orange-ink);border-color:var(--orange);background:var(--orange-soft)}
+.tip-i:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.tip-box{position:fixed;z-index:1000;width:max-content;max-width:min(340px,calc(100vw - 20px));padding:11px 14px 10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);font:400 13.5px/1.45 var(--sans);text-align:left;animation:tip-in .12s ease-out}
+.tip-box::before{content:"";position:absolute;left:var(--ax,20px);top:-6px;width:10px;height:10px;margin-left:-5px;background:inherit;border:1px solid var(--line);border-right:0;border-bottom:0;transform:rotate(45deg)}
+.tip-box.up::before{top:auto;bottom:-6px;transform:rotate(225deg)}
+.tip-box ul{margin:6px 0 0;padding:0 0 0 16px}.tip-box li{margin:3px 0}.tip-box li::marker{color:var(--muted)}
+.tip-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:13.5px}
+.tip-k{display:inline-flex;align-items:center;gap:5px;flex:none;font:600 11.5px/1 var(--sans);color:var(--ink2)}
+.tip-k::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--kc)}
+.k-self{--kc:#E8962E}.k-others{--kc:#E2C21C}.k-ideas{--kc:#7DB547}.k-teams{--kc:#2E9BD8}.k-warrior{--kc:#7A3EA8}
+.tip-s{margin:7px 0 0;padding-top:7px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--muted)}
+@keyframes tip-in{from{opacity:0;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.tip-box{animation:none}}

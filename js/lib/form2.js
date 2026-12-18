@@ -8,45 +8,61 @@
 // Form 2 at that event has to score. The rest stay "not observed" unless the assessor saw something.
 // The database checks the same rules when a Form 2 is saved (supabase/migrations/20261216000000_form2.sql).
 
-// [code, Airman proficiency, Guardian proficiency], area by area, in the order the form lists them.
+// The competencies, area by area, in the order the form lists them (OTS Form 2, AFROTC Modified 23 Aug 24):
+// [code, Airman competency, its AFH 36-2647 reference, [Guardian competency, its USSF Competency Framework
+// reference]..., kind, what it looks like at the Basic level (the level detachments assess; from the Form 2
+// Criteria sheet), bold on the form]. Moral/Physical Courage and Hardiness of Spirit come from AFTTP 3-4 and have
+// no Guardian competency.
+export const KINDS = { S: "Self", O: "Others", I: "Ideas", T: "Teams", W: "Warrior Ethos" };
 export const OLA = [
-  ["P", "Professionalism", [
-    ["P1", "Perseverance", "Promote Autonomy"],
-    ["P2", "Flexibility", "Adapt"],
-    ["P3", "Resilience", "Be Resilient"],
-    ["P4", "Self Control", "Demonstrate Humility"],
-    ["P5", "Change Management", "Manage Change"]]],
-  ["C", "Communication", [
-    ["C1", "Communication", "Communicate Effectively"],
-    ["C2", "Teamwork", "Foster Cooperation"],
-    ["C3", "Develops People", "Develop Others"],
-    ["C4", "Service Mindset", "Trust in Teammates"],
-    ["C5", "Fosters Inclusion", "Advance Inclusion and Equality"]]],
-  ["W", "Warfighting", [
-    ["W1", "Information Seeking", "Demonstrate Curiosity"],
-    ["W2", "Initiative", "Demonstrate Initiative"],
-    ["W3", "Analytical Thinking", "Think Analytically"],
-    ["W4", "Digital Literacy", "Be Digital Literate"],
-    ["W5", "Creative Thinking", "Engage Creatively"]]],
-  ["L", "Leadership", [
-    ["L1", "Decision Making", "Use Problem Solving Skills"],
-    ["L2", "Fosters Innovation", "Embrace Risk"],
-    ["L3", "Influence", "Network"],
-    ["L4", "Strategic Thinking", "Recognize Opportunities/Champion a Vision"],
-    ["L5", "Moral/Physical Courage", ""]]],
-  ["M", "Mission Execution", [
-    ["M1", "Accountability", "Be Accountable to Others"],
-    ["M2", "Resource Management", "Effectively Plan and Organize"],
-    ["M3", "Results Focused", "Advocate Boldly"],
-    ["M4", "Precision", "Recognize Patterns and Interactions"],
-    ["M5", "Hardiness of Spirit", ""]]],
-].map(([key, name, items]) => ({ key, name, items: items.map(([code, airman, guardian]) => ({ code, airman, guardian, area: key })) }));
+  ["P", "Professionalism", "", [
+    ["P1", "Perseverance", "1.2", [["Promote Autonomy", "2.6"]], "S", "Persists after criticism; Keeps at it when trying to learn something challenging."],
+    ["P2", "Flexibility", "1.6", [["Adapt", "1.9"]], "S", "Changes approach when current approach is not working; Modifies approach based on feedback from others."],
+    ["P3", "Resilience", "1.7", [["Be Resilient", "3.7"]], "S", "Deals with stressful situations one step at a time; Maintains an evident work/life balance; The ability to withstand, recover, and grow in the face of stressors and changing demands.", true],
+    ["P4", "Self Control", "1.9", [["Demonstrate Humility", "2.3"]], "S", "Resists the temptation to engage in inappropriate involvement or impulsive behavior; Communicates concern without raising one's voice."],
+    ["P5", "Change Management", "4.3", [["Manage Change", "1.8"]], "T", "Recognizes the long-term benefits of organizational change; Supports and adapts to change initiated by others."]]],
+  ["C", "Communication", "", [
+    ["C1", "Communication", "1.3", [["Communicate Effectively", "2.4"]], "S", "Conveys information clearly and concisely to team members; Uses pictures to communicate what words can't clearly convey."],
+    ["C2", "Teamwork", "2.1", [["Foster Cooperation", "2.7"]], "O", "Acknowledges contributions made by others on the team; Participates during team activities while working toward a goal."],
+    ["C3", "Develops People", "2.2", [["Develop Others", "2.5"]], "O", "Explains how to do a task; makes specific helpful suggestions; Gives detailed instructions and/or on-the-job demonstrations."],
+    ["C4", "Service Mindset", "2.3", [["Trust in Teammates", "1.11"]], "O", "Expresses genuine concern for the welfare of others; Lends a helping hand to team members when needed."],
+    ["C5", "Fosters Inclusion", "2.5", [["Advance Inclusion and Equality", "2.2"]], "O", "Participates in meetings about diversity issues within work center; Adheres to equal employment opportunity policies and objectives in everyday duties."]]],
+  ["W", "Warfighting", "", [
+    ["W1", "Information Seeking", "1.5", [["Demonstrate Curiosity", "1.10"], ["Learn and Improve", "1.4"]], "S", "Asks direct questions and consults available resources; Asks questions to clarify information, when needed."],
+    ["W2", "Initiative", "1.8", [["Demonstrate Initiative", "3.1"]], "S", "Completes assignments without close supervision; Displays good effort in performance of assigned tasks."],
+    ["W3", "Analytical Thinking", "3.1", [["Think Analytically", "3.5"]], "I", "Breaks problems into simple tasks or activities; Sets priorities for tasks in order of importance."],
+    ["W4", "Digital Literacy", "3.2", [["Be Digital Literate", "3.3"]], "I", "Follows organizational protocols for use of electronic devices; Gets help for computer system problems, as needed; Participates in online training."],
+    ["W5", "Creative Thinking", "3.3", [["Engage Creatively", "1.7"]], "I", "Applies learned concepts or methods to new situations; Considers previous solutions to generate ideas."]]],
+  ["L", "Leadership", "2.4", [
+    ["L1", "Decision Making", "1.4", [["Use Problem Solving Skills", "1.3"]], "S", "Investigates the facts as part of the decision-making process; Allows sufficient time to gain others' input before making a decision."],
+    ["L2", "Fosters Innovation", "3.4", [["Embrace Risk", "3.6"]], "I", "Demonstrates openness to and support of different innovative change ideas; Considers innovative ideas generated by others."],
+    ["L3", "Influence", "3.5", [["Network", "3.4"]], "I", "Gains buy-in by seeking input from others; Uses facts to support own point of view when meeting with team members."],
+    ["L4", "Strategic Thinking", "4.4", [["Recognize Opportunities", "3.2"], ["Champion a Vision", "1.2"]], "T", "Considers how hierarchies, roles, and relationships influence specific problems; Articulates both short-term and long-term goals."],
+    ["L5", "Moral/Physical Courage", "AFTTP 3-4", [], "W", "Moral: the power and determination to follow what one believes to be right, regardless of cost to oneself; Physical: the observable actions one takes when faced with fear, pain, uncertainty, or danger.", true]]],
+  ["M", "Mission Execution", "", [
+    ["M1", "Accountability", "1.1", [["Be Accountable to Others", "2.1"]], "S", "Adheres to Air Force Standards; Looks after fellow Airman and their families."],
+    ["M2", "Resource Management", "4.1", [["Effectively Plan and Organize", "1.6"]], "T", "Organizes resources to execute the mission; Follows Air Force resourcing processes."],
+    ["M3", "Results Focused", "4.2", [["Advocate Boldly", "1.5"]], "T", "Ensures projects within areas of specific responsibility are completed in a timely manner; Meets established suspense."],
+    ["M4", "Precision", "4.5", [["Recognize Patterns and Interactions", "1.1"]], "T", "Follows logical order for completing tasks to meet short-term goals; Maintains organized files or materials."],
+    ["M5", "Hardiness of Spirit", "AFTTP 3-4", [], "W", "The stout internal force used to get through challenging times mentally or physically.", true]]],
+].map(([key, name, ref, items]) => ({ key, name, ref, items: items.map(([code, airman, aref, gs, kind, look, bold = false]) =>
+  ({ code, airman, ref: aref, guardians: gs, guardian: gs.map(([n]) => n).join(" / "), kind: KINDS[kind], look, bold, area: key })) }));
 
 export const ITEMS = OLA.flatMap((g) => g.items);
 export const CODES = ITEMS.map((i) => i.code);
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.code, i]));
-// Leader of character: P (pass) or F (fail) on each, or left blank.
+// Leader of character: P (pass) or F (fail) on each. Each starts at pass: a cadet fails one only for obvious
+// behavior counter to it (berating a teammate, letting a subordinate demean someone, willfully doing the bare minimum).
 export const CHARACTER = [["live", "Live Honorably"], ["lift", "Lift Others"], ["elevate", "Elevate Performance"]];
+export const LOC_PASS = Object.fromEntries(CHARACTER.map(([k]) => [k, "P"]));
+// Part A, Administration: every box is filled in (the trainee, date and assessing instructor come from the event
+// and the account). "Not Used" stays blank and "Other" is optional.
+export const SERVICES = ["USAF", "USSF"], CLASSES = ["BC", "BCL"];
+export const ADMIN = [["instructor_label", "Flight Instructor Name"], ["class_flight", "Class Number/Flight Number"],
+  ["service", "USAF or USSF"], ["class_level", "BC or BCL"], ["situation", "Situation"]];
+const filled = (k, v) => (k === "service" ? SERVICES.includes(v) : k === "class_level" ? CLASSES.includes(v) : !!String(v ?? "").trim());
+// The Part A boxes still empty, by name.
+export const adminMissing = (d) => ADMIN.filter(([k]) => !filled(k, (d || {})[k])).map(([, l]) => l);
 export const PASS = 1; // the lowest Form 2 score that passes
 
 // A competency's mark: 1, -1, or 0 for not observed (anything else counts as not observed).
@@ -61,8 +77,9 @@ export const cleanMarks = (marks) => Object.fromEntries(CODES.filter((c) => mark
 // Comments kept only on competencies that were marked, trimmed.
 export const cleanComments = (comments, marks) => Object.fromEntries(CODES.map((c) => [c, String((comments || {})[c] || "").trim()]).filter(([c, t]) => t && markOf(marks, c)));
 
-// What stops a Form 2 from being saved: a required competency left unscored, or a -1 nobody explained.
-export function problems(marks, comments, required = [], loc = {}) {
+// What stops a Form 2 from being saved: a required competency left unscored, a -1 nobody explained, a Leader of
+// Character line left blank, or a Part A box left empty (admin: the Form 2's Part A fields, when given).
+export function problems(marks, comments, required = [], loc = {}, admin = null) {
   const out = [];
   const miss = required.filter((c) => ITEM[c] && !markOf(marks, c));
   if (miss.length) out.push(`Score ${listOf(miss)}: required at this event.`);
@@ -70,6 +87,8 @@ export function problems(marks, comments, required = [], loc = {}) {
   if (bare.length) out.push(`Say why for the -1 on ${listOf(bare)}.`);
   const unmarked = CHARACTER.filter(([k]) => !["P", "F"].includes((loc || {})[k])).map(([, l]) => l);
   if (unmarked.length) out.push(`Mark Leader of character pass or fail: ${listOf(unmarked)}.`);
+  const empty = admin ? adminMissing(admin) : [];
+  if (empty.length) out.push(`Fill in Part A: ${listOf(empty)}.`);
   return out;
 }
 const listOf = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);

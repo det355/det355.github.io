@@ -64,7 +64,7 @@ SHOTS = [
   S("evals-board", "poc", "evals", h=900),
   S("evals-by-sob", "poc", "evals", js=[CL('[data-tab="heat"]')], h=900),
   S("evals-form2", "poc", "evals", js=[CL('[data-tab="form2"]')], h=1000),
-  S("form2-fill", "poc", f"form2?event={llab}", js=[CL("#queue .insp-ql [data-pick]"), CL('[data-mark="C1:1"]'), CL('[data-mark="L1:-1"]'), "(()=>{const i=document.querySelector('[data-cm=L1]');i.value='Lost the count on the second facing; recovered after the judge\\'s prompt.';i.dispatchEvent(new Event('input',{bubbles:true}));i.blur()})()", CL('[data-mark="M4:1"]'), CL('[data-loc="live:P"]'), CL('[data-loc="lift:P"]'), CL('[data-loc="elevate:P"]'), "document.activeElement.blur()"], h=1000),
+  S("form2-fill", "poc", f"form2?event={llab}", js=[CL("#queue .insp-ql [data-pick]"), CL('[data-mark="C1:1"]'), CL('[data-mark="L1:-1"]'), "(()=>{const i=document.querySelector('[data-cm=L1]');i.value='Lost the count on the second facing; recovered after the judge\\'s prompt.';i.dispatchEvent(new Event('input',{bubbles:true}));i.blur()})()", CL('[data-mark="M4:1"]'), "document.activeElement.blur()", CL('[data-row="M4"] .tip-i')], h=1000),
   S("form2-doc", "poc", "form2/" + next(f["id"] for f in T["form2s"] if f["event_label"] == "LLAB 14" and f["score"] == 2), h=900),
   S("form2-setup", "poc", "form2/setup", js=["document.querySelectorAll('details.fold').forEach(d=>d.open=true)"], h=900),
   S("pfra", "poc", "pfra", js=[CL('[data-tab="table"]')], h=900),

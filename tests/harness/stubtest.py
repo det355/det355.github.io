@@ -29,15 +29,18 @@ JS = r"""(async () => {
   ok('unknown table is PGRST205', miss.error && miss.error.code === 'PGRST205' && /'public\.no_such_table'/.test(miss.error.message) && miss.data === null, miss);
   // insert(...).select().single()
   const ev = db.events.find((e) => e.name === 'LLAB 14');
-  const ins = await sb.from('form2s').insert({ cadet_id: db.cadets[1].id, event_id: ev.id, assessor_label: 'C/Maj Test, Pat', marks: { C1: 1, L1: 1, M4: -1, W3: 1 }, comments: { M4: 'Missed the count twice.' }, loc: { live: 'P', lift: 'P', elevate: 'P' } }).select().single();
+  const PA = { instructor_label: 'C/Capt Rocha, Ari', class_flight: 'AS100 / Alpha', service: 'USAF', class_level: 'BC', situation: 'Reaction course.' };
+  const ins = await sb.from('form2s').insert({ ...PA, cadet_id: db.cadets[1].id, event_id: ev.id, assessor_label: 'C/Maj Test, Pat', marks: { C1: 1, L1: 1, M4: -1, W3: 1 }, comments: { M4: 'Missed the count twice.' }, loc: { live: 'P', lift: 'P', elevate: 'P' } }).select().single();
   ok('insert().select().single() returns the new row', ins.data && ins.data.id && ins.data.event_label === 'LLAB 14' && ins.data.assess_date === ev.event_date, ins);
   ok('form2 trigger: required from the plan, score by area', ins.data && ins.data.required.join() === 'C1,L1,M4' && ins.data.score === 2, ins.data);
   const bad = await sb.from('form2s').insert({ cadet_id: db.cadets[1].id, event_id: ev.id, assessor_label: 'x', marks: { C1: 1 } });
   ok('form2 trigger: unscored required codes are refused', bad.error && /Score L1, M4: required/.test(bad.error.message), bad);
   const bare = await sb.from('form2s').insert({ cadet_id: db.cadets[1].id, event_id: ev.id, assessor_label: 'x', marks: { C1: 1, L1: 1, M4: -1 } });
   ok('form2 trigger: a -1 needs a comment', bare.error && /Say why for the -1 on M4/.test(bare.error.message), bare);
-  const plain = await sb.from('form2s').insert({ cadet_id: db.cadets[2].id, event_id: ev.id, assessor_label: 'x', marks: { C1: 1, L1: 1, M4: 1 }, loc: { live: 'P', lift: 'P', elevate: 'P' } });
+  const plain = await sb.from('form2s').insert({ ...PA, cadet_id: db.cadets[2].id, event_id: ev.id, assessor_label: 'x', marks: { C1: 1, L1: 1, M4: 1 }, loc: { live: 'P', lift: 'P', elevate: 'P' } });
   const noloc = await sb.from('form2s').insert({ cadet_id: db.cadets[3].id, event_id: ev.id, assessor_label: 'x', marks: { C1: 1, L1: 1, M4: 1 }, loc: { live: 'F' } });
+  const noA = await sb.from('form2s').insert({ ...PA, class_level: 'Lower', situation: ' ', cadet_id: db.cadets[3].id, event_id: ev.id, assessor_label: 'x', marks: { C1: 1, L1: 1, M4: 1 }, loc: { live: 'P', lift: 'P', elevate: 'P' } });
+  ok('form2 trigger: Part A filled in, class BC or BCL', noA.error && noA.error.message === 'Fill in Part A: BC or BCL and Situation.', noA);
   ok('form2 trigger: every Leader of Character line is marked', noloc.error && /Mark Leader of character pass or fail: Lift Others, Elevate Performance/.test(noloc.error.message), noloc);
   ok('insert without select returns no data', plain.data === null && !plain.error && plain.status === 201, plain);
   // update(...).eq('id', x).select().single()

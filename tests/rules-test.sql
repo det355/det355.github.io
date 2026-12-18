@@ -497,7 +497,7 @@ begin
   perform pg_temp.ok(pg_temp.val(poc_b, format('select string_agg(opord_event_id::text, '','') from public.form2_plans where opord_event_id in (%L, %L)', oe3, oe4)) = oe3::text
     and pg_temp.val(gmc, 'select count(*) from public.form2_plans') = '0', 'staff read their own detachment''s setups, setters or not; cadets read none');
   -- filing Form 2s
-  f1 := pg_temp.val(poc, format('insert into public.form2s (cadet_id, event_id, event_label, assessor_label, required, marks, comments, loc) values (%L, %L, %L, %L, %L, %L, %L, %L) returning id',
+  f1 := pg_temp.val(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, event_label, assessor_label, required, marks, comments, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L, %L, %L, %L) returning id',
     a1, e5, ' ', 'C/Lt Col Roe, Alex', '{W5}', '{"P1": 1, "P2": 1, "C3": -1, "W1": 0}', '{"C3": "  Talked over the team.  ", "W4": "Not marked."}', '{"live": "P", "lift": "P", "elevate": "F"}'))::uuid;
   perform pg_temp.ok((select score from public.form2s where id = f1) = 0, 'a POC files a Form 2 on a GMC: two +1s in Professionalism and a -1 in Communication score 0');
   perform pg_temp.ok((select array_to_string(required, ',') from public.form2s where id = f1) = 'P1,C3', 'what it has to score comes from the event''s setup, whatever the page sends');
@@ -505,52 +505,64 @@ begin
     'blank marks are dropped, and comments kept only on marked competencies, trimmed');
   perform pg_temp.ok((select event_label || '|' || assess_date || '|' || assessor_id || '|' || (loc ->> 'elevate') from public.form2s where id = f1) = 'LLAB 9|2030-01-23|' || poc || '|F',
     'the event''s name and date fill in, and it''s filed under the POC');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"W1": 1}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L)', a6, e5, 'X', '{"W1": 1}'));
   perform pg_temp.ok(m = 'Score P1 and C3: required at this event.', 'leaving out what the event requires is refused');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, comments) values (%L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": -1, "W2": -1}', '{"C3": "   "}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, comments) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": -1, "W2": -1}', '{"C3": "   "}'));
   perform pg_temp.ok(m = 'Say why for the -1 on C3 and W2.', 'so is a -1 without a comment');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1, "Q9": 1}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1, "Q9": 1}'));
   perform pg_temp.ok(m = 'Q9 is not a Form 2 competency.', 'so is a competency the form doesn''t have');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"P1": 2, "C3": 1}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 2, "C3": 1}'));
   perform pg_temp.ok(m = 'Mark P1 as +1 or -1, or leave it blank.', 'and a mark of 2');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "X"}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "X"}'));
   perform pg_temp.ok(m = 'Mark Leader of Character P (pass) or F (fail).', 'Leader of Character takes P or F');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"honor": "P"}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"honor": "P"}'));
   perform pg_temp.ok(m = 'Leader of Character is marked on Live Honorably, Lift Others and Elevate Performance only.', 'on its three lines only');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}'));
   perform pg_temp.ok(m = 'Mark Leader of character pass or fail: Live Honorably, Lift Others and Elevate Performance.', 'Leader of Character is required');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "F", "lift": "", "elevate": null}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "F", "lift": "", "elevate": null}'));
   perform pg_temp.ok(m = 'Mark Leader of character pass or fail: Lift Others and Elevate Performance.', 'on all three lines: a blank one is refused');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, assessor_label, event_label, assess_date) values (%L, %L, %L, current_date)', a6, 'X', 'LLAB 9'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, assessor_label, event_label, assess_date) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, current_date)', a6, 'X', 'LLAB 9'));
   perform pg_temp.ok(m = 'Pick the OPORD event this Form 2 is for.', 'a Form 2 needs an event');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, loc) values (%L, %L, %L, %L)', a6, e3, 'X', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L)', a6, e3, 'X', '{"live": "P", "lift": "P", "elevate": "P"}'));
   perform pg_temp.ok(m like '%row-level security%', 'an event that isn''t on an OPORD cannot have Form 2s');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, loc) values (%L, %L, %L, %L)', a1, e6, 'X', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L)', a1, e6, 'X', '{"live": "P", "lift": "P", "elevate": "P"}'));
   perform pg_temp.ok(m like '%row-level security%', 'nor can another detachment''s event');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a4, e6, 'X', '{"W1": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)', a4, e6, 'X', '{"W1": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
   perform pg_temp.ok(m like '%row-level security%', 'and a POC cannot file on another detachment''s cadet');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a5, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)', a5, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
   perform pg_temp.ok(m like '%row-level security%', 'a POC cannot file a Form 2 on a POC cadet');
-  f2 := pg_temp.val(cadre, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L) returning id', a5, e5, 'Maj Cadre', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'))::uuid;
+  f2 := pg_temp.val(cadre, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L) returning id', a5, e5, 'Maj Cadre', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'))::uuid;
   perform pg_temp.ok((select score from public.form2s where id = f2) = 2, 'cadre can');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L), (%L, %L, %L, %L, %L)',
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L), (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)',
     a6, e5, 'C/Lt Col Roe, Alex', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}', '00000000-0000-0000-0000-0000000000a3', e5, '', '{"P1": -1, "C3": -1, "M2": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
   perform pg_temp.ok(m = 'Say why for the -1 on P1 and C3.', 'every row is checked');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L), (%L, %L, %L, %L, %L)',
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L), (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)',
     a6, e5, 'C/Lt Col Roe, Alex', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}', '00000000-0000-0000-0000-0000000000a3', e5, '', '{"P1": 1, "C3": 1, "M2": -1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
   perform pg_temp.ok(m = 'Say why for the -1 on M2.', 'including ones the event doesn''t require');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L), (%L, %L, %L, %L, %L)',
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L), (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)',
     a6, e5, 'C/Lt Col Roe, Alex', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}', '00000000-0000-0000-0000-0000000000a3', e5, '', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
   f3 := (select id from public.form2s where cadet_id = a6);
   perform pg_temp.ok(m is null and f3 is not null and (select assessor_label from public.form2s where cadet_id = '00000000-0000-0000-0000-0000000000a3') = 'Poc Test',
     'a blank assessor name fills in from the account (' || coalesce(m, 'ok') || ')');
+  -- Part A: every box filled in, from the site (the instructions: all sections in part A and B are completed)
+  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  perform pg_temp.ok(m = 'Fill in Part A: Flight Instructor Name, Class Number/Flight Number, USAF or USSF, BC or BCL and Situation.', 'Part A left empty is refused');
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L, %L, %L, %L, %L, %L)',
+    '  ', 'AS100 / Alpha', 'USSF', 'Lower', 'Drill.', a6, e5, 'X', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  perform pg_temp.ok(m = 'Fill in Part A: Flight Instructor Name and BC or BCL.', 'a blank name is empty, and the class is BC or BCL now (Lower and Upper were the old form''s)');
+  m := pg_temp.try(poc, format('update public.form2s set situation = %L where id = %L', ' ', f1));
+  perform pg_temp.ok(m = 'Fill in Part A: Situation.', 'an edit cannot empty a Part A box');
+  insert into public.form2s (cadet_id, event_id, assessor_label, class_level, marks, loc) values (a6, e5, 'Old form', 'Upper', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}');
+  perform pg_temp.ok((select class_level || '|' || coalesce(situation, 'none') from public.form2s where assessor_label = 'Old form') = 'Upper|none',
+    'the SQL Editor isn''t held to Part A, and an older Form 2 keeps its Lower or Upper');
+  delete from public.form2s where assessor_label = 'Old form';
   -- who reads them
   perform pg_temp.ok(pg_temp.val(gmc, 'select string_agg(id::text, '','') from public.form2s') = f1::text, 'a GMC cadet reads their own Form 2 and no one else''s');
   perform pg_temp.ok(pg_temp.val(pend, 'select count(*) from public.form2s') = '0', 'a pending account reads none, even about its roster row');
   perform pg_temp.ok(pg_temp.val(poc_b, format('select count(*) from public.form2s where id in (%L, %L, %L)', f1, f2, f3)) = '2'
     and pg_temp.val(cadre, format('select count(*) from public.form2s where id in (%L, %L, %L)', f1, f2, f3)) = '3', 'POC read GMC cadets'' Form 2s; cadre read POC cadets'' too');
   perform pg_temp.ok(pg_temp.val(poc_two, 'select count(*) from public.form2s') = '0', 'another detachment''s staff read none');
-  m := pg_temp.try(gmc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks, loc) values (%L, %L, %L, %L, %L)', a1, e5, 'Me', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
+  m := pg_temp.try(gmc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks, loc) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L, %L)', a1, e5, 'Me', '{"P1": 1, "C3": 1}', '{"live": "P", "lift": "P", "elevate": "P"}'));
   perform pg_temp.ok(m like '%row-level security%', 'a GMC cadet cannot file one');
   m := pg_temp.try(gmc, format('update public.form2s set execution = %L, marks = %L', 'changed', '{"P1": 1, "C3": 1}'));
   m := coalesce(m, pg_temp.try(gmc, 'delete from public.form2s'));
@@ -578,7 +590,7 @@ begin
   -- the setup changes, the Form 2s already filed don't
   m := pg_temp.try(poc, format('update public.form2_plans set required = %L where opord_event_id = %L', '{W1}', oe3));
   perform pg_temp.ok(m is null and (select array_to_string(required, ',') from public.form2s where id = f1) = 'P1,C3', 'changing the setup later doesn''t change Form 2s already filed');
-  m := pg_temp.try(poc, format('insert into public.form2s (cadet_id, event_id, assessor_label, marks) values (%L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1}'));
+  m := pg_temp.try(poc, format('insert into public.form2s (instructor_label, class_flight, service, class_level, situation, cadet_id, event_id, assessor_label, marks) values (''Capt Flt, Ann'', ''AS100 / Alpha'', ''USAF'', ''BC'', ''Reaction course, station 3.'', %L, %L, %L, %L)', a6, e5, 'X', '{"P1": 1}'));
   perform pg_temp.ok(m = 'Score W1: required at this event.', 'new ones follow the new setup');
   m := pg_temp.try(poc, format('delete from public.form2_setters where detachment_id = 1 and profile_id = %L', poc));
   perform pg_temp.ok(m is null and exists (select 1 from public.form2_setters where detachment_id = 1 and profile_id = poc), 'a setter cannot take themself off the list');

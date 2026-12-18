@@ -2,6 +2,19 @@
 // across Form 2s. The staff profile, My record, Evaluations and the Form 2 pages all use these.
 import { esc, fmtDay, fmtDayY, by } from "./util.js";
 import { ITEM, CODES, CHARACTER, markOf, passes, itemName, sortCodes } from "./form2.js";
+import { tipButton, addTips } from "./tip.js";
+
+// The "i" beside a competency: what it looks like at the Basic level, from the Form 2 Criteria sheet, with its kind
+// (Self, Others, Ideas, Teams or Warrior Ethos) and the Airman and Guardian competencies it comes from.
+export const infoBtn = (code) => (ITEM[code] ? tipButton("f2", code, `What ${code} ${ITEM[code].airman} looks like`) : "");
+addTips("f2", (code) => {
+  const i = ITEM[code];
+  if (!i) return "";
+  const src = i.guardians.length ? `Airman ${i.ref} · Guardian: ${i.guardians.map(([n, r]) => `${n} ${r}`).join(", ")}` : i.ref;
+  return `<div class="tip-h"><b>${esc(code)} ${esc(i.airman)}</b><span class="tip-k k-${i.kind.split(" ")[0].toLowerCase()}">${esc(i.kind)}</span></div>
+    <ul>${i.look.split(/;\s*/).filter(Boolean).map((t) => `<li>${esc(t.charAt(0).toUpperCase() + t.slice(1).replace(/[^.]$/, "$&."))}</li>`).join("")}</ul>
+    <p class="tip-s">Basic level · ${esc(src)}</p>`;
+});
 
 // +2, 0, −1 (a real minus sign, as on the rest of the site)
 export const scoreText = (n) => (n > 0 ? "+" + n : n < 0 ? "−" + -n : "0");

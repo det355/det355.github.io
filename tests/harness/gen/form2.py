@@ -131,7 +131,7 @@ for e, ln, by, marks, comments, execution, loc, mins in FORMS:
     T["form2s"].append({
         "id": hid("form2s", e["name"], ln), "cadet_id": c["id"], "event_id": e["id"], "event_label": e["name"], "assess_date": e["event_date"],
         "assessor_id": PID[by], "assessor_label": label(RANK[by], by), "instructor_label": label(FLT_RANK[FLT_CC[c["flight"]]], FLT_CC[c["flight"]]),
-        "class_flight": f'{c["as_level"]} / {c["flight"]}', "service": "USAF", "class_level": "Lower", "other": None,
+        "class_flight": f'{c["as_level"]} / {c["flight"]}', "service": "USAF", "class_level": "BC", "other": None,
         "situation": p["situation"] if p else LLAB12_SIT, "required": list(req), "marks": marks, "comments": comments, "execution": execution, "loc": loc,
         "score": score(marks), "created_at": at, "updated_at": at})
 

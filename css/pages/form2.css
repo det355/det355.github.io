@@ -40,10 +40,13 @@
 .f2-more>summary .mut{font:500 12.5px var(--sans)}
 .f2-area h4{font:650 13px/1.2 var(--sans);color:var(--ink2);margin:14px 0 6px}
 .f2-loc .seg button{min-width:58px;justify-content:center}
+.f2-loc h4 .mut{display:block;font:500 12.5px/1.35 var(--sans);margin-top:2px}
+.f2-two{display:flex;flex-wrap:wrap;gap:12px 22px}.f2-sg .lbl{margin-bottom:5px}.f2-sg .seg button{min-width:62px;justify-content:center}
 .f2-x{margin:14px 0 0}
 .f2-det{margin:12px 0 0}
 .f2-det>summary{font:650 13.5px var(--sans);cursor:pointer;gap:8px}
 .f2-det>summary .mut{font:500 12.5px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46ch}
+.f2-det>summary .mut .neg{font-weight:650}
 .f2-det .form{margin-top:10px}
 .f2-s{display:inline-block;min-width:22px;text-align:center;margin-left:4px;padding:0 4px;border-radius:var(--r-sm);font:700 11.5px/1.5 var(--mono)}
 .f2-s.ok{background:var(--green-soft);color:var(--green)}.f2-s.bad{background:var(--red-soft);color:var(--red)}
@@ -55,6 +58,7 @@
 .f2-pick .check input{margin-top:2px}
 .f2-pick .check b{font-family:var(--mono);color:var(--orange-ink);margin-right:2px}
 .f2-pick .check small{display:block;color:var(--muted);font-size:12px}
+.f2-pk{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.f2-pk .check{flex:1;min-width:0}.f2-pk .tip-i{margin-top:5px}
 .f2-who{display:flex;flex-wrap:wrap;gap:8px}
 .f2-person{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:7px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2)}
 .f2-person small{font-size:12px;color:var(--muted)}.f2-person .linkbtn{font-size:12.5px}

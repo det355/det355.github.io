@@ -3,7 +3,7 @@
 // Run either way:
 //   node tests/form2-test.mjs        (Node 22 or newer)
 //   open tests/unit.html in a browser (from the live site, or any local web server)
-import { OLA, CODES, CHARACTER, areaTotal, scoreOf, passes, cleanMarks, cleanComments, problems, sortCodes, itemName, fullName } from "../js/lib/form2.js";
+import { OLA, ITEM, CODES, CHARACTER, LOC_PASS, adminMissing, areaTotal, scoreOf, passes, cleanMarks, cleanComments, problems, sortCodes, itemName, fullName } from "../js/lib/form2.js";
 
 const lines = [];
 let pass = 0, fail = 0;
@@ -18,6 +18,15 @@ same(itemName("C3"), "C3 Develops People", "itemName");
 same(fullName("C3"), "C3 Develops People - Develop Others", "fullName: the Airman and Guardian wording");
 same(fullName("L5"), "L5 Moral/Physical Courage", "fullName: no Guardian wording");
 same(sortCodes(["M1", "P2", "zz", "P2"]), ["P2", "M1"], "sortCodes: form order, unknown codes and repeats dropped");
+// As the updated form prints them (OTS Form 2, AFROTC Modified 23 Aug 24), with the Criteria sheet's Basic level
+same([ITEM.P4.airman, ITEM.L2.airman, ITEM.C5.guardian], ["Self Control", "Fosters Innovation", "Advance Inclusion and Equality"], "names as the form spells them");
+same(fullName("W1"), "W1 Information Seeking - Demonstrate Curiosity / Learn and Improve", "two Guardian competencies, as on the form");
+same([ITEM.W1.ref, ITEM.W1.guardians, ITEM.L5.ref, ITEM.L5.guardians, OLA[3].ref], ["1.5", [["Demonstrate Curiosity", "1.10"], ["Learn and Improve", "1.4"]], "AFTTP 3-4", [], "2.4"], "the form's references");
+same(CODES.filter((c) => ITEM[c].bold), ["P3", "L5", "M5"], "P3, L5 and M5 are bold on the form");
+same(CODES.filter((c) => ITEM[c].kind === "Warrior Ethos"), ["L5", "M5"], "L5 and M5 are Warrior Ethos");
+same(CODES.map((c) => ITEM[c].kind[0]).join(""), "SSSSTSOOOOSSIIISIITWSTTTW", "each competency's kind: Self, Others, Ideas, Teams or Warrior Ethos");
+same(CODES.every((c) => ITEM[c].look.length > 40), true, "every competency says what it looks like at the Basic level");
+same(LOC_PASS, { live: "P", lift: "P", elevate: "P" }, "Leader of Character starts at pass on all three lines");
 
 // The score: each area -1, 0 or +1, added up
 same(scoreOf({}), 0, "nothing marked: 0, a fail");
@@ -43,6 +52,13 @@ same(problems({ W2: -1 }, { W2: " " }, [], LOC), ["Say why for the -1 on W2."], 
 same(problems({ P1: -1, C3: 1 }, { P1: "Late to the formation." }, ["P1", "C3"], LOC), [], "everything required scored, every -1 explained");
 same(problems({}, {}, []), ["Mark Leader of character pass or fail: Live Honorably, Lift Others and Elevate Performance."], "Leader of character is required");
 same(problems({}, {}, [], { live: "F", lift: "", elevate: "X" }), ["Mark Leader of character pass or fail: Lift Others and Elevate Performance."], "on all three lines, P or F only");
+// Part A: every box filled in
+const A = { instructor_label: "C/Capt Rocha, Ari", class_flight: "AS100 / Alpha", service: "USAF", class_level: "BC", situation: "Reaction course." };
+same(adminMissing(A), [], "Part A filled in");
+same(adminMissing({}), ["Flight Instructor Name", "Class Number/Flight Number", "USAF or USSF", "BC or BCL", "Situation"], "Part A empty");
+same(adminMissing({ ...A, instructor_label: "  ", service: "USSF", class_level: "Lower" }), ["Flight Instructor Name", "BC or BCL"], "a blank name is empty; the class is BC or BCL now");
+same(problems({}, {}, [], LOC_PASS, { ...A, situation: "" }), ["Fill in Part A: Situation."], "problems checks Part A when given it");
+same(problems({}, {}, [], LOC_PASS), [], "and not when it isn't");
 same(problems({ P1: -1 }, {}, ["C3"], { live: "P" }), ["Score C3: required at this event.", "Say why for the -1 on P1.", "Mark Leader of character pass or fail: Lift Others and Elevate Performance."], "every problem, in order");
 
 const text = `form2.js\n${lines.join("\n")}\n${pass} passed, ${fail} failed`;
