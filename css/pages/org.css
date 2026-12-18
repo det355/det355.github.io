@@ -160,3 +160,6 @@ a.ob-f:hover{background:var(--cc);color:#fff;border-color:var(--cc)}
 .oc-draft{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;margin-bottom:14px;background:var(--yellow-soft);border:1px solid color-mix(in srgb,var(--yellow) 35%,var(--line));border-radius:var(--r)}
 .oc-draft span{flex:1;min-width:220px}
 @media (max-width:1000px){.oc-ed{grid-template-columns:minmax(0,1fr)}.oc-pv{position:static}}
+/* A touch screen: the chart stays readable and swipes sideways (js/views/org.js fit) */
+.oc-swipe{display:none;margin:0;padding:12px 14px 0;font-size:13px;color:var(--muted)}
+@media (pointer:coarse){.oc-wrap:has(.oc-scroll.wide) .oc-swipe{display:block}}

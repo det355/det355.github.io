@@ -31,7 +31,7 @@ export function rffDoc(t, { marks = false } = {}) {
   const acc = new Map(t.assignees.map((a) => [a.cadet_id, a]));
   const who = (p) => {
     const a = p.cadet_id && acc.get(p.cadet_id);
-    const m = marks && a ? (a.accepted_at ? `<i class="rd-m ok" title="Accepted">${icon("check")}</i>` : a.declined_at ? `<i class="rd-m no" title="Declined">${icon("x")}</i>` : `<i class="rd-m" title="Not accepted yet">?</i>`) : "";
+    const m = marks && a ? (a.accepted_at ? `<i class="rd-m ok" title="Accepted" role="img" aria-label="Accepted">${icon("check")}</i>` : a.declined_at ? `<i class="rd-m no" title="Declined" role="img" aria-label="Declined">${icon("x")}</i>` : `<i class="rd-m" title="Not accepted yet" role="img" aria-label="Not accepted yet">?</i>`) : "";
     return esc(p.label) + m;
   };
   const events = (f.events || []).filter((e) => e.name || (e.rows || []).length);

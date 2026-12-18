@@ -9,6 +9,7 @@ import { DUTY_TABLES, dutyName } from "./lib/duties.js";
 import { icon } from "./lib/icons.js";
 import { MARK, SHARK } from "./lib/art.js";
 import { maybeTour, startTour, closeTour } from "./lib/tour.js";
+import "./lib/tip.js"; // info popovers, and on touch screens a tap shows what hovering would
 
 // The places in the menu. Every page belongs to one; a place with more than one page shows them as tabs.
 const SECTIONS = {

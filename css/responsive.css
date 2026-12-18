@@ -82,5 +82,6 @@
 @media (pointer:coarse){
   .linkbtn,.term,a.small,.tk-m a,.wo-t,.wt-doc,.evc-d>summary,.ph-help>summary,a.no-print:not(.btn),.ph2>a,.ocn,.fold>summary{padding-block:5px;margin-block:-5px}
   .term,.ph2>a{padding-inline:4px;margin-inline:-4px}
+  .ocn{padding-block:7px;margin-block:-7px}
   .tk-c input{inset:-8px}
 }

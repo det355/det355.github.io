@@ -83,7 +83,7 @@ If you see **Almost there**, you're signed in but your account doesn't have a ro
 
 ![Account waiting for a role](docs/screenshots/pending.jpg)
 
-The site works on phones and iPads. Attendance, sign-ups, checking off suspenses and accepting or greenlighting taskings are built to be done from a phone. An iPad held upright gets the phone layout with the bar along the bottom; turned sideways it gets the laptop layout with the menu down the left. Small links and buttons get a bigger tap area on touch screens. It needs iPadOS or iOS 16.4 or later (an older iPad shows a message saying to update), or a current Chrome, Safari, Edge or Firefox on a computer.
+The site works on phones and iPads. Attendance, sign-ups, checking off suspenses and accepting or greenlighting taskings are built to be done from a phone. An iPad held upright gets the phone layout with the bar along the bottom; turned sideways it gets the laptop layout with the menu down the left. Small links and buttons get a bigger tap area on touch screens. Details a laptop shows when you hover (an attendance dot's date and status, an inspection's comment) appear when you tap them on a phone or iPad, with an Open button where there is a page to go to. On an upright iPad the org chart stays readable and you swipe sideways for the rest, or tap List. It needs iPadOS or iOS 16.4 or later (an older iPad shows a message saying to update), or a current Chrome, Safari, Edge or Firefox on a computer.
 
 ### Roles: who sees what
 

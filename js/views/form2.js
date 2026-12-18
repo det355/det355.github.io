@@ -189,7 +189,7 @@ async function lineView(el, r) {
     const anyOpt = CODES.some((k) => !req.includes(k) && markOf(cur.marks, k));
     box.innerHTML = `<header class="insp-h"><div><p class="insp-eb">${cur.editId ? "Editing a Form 2" : "Form 2"} · ${esc(evName || "")} · ${esc(fmtDay(evDate))}</p><h2>${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h2>
         <p class="mut small">${esc([c.as_level, c.flight && c.flight + " Flight"].filter(Boolean).join(" · "))} · <a href="#/cadet/${c.id}">Profile</a></p></div>
-        ${hist.length ? `<div class="insp-hist"><span>Before</span>${hist.map((f) => `<a href="#/form2/${f.id}" title="${esc(f.event_label + " · " + f.assessor_label)}">${scorePill(f)}<small>${esc(f.event_label)}</small></a>`).join("")}</div>` : ""}</header>
+        ${hist.length ? `<div class="insp-hist"><span>Before</span>${hist.map((f) => `<a href="#/form2/${f.id}" title="${esc(f.event_label + " · " + f.assessor_label)}" data-peek>${scorePill(f)}<small>${esc(f.event_label)}</small></a>`).join("")}</div>` : ""}</header>
       ${others.length ? `<p class="note f2-also">Also filed here: ${others.map((f) => `<a href="#/form2/${f.id}">${esc(f.assessor_label)}, ${scoreText(f.score)}</a>`).join("; ")}.</p>` : ""}
       ${req.length ? `<h3 class="f2-h">Required at ${esc(evName || "this event")}<span>+1 or −1, and say why for a −1</span></h3><div class="f2-l">${req.map((k) => row(ITEM[k], true)).join("")}</div>`
         : `<p class="mut small f2-none">No required competencies at this event. Mark what you saw.</p>`}

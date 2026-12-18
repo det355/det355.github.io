@@ -63,13 +63,18 @@ export function chartHTML(tree, { live = true } = {}) {
 const listHTML = (tree) => `<ol class="ocl">${tree.flat.map((n) => `<li class="c-${n.cc}${holdsCadet(n, meCid()) ? " me" : ""}${openBox(n) ? " open" : ""}" data-id="${esc(n.id)}" style="--d:${n.depth}">
     <span class="ocl-t">${esc(n.title)}${n.line === "opcon" ? ` <small>OPCON</small>` : ""}${n.linked.length ? `<small class="ocl-l">&harr; ${n.linked.map((m) => esc(m.title)).join(", ")}</small>` : ""}</span><span class="ocl-p">${whoHTML(n)}</span>${n.flight ? `<a class="ob-f" href="#/flights?f=${encodeURIComponent(n.flight)}">${esc(n.flight)} Flight</a>` : ""}${holdsCadet(n, meCid()) ? `<span class="tag warn">You</span>` : ""}</li>`).join("")}</ol>`;
 
-// Shrink a wide chart to fit its box (zoom null), or show it at a set size.
+// Shrink a wide chart to fit its box (zoom null), or show it at a set size. On a touch screen (an iPad held
+// upright) Fit stops at 85%, where names can still be read and tapped, and the chart swipes sideways for the rest.
 function fit(box, z = zoom, min = 0.5) {
   const c = box && box.querySelector(".oc-c");
   if (!c) return;
   c.style.zoom = "";
+  if (box.classList.contains("oc-scroll") && matchMedia("(pointer:coarse)").matches) min = Math.max(min, 0.85);
   const natural = c.offsetWidth, room = box.clientWidth - 40;
   c.style.zoom = z != null ? z : natural > room ? Math.max(min, room / natural) : 1;
+  const wide = box.scrollWidth > box.clientWidth + 2;
+  box.classList.toggle("wide", wide);
+  if (wide && !box.scrollLeft) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2; // open on the top of the chart, the CW/CC
   drawLinks(box);
 }
 // Pairs of box ids joined by a communication line, each pair once.
@@ -194,6 +199,7 @@ function show(el, r) {
      ${isAdmin() ? `<a class="btn" href="#/org/edit">Edit chart</a>` : ""}`)
     + (mode === "chart" ? `<div class="oc-wrap">
         <div class="oc-ctl no-print" role="group" aria-label="Zoom"><button type="button" data-z="out" aria-label="Zoom out">&minus;</button><button type="button" data-z="fit" aria-pressed="${zoom == null}">Fit</button><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="print">Print</button></div>
+        <p class="oc-swipe no-print">Swipe sideways for the rest of the chart, or tap <b>List</b>.</p>
         <div class="oc-scroll"><div class="oc oc-c">${chartHTML(tree)}</div></div>
         <div class="oc-leg"><span><i class="lg-s"></i>Reports to</span><span><i class="lg-d"></i>OPCON</span>${links.length ? `<span><i class="lg-c"></i>Communication line</span>` : ""}<span><i class="lg-o"></i>Open position</span>${me ? `<span><i class="lg-m"></i>You</span>` : ""}</div></div>`
       : listHTML(tree));

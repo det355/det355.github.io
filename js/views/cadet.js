@@ -235,7 +235,7 @@ function attPanel(c, counted, A, at, termName) {
   const kinds = ["PT", "LLAB", "Other"].map((k) => [k, counted.filter((e) => kindOf(e) === k)]).filter(([, l]) => l.length);
   const off = counted.map((e) => ({ e, a: A[e.id + "|" + c.id] })).filter(({ a }) => a && !["present", "alt_pt"].includes(a.status)).reverse();
   const nt = counted.filter((e) => !A[e.id + "|" + c.id]).length;
-  const cell = (e) => { const a = A[e.id + "|" + c.id], st = a ? ATT[a.status] : null, t = esc(fmtDay(e.event_date) + " · " + e.name + ": " + (st ? st.label : "Not taken") + (a && a.note ? " (" + a.note + ")" : "")); return `<a href="#/attendance/event/${e.id}" class="ast-i ${st ? st.cls : "none"}" title="${t}" aria-label="${t}"></a>`; };
+  const cell = (e) => { const a = A[e.id + "|" + c.id], st = a ? ATT[a.status] : null, t = esc(fmtDay(e.event_date) + " · " + e.name + ": " + (st ? st.label : "Not taken") + (a && a.note ? " (" + a.note + ")" : "")); return `<a href="#/attendance/event/${e.id}" class="ast-i ${st ? st.cls : "none"}" title="${t}" aria-label="${t}" data-peek></a>`; };
   return `<section class="panel section"><h2>Attendance</h2>
     ${kinds.length ? `<div class="ast">${kinds.map(([k, l]) => `<div class="ast-r"><span class="ast-k">${k}</span><div class="ast-c">${l.map(cell).join("")}</div><b class="ast-p">${at[k] ? pct(at[k].pct) : ""}</b></div>`).join("")}</div>
       <p class="ast-l">${["present", "late", "excused", "pending", "unexcused"].map((k) => `<span><i class="${ATT[k].cls}"></i>${ATT[k].label}</span>`).join("")}<span><i class="none"></i>Not taken</span></p>` : `<p class="mut">No counted events in ${esc(termName)} yet.</p>`}
