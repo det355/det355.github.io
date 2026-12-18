@@ -3,7 +3,7 @@ import { esc, toast, today, addDays, weekStart, fmtDay, fmtDayY, fmtWeek, groupB
 import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDialog, confirmDialog, exportRows, exportButtons, menu, mi } from "../lib/ui.js";
 import { ATT, ATT_ORDER, ATTENDED, attendanceStats, attKey, eventApplies, ladderAction, belowGoal } from "../lib/calc.js";
 import { icon } from "../lib/icons.js";
-import { dutyEvents, dutyCadets, dutyName, dutyNameOf } from "../lib/duties.js";
+import { dutyEvents, dutyCadets, dutyName, dutyNameOf, canMarkAttendance, attendanceWho } from "../lib/duties.js";
 import { setMark, checkIn, clearMark, markPresent, saveNote } from "../services/attendance.js";
 
 // termRef: a date inside the semester being viewed; asOf: the ladder's date (null for both = today, whatever day that is now)
@@ -21,11 +21,12 @@ const wireTerm = (el, redraw) => { const t = el.querySelector("#term"); if (t) t
 
 export async function render(el, r) {
   const staff = isStaff();
-  await need(staff ? "cadets" : "duty_roster", "events", "attendance", "det_settings");
+  await need(staff ? "cadets" : "duty_roster", "events", "attendance", "det_settings", ...(staff ? ["org_positions"] : []));
   if (r.args[0] === "event" && r.args[1]) {
     // Someone taking their flight's attendance opens that week's events only.
     if (!staff && !dutyEvents().some((e) => e.id === r.args[1])) { el.innerHTML = `<div class="panel empty">You take your flight's attendance for this week's events only. <a href="#/attendance">Back to attendance</a></div>`; return; }
-    return r.query.get("mode") === "checkin" ? checkinView(el, r.args[1]) : eventView(el, r.args[1]);
+    const ev = T("events").find((e) => e.id === r.args[1]);
+    return r.query.get("mode") === "checkin" && (!ev || mayMark(ev.detachment_id)) ? checkinView(el, r.args[1]) : eventView(el, r.args[1]);
   }
   if (!staff) return flightView(el);
   tab = r.query.get("tab") || tab;
@@ -47,6 +48,10 @@ export async function render(el, r) {
 const events = () => T("events").filter((e) => inDet(e.detachment_id));
 const termEvents = () => sameTerm(events(), termRef || today());
 // Who an event lists: everyone it applies to, or for a flight's attendance taker, their flight.
+// Who may mark: staff in the attendance office's chain (Admin > Settings), cadre and admins; a flight's attendance
+// taker reaches only their own week's events, which they may mark.
+const mayMark = (det) => !isStaff() || canMarkAttendance(det);
+const viewOnly = (det) => `<p class="note at-ro">${icon("key")}<span>View only. ${esc(attendanceWho(det).replace(/^./, (x) => x.toUpperCase()))} can change attendance.</span></p>`;
 const applicable = (ev) => (isStaff() ? cadetsAll().filter((c) => c.detachment_id === ev.detachment_id && eventApplies(ev, c)) : dutyCadets(ev));
 
 // ---------------------------------------------------------------- events list
@@ -60,7 +65,7 @@ const weekPanel = ([ws, list], A) => `<div class="panel section"><h2>${esc(fmtWe
     const denom = marks.filter((a) => ATTENDED.has(a.status) || a.status === "unexcused").length;
     return `<tr data-href="#/attendance/event/${ev.id}" tabindex="0"><td class="nowrap">${esc(fmtDay(ev.event_date))}</td><td><b>${esc(ev.name)}</b>${ev.counts ? "" : ' <span class="tag">not counted</span>'}${ev.required_levels && ev.required_levels.length ? ` <span class="mut small">${esc(ev.required_levels.join(", "))}</span>` : ""}</td><td>${esc(ev.kind)}</td>${multiDet() ? `<td>${esc(detName(ev.detachment_id))}</td>` : ""}
       <td class="num">${marks.length} of ${cs.length}</td><td class="num">${denom ? pct(att / denom) : ""}</td><td class="num">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>
-      <td class="num nowrap"><a class="btn small" href="#/attendance/event/${ev.id}">${marks.length ? "Open" : "Take attendance"}</a>${isStaff() ? ` <button class="btn small" data-edit="${ev.id}">Edit</button>` : ""}</td></tr>`;
+      <td class="num nowrap"><a class="btn small" href="#/attendance/event/${ev.id}">${marks.length || !mayMark(ev.detachment_id) ? "Open" : "Take attendance"}</a>${isStaff() ? ` <button class="btn small" data-edit="${ev.id}">Edit</button>` : ""}</td></tr>`;
   }).join("")}</tbody></table></div></div>`;
 
 function eventsView(el) {
@@ -104,7 +109,7 @@ function nextCard(evs, A) {
   const left = (ev) => applicable(ev).filter((c) => c.status === "active" && !A[ev.id + "|" + c.id]).length;
   const past = evs.filter((e) => e.event_date <= td && left(e)).sort(by((e) => e.event_date)).pop();
   const ev = past || evs.filter((e) => e.event_date > td).sort(by((e) => e.event_date))[0];
-  if (!ev) return "";
+  if (!ev || !mayMark(ev.detachment_id)) return "";
   const n = applicable(ev).filter((c) => c.status === "active").length, l = left(ev);
   const when = ev.event_date === td ? "Today" : fmtDay(ev.event_date);
   return `<section class="panel at-next"><div><h2>${past ? "Take next" : "Coming up"}: ${esc(ev.name)}</h2>
@@ -184,6 +189,7 @@ const ASK_AT = 10;
 function eventView(el, id) {
   const ev = T("events").find((e) => e.id === id);
   if (!ev) { el.innerHTML = `<div class="panel empty">That event was not found. <a href="#/attendance">Back to attendance</a></div>`; return; }
+  const can = mayMark(ev.detachment_id);
   const draw = () => {
     const A = attKey(T("attendance").filter((a) => a.event_id === ev.id));
     const base = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
@@ -192,14 +198,15 @@ function eventView(el, id) {
     // The bulk button acts on the cadets shown, so it says how many, and whether a filter hides others.
     const fl = filtered(), todo = list.filter((c) => !A[ev.id + "|" + c.id]), n = todo.length, hidden = base.length - list.length;
     const allLabel = !n ? (fl ? "Everyone shown is marked" : "Everyone is marked") : fl ? `Mark the ${plural(n, "unmarked cadet")} shown Present` : n === 1 ? "Mark the 1 unmarked cadet Present" : `Mark all ${n} unmarked cadets Present`;
-    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}${isStaff() ? "" : " · " + esc(dutyNameOf(ev))}. Tap a status to save it right away.</p></div><div class="toolbar" style="margin:0"><a class="btn" href="#/attendance">${icon("back")}Attendance</a><a class="btn" href="#/attendance/event/${ev.id}?mode=checkin">Check-in mode</a></div></div>
+    el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}${isStaff() ? "" : " · " + esc(dutyNameOf(ev))}.${can ? " Tap a status to save it right away." : ""}</p></div><div class="toolbar" style="margin:0"><a class="btn" href="#/attendance">${icon("back")}Attendance</a>${can ? `<a class="btn" href="#/attendance/event/${ev.id}?mode=checkin">Check-in mode</a>` : ""}</div></div>
       <div class="facts">${["unmarked", ...ATT_ORDER].filter((k) => counts[k]).map((k) => `<div class="fact${k === "unexcused" ? " bad" : ""}"><div class="v">${counts[k]}</div><div class="l">${k === "unmarked" ? "Not marked yet" : `<i class="sw ${ATT[k].cls}"></i>${ATT[k].label}`}</div></div>`).join("")}</div>
-      ${filterBar(base, fst, `<span class="sp"></span><button class="btn" id="allP"${n ? "" : " disabled"}>${esc(allLabel)}</button>`)}
+      ${can ? "" : viewOnly(ev.detachment_id)}
+      ${filterBar(base, fst, can ? `<span class="sp"></span><button class="btn" id="allP"${n ? "" : " disabled"}>${esc(allLabel)}</button>` : "")}
       ${fl ? `<p class="mut small" id="fshow">Showing ${list.length} of ${base.length} · <button type="button" class="linkbtn" id="fclr">Clear filters</button></p>` : ""}
       <div class="panel tablewrap"><table class="t"><thead><tr><th>Cadet</th><th>AS</th><th>School</th><th>Status</th><th>Note</th></tr></thead><tbody>
       ${list.map((c) => { const a = A[ev.id + "|" + c.id]; return `<tr><td>${nameCell(c)}</td><td>${asTag(c)}</td><td>${esc(c.school || "")}</td>
-        <td><div class="stat-row" role="group" aria-label="Status for ${esc(c.last_name)}">${ATT_ORDER.map((k) => `<button type="button" data-c="${c.id}" data-s="${k}" aria-pressed="${a && a.status === k}" class="${a && a.status === k ? ATT[k].cls : ""}" title="${ATT[k].label}">${ATT[k].short}</button>`).join("")}${a ? `<button type="button" data-c="${c.id}" data-s="" title="Clear" aria-label="Clear">${icon("x")}</button>` : ""}</div></td>
-        <td><input type="text" data-note="${c.id}" value="${esc(a ? a.note || "" : "")}" placeholder="optional" ${a ? "" : "disabled"} style="width:100%;min-width:120px"></td></tr>`; }).join("")}
+        <td>${can ? `<div class="stat-row" role="group" aria-label="Status for ${esc(c.last_name)}">${ATT_ORDER.map((k) => `<button type="button" data-c="${c.id}" data-s="${k}" aria-pressed="${a && a.status === k}" class="${a && a.status === k ? ATT[k].cls : ""}" title="${ATT[k].label}">${ATT[k].short}</button>`).join("")}${a ? `<button type="button" data-c="${c.id}" data-s="" title="Clear" aria-label="Clear">${icon("x")}</button>` : ""}</div>` : a ? `<span class="chip ${ATT[a.status].cls}">${ATT[a.status].label}</span>` : `<span class="mut">Not marked</span>`}</td>
+        <td>${can ? `<input type="text" data-note="${c.id}" value="${esc(a ? a.note || "" : "")}" placeholder="optional" ${a ? "" : "disabled"} style="width:100%;min-width:120px">` : esc(a ? a.note || "" : "")}</td></tr>`; }).join("")}
       </tbody></table>${list.length ? "" : `<div class="empty">No cadets match.</div>`}</div>
       <p class="legend">${ATT_ORDER.map((k) => `<span><span class="chip ${ATT[k].cls}">${ATT[k].short}</span> ${ATT[k].label}</span>`).join("")}</p>`;
     wireFilter(el, fst, draw);
@@ -212,7 +219,8 @@ function eventView(el, id) {
       catch (e) { toast(e.message, "err"); }
     }));
     el.querySelector("#fclr")?.addEventListener("click", () => { fst.q = fst.as = fst.tier = fst.school = ""; draw(); });
-    el.querySelector("#allP").onclick = async () => {
+    const allP = el.querySelector("#allP");
+    if (allP) allP.onclick = async () => {
       if (!n) return toast("Everyone shown is already marked.");
       // Asked with a plain (not red) button: nothing is deleted.
       if (n >= ASK_AT && !(await editDialog(`Mark ${plural(n, "cadet")} Present?`,
@@ -281,8 +289,9 @@ function trackerView(el) {
     const wkOf = (e) => wks.indexOf(weekStart(e.event_date));
     const firsts = new Set(wks.map((w) => evs.find((e) => weekStart(e.event_date) === w).id));
     const band = (e) => (wkOf(e) % 2 ? " wk2" : "") + (firsts.has(e.id) && wkOf(e) > 0 ? " wk-s" : "");
-    const can = isStaff();
-    const editable = (ev, c) => can && trkEdit && c.detachment_id === ev.detachment_id && eventApplies(ev, c);
+    const can = isStaff() && mayMark(defaultDet());
+    if (!can) trkEdit = false;
+    const editable = (ev, c) => can && trkEdit && c.detachment_id === ev.detachment_id && eventApplies(ev, c) && mayMark(ev.detachment_id);
     const mark = (a, ev) => a ? (a.status === "present" || a.status === "alt_pt" ? `<i class="tm tm-p"></i>` : `<span class="tm tm-x ${ATT[a.status].cls}">${ATT[a.status].short}</span>`) + (a.note ? `<i class="tm-n" aria-hidden="true"></i>` : "")
       : ev.event_date <= now ? `<i class="tm tm-o"></i>` : "";
     const label = (ev, c, a) => `${c.last_name}, ${ev.name} ${fmtDay(ev.event_date)}: ${a ? ATT[a.status].label + (a.note ? ` (${a.note})` : "") : ev.event_date <= now ? "not marked" : "upcoming"}`;
@@ -305,7 +314,7 @@ function trackerView(el) {
     const evHead = evs.map((e) => `<th class="te k-${esc((e.kind || "other").toLowerCase())}${e.counts ? "" : " nc"}${e.event_date > now ? " fut" : ""}${band(e)}" title="${esc(e.name)}, ${esc(DOW[parseDay(e.event_date).getDay()])} ${esc(fmtDay(e.event_date))}${e.counts ? "" : " (not counted)"}"><a href="#/attendance/event/${e.id}"><span class="te-n">${esc(e.name)}</span></a><span class="te-d"><small>${esc(DOW[parseDay(e.event_date).getDay()].slice(0, 2))}</small>${+e.event_date.slice(8)}</span></th>`).join("");
     const row = (c) => { const x = stats[c.id], unx = x.PT.unx + x.LLAB.unx; return `<tr><th class="tn" scope="row"><a href="#/cadet/${c.id}">${esc(c.last_name)}${c.first_name ? `<span class="mut">, ${esc(c.first_name)}</span>` : ""}</a>${c.status !== "active" ? ` ${statusTag(c)}` : ""}</th>${pc(x.PT.pct)}${pc(x.LLAB.pct)}<td class="ts ts-u">${unx ? `<span class="pill bad">${unx}</span>` : ""}</td>${evs.map((e) => cell(e, c)).join("")}<td class="tpad"></td></tr>`; };
     const keep = el.querySelector(".trk-wrap"), sx = keep ? keep.scrollLeft : null, sy = keep ? keep.scrollTop : null;
-    el.innerHTML = filterBar(cadetsAll(), tst, `<span class="sp"></span>${termPicker()}${can ? `<button type="button" class="btn${trkEdit ? " primary" : ""}" id="trkEdit" aria-pressed="${trkEdit}">${trkEdit ? "Done editing" : "Edit marks"}</button>` : ""}${exportButtons("tracker")}`) +
+    el.innerHTML = filterBar(cadetsAll(), tst, `<span class="sp"></span>${termPicker()}${can ? `<button type="button" class="btn${trkEdit ? " primary" : ""}" id="trkEdit" aria-pressed="${trkEdit}">${trkEdit ? "Done editing" : "Edit marks"}</button>` : `<span class="mut small trk-ro" title="${esc(attendanceWho(defaultDet()).replace(/^./, (x) => x.toUpperCase()))} can change attendance.">${icon("key")} View only</span>`}${exportButtons("tracker")}`) +
       (trkEdit ? `<p class="trk-hint"><span class="tap-only">Tap a square to change its mark or add a note.</span><span class="kb-only">Click a square to change its mark or add a note. Or use the keyboard: arrows move, <kbd>P</kbd> Present, <kbd>L</kbd> Late, <kbd>E</kbd> Excused, <kbd>N</kbd> Pending, <kbd>U</kbd> Unexcused, <kbd>Delete</kbd> clears.</span> Each change saves right away.</p>` : "") +
       `<div class="panel trk-wrap${trkEdit ? " editing" : ""}">${evs.length && cad.length ? `<table class="trk"><thead>
         <tr class="tr-w"><th class="tn" rowspan="2"><span class="mut">${plural(cad.length, "cadet")} · ${plural(evs.length, "event")}</span></th><th class="ts" rowspan="2" title="PT attendance">PT</th><th class="ts" rowspan="2" title="LLAB attendance">LLAB</th><th class="ts ts-u" rowspan="2" title="Unexcused PT and LLAB">Unx</th>${wkHead}<th class="tpad" rowspan="2"></th></tr>

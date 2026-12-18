@@ -22,3 +22,11 @@
 .sem-all{margin-top:12px}
 .sem-n{margin:0 0 12px;padding-left:18px;font-size:14px;line-height:1.6}
 .sem-n li.mut,.sem-n li.err{list-style:none;margin-left:-18px}
+/* Who can change attendance: the chain from the top of the chart down to the attendance office. */
+.att-now{margin-top:6px}
+.att-chain{list-style:none;margin:0 0 6px;padding:0}
+.att-chain li{position:relative;padding:3px 0 3px 18px}
+.att-chain li::before{content:"";position:absolute;left:4px;top:11px;width:7px;height:7px;border-radius:50%;background:var(--orange)}
+.att-chain li+li::after{content:"";position:absolute;left:7px;top:-5px;height:14px;border-left:1px solid var(--line)}
+.att-chain li:last-child b{color:var(--orange-ink)}
+[data-attoff] select{min-width:min(100%,320px)}

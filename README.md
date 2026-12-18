@@ -98,7 +98,7 @@ Every account has one role. The database enforces these rules, not just the menu
 | Give out taskings and write RFFs | | Yes | Yes | Yes |
 | Their own attendance, PFRA, evaluations, Form 2s, inspections and discipline (My record) | Yes | Yes | Yes | Yes |
 | Staff tools: people, attendance, evaluations and Form 2s, fitness (PFRA), rankings, discipline, inspections, staff meeting | | Yes | Yes | Yes |
-| Take attendance | Their own flight, in a week they're its ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL | Everyone | Everyone | Everyone |
+| Take attendance | Their own flight, in a week they're its ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL | Everyone, or only the [attendance office and the offices above it](#who-can-change-attendance) once an admin picks one | Everyone | Everyone |
 | Evaluations, Form 2s, observations, discipline and inspections for **GMC** cadets | | Yes | Yes | Yes |
 | Evaluations, Form 2s, observations, discipline and inspections for **POC** cadets | | | Yes | Yes |
 | Add and edit GMC on the roster | | Yes | Yes | Yes |
@@ -443,6 +443,8 @@ The buttons along the top:
 
 Attendance has three views: **Events**, **Tracker** and **Unexcused ladder**.
 
+**Who can change it.** Once an admin picks an [attendance office](#who-can-change-attendance), only the POC in that office and the POC above it in the chain can take or change attendance, plus cadre and admins. Every other POC still sees all of it, but the sheets are view only: there's a **View only** note saying who can change it, and no status buttons, **Check-in mode** or **Edit marks**. Until an office is picked, every POC can.
+
 #### Events: taking attendance
 
 **Events** puts the next event that needs marking at the top, with **Take attendance** and **Check-in mode**. Below it is every PT, LLAB and other event this semester, by week, with how many cadets have been marked, the percent attended and the unexcused count. Older weeks fold away under **Earlier weeks**.
@@ -492,7 +494,7 @@ Go back and change **Pending** to Excused or Unexcused once it's decided. Pendin
 - **Reading it.** Present is a small green dot, so Late, Excused, Pending and Unexcused stand out. A dashed ring is a past event nobody has marked yet. A striped square means the event isn't required for that AS level, and an orange corner means the mark has a note. Hover a square for the details.
 - **Turnout %** along the bottom is each event's attendance. Red percentages are below the attendance goal.
 - It opens at the latest events. Click an event name to open its sheet, and **Download** exports the grid.
-- **Edit marks** (staff) lets you change marks right on the grid. Click or tap a square to pick a status, clear it, or add a note. On a computer you can also use the keyboard: the arrow keys move, **P**, **L**, **E**, **N** and **U** mark Present, Late, Excused, Pending and Unexcused, and **Delete** clears. Every change saves straight away. **Done editing** turns it off again.
+- **Edit marks** (staff who can change attendance) lets you change marks right on the grid. Click or tap a square to pick a status, clear it, or add a note. On a computer you can also use the keyboard: the arrow keys move, **P**, **L**, **E**, **N** and **U** mark Present, Late, Excused, Pending and Unexcused, and **Delete** clears. Every change saves straight away. **Done editing** turns it off again.
 
 ![Attendance tracker](docs/screenshots/attendance-tracker.jpg)
 
@@ -1039,6 +1041,20 @@ Each semester in the list shows its dates and how many events it has:
 
 ![Detachment settings](docs/screenshots/admin-settings.jpg)
 
+### Who can change attendance
+
+**Who can change attendance** decides which POC can take and change attendance. Pick the office that runs attendance from the org chart (A11, say). The POC in it and every POC above it in the chain can take attendance, change marks and write notes. That's the office, its directorate head, and up to the CW/CC. **Right now that's** lists them, top down. Other POC can still see everything but can't change it.
+
+- Cadre and admins can always change attendance.
+- Each week's flight attendance takers (ACCO, DACCO, Flt/CC, Flt/CD, Flt/PTL) still mark their own flight.
+- **Every POC** puts it back the way it was.
+- A holder counts once their account is linked to their roster entry. **no account linked** marks anyone who isn't linked yet.
+- If the office is deleted from the chart (and no box has its name), only cadre and admins can change attendance until you pick another office. The panel says so.
+
+The database enforces the same rule, so it holds even outside the site. Run `supabase/migrations/20261219000000_attendance_office.sql` once to turn it on.
+
+![Who can change attendance](docs/screenshots/admin-attendance-office.jpg)
+
 ### To-do owners
 
 Some to-dos come from the site itself, not from a person. **Settings → To-do owners** decides whose list each one lands on:
@@ -1228,6 +1244,10 @@ New migrations go in `supabase/migrations/`. On the hosted project, run them in 
 `20261216000000_form2.sql` adds Form 2s. `form2_setters` is who cadre picked to set events up, `form2_plans` is each OPORD event's required competencies and situation (one row per OPORD event, so it works on drafts), and `form2s` is the Form 2s themselves. A trigger on `form2s` checks the marks (+1 or −1 on the 25 codes; a comment on every −1), copies the event's required competencies when a Form 2 is filed and refuses it if one is left blank, works out the score by the same rule as `js/lib/form2.js`, and stops an edit from moving a Form 2 to another cadet or event. A Form 2 can only be filed at an attendance event that came from an OPORD (`app.on_opord()`). It reads like evaluations: cadre any cadet, POC GMC, and each cadet their own. It also adds `evaluations.event_id`. Until it's run, the Form 2 pages say so and evaluations save without the event link.
 
 `20261217000000_form2_part_a.sql` follows the updated form: the class is **BC** or **BCL** (older Form 2s keep their Lower or Upper), and a second trigger refuses a Form 2 saved from the site with a Part A box empty (flight instructor, class and flight number, USAF or USSF, BC or BCL, situation), in the same words as the page.
+
+`20261218000000_semester_delete.sql` adds `delete_semester()`, behind **Delete the semester and everything in it** on Admin › Settings. It counts first (a dry run), and only an admin covering that detachment can run it.
+
+`20261219000000_attendance_office.sql` limits who can change attendance to the office picked on Admin › Settings (`det_settings.data.attendance_office`) and the offices above it on the org chart, plus cadre and admins. `app.attendance_ok()` walks up the chart from that box (found by its name if the chart was rebuilt). With no office picked, every POC can, as before. The flight attendance takers' own rules are unchanged.
 
 The unit patch, `img/unit-patch.png`, is on the sign-in page, at the top of the menu and on the OPORD's cover, next to the Air Force ROTC crest (`img/afrotc-crest.png`). Replace the file to change it everywhere.
 

@@ -129,3 +129,8 @@ table.trk{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:1
 .trk .tn,.trk .ts{box-sizing:border-box}
 .trk-wrap{--sw:52px}
 @media (prefers-color-scheme:dark){.tm-p{background:#6BCB8F;opacity:.8}}
+/* A POC outside the attendance office's chain sees the sheet without the buttons. */
+.at-ro{display:flex;gap:8px;align-items:flex-start}
+.at-ro .ic{width:16px;height:16px;margin-top:2px;color:var(--muted)}
+.trk-ro{display:inline-flex;align-items:center;gap:5px}
+.trk-ro .ic{width:14px;height:14px}

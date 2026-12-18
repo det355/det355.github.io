@@ -72,6 +72,7 @@ function flightCC(det, f) {
 // Does this duty land on my list? flight: which flight, for rotations.
 function mine(det, key, flight) {
   if (!isStaff()) return false;
+  if (key === "attendance" && !canMarkAttendance(det)) return false; // they couldn't take it
   const o = ownerOf(det, key);
   if (o.fltcc && flight) {
     const cc = flightCC(det, flight);
@@ -91,6 +92,36 @@ export function ownerLabel(det, key) {
   return b.title + (o.under && b.kids.length ? " and the offices under it" : "");
 }
 export const ownerPeople = (det, key) => holdersOf(ownerBoxes(det, ownerOf(det, key)));
+
+// Who may change attendance: det_settings.data.attendance_office = { box, title } (Admin > Settings). The cadet in
+// that office and everyone above it on the chart can, and cadre and admins always can. No office picked = every
+// POC, as before. The database checks the same rule (app.attendance_ok); this decides what the pages offer.
+export function attendanceOffice(det) {
+  const saved = settingsFor(det).attendance_office;
+  if (!saved || !saved.box) return null;
+  const t = tree(det), key = (x) => String(x || "").trim().toLowerCase();
+  const node = t.nodes.get(saved.box) || (saved.title && t.flat.find((n) => key(n.title) === key(saved.title))) || null;
+  return { ...saved, node };
+}
+// The office and the boxes above it, nearest first. Empty when no office is picked or it's gone from the chart.
+export function attendanceChain(det) {
+  const o = attendanceOffice(det), out = [];
+  for (let n = o && o.node; n; n = n.parent) out.push(n);
+  return out;
+}
+export function canMarkAttendance(det = defaultDet()) {
+  if (isCadre()) return true;
+  if (!isStaff()) return false;
+  if (!attendanceOffice(det)) return true;
+  const me = meCid();
+  return !!me && attendanceChain(det).some((n) => n.holders.some((h) => h.cadet_id === me));
+}
+// "A11 Attendance, the offices above it, cadre and admins": for the note staff who can't change attendance see.
+export function attendanceWho(det = defaultDet()) {
+  const o = attendanceOffice(det);
+  if (!o) return "";
+  return o.node ? `${o.node.title}${o.node.parent ? ", the offices above it," : ","} cadre and admins` : "cadre and admins (the office picked in Admin › Settings is gone from the org chart)";
+}
 
 const has = (...n) => n.every((x) => S.t[x]);
 const fromWed = () => { const d = parseDay(today()).getDay(); return d === 0 || d >= 3; };

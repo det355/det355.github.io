@@ -13,6 +13,8 @@ const tables = DATA.tables;
 // admin, gmc and poc are the local accounts in fake-data.js; cadre signs in as the first cadre profile (Capt Rivera).
 const me = DATA.me["local" + (P.get("as") || "admin")] || (P.get("as") === "cadre" ? ((tables.profiles || []).find((x) => x.role === "cadre") || {}).id : undefined);
 for (const t of (P.get("missing") || "").split(",").filter(Boolean)) delete tables[t];
+// ?attoff=A34 PFO picks the attendance office (Admin > Settings) by box title; a title no box has = an office that's gone.
+if (P.get("attoff")) { const b = (tables.org_positions || []).find((x) => x.title === P.get("attoff")); for (const r of tables.det_settings || []) r.data = { ...r.data, attendance_office: b ? { box: b.id, title: b.title } : { box: "00000000-0000-0000-0000-000000000000", title: P.get("attoff") } }; }
 if (P.get("role")) { const pr = (tables.profiles || []).find((x) => x.id === me); if (pr) pr.role = P.get("role"); }
 const fail = (m) => { const d = document.createElement("div"); d.className = "harness-err"; d.textContent = m; d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#b00020;color:#fff;font:12px monospace;padding:6px;white-space:pre-wrap"; document.body.appendChild(d); };
 window.addEventListener("error", (e) => fail("error: " + e.message));

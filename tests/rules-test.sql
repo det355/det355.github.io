@@ -651,6 +651,50 @@ begin
     perform pg_temp.ok(j ->> 'events' = '1' and j ->> 'opords' = '1' and j ->> 'ranking_cycles' = '1' and exists (select 1 from public.events where id = fl_ev), 'an admin over every detachment can delete one too (' || j::text || ')');
     perform pg_temp.ok(not has_function_privilege('anon', 'public.delete_semester(int, date, boolean)', 'execute'), 'anon cannot call delete_semester');
   end;
+  -- who can change attendance: the attendance office picked on Admin > Settings, and the offices above it
+  declare poc_c uuid := app.create_login('t_poc_c', 'password123'); cw uuid; a13 uuid; a11 uuid; a47 uuid; begin
+    insert into public.cadets (id, detachment_id, last_name, first_name, as_level, tier) values ('00000000-0000-0000-0000-0000000000a7', 1, 'Tside', 'Fay', 'AS300', 'POC');
+    insert into public.profiles (id, username, display_name, role, detachment_id, cadet_id) values (poc_c, 't_poc_c', 'Poc_c Test', 'poc', 1, a5);
+    update public.profiles set cadet_id = '00000000-0000-0000-0000-0000000000a7' where id = poc_b;
+    insert into public.cadets (id, detachment_id, last_name, first_name, as_level, tier) values ('00000000-0000-0000-0000-0000000000a8', 1, 'Tcc', 'Gus', 'AS400', 'POC');
+    update public.profiles set cadet_id = '00000000-0000-0000-0000-0000000000a8' where id = poc;
+    insert into public.org_positions (detachment_id, title, holders) values (1, 'Cadet Wing CC', jsonb_build_array(jsonb_build_object('cadet_id', '00000000-0000-0000-0000-0000000000a8', 'label', 'C/Tcc'))) returning id into cw;
+    insert into public.org_positions (detachment_id, parent_id, title, holders) values (1, cw, 'A1/3 Operations', '[]') returning id into a13;
+    insert into public.org_positions (detachment_id, parent_id, title, holders) values (1, a13, 'A11 Attendance', jsonb_build_array(jsonb_build_object('cadet_id', a5::text, 'label', 'C/Tpoc2'))) returning id into a11;
+    insert into public.org_positions (detachment_id, parent_id, title, holders) values (1, cw, 'A4/7 Support', jsonb_build_array(jsonb_build_object('cadet_id', '00000000-0000-0000-0000-0000000000a7', 'label', 'C/Tside'))) returning id into a47;
+    delete from public.attendance where event_id = e1 and cadet_id = a1;
+    m := pg_temp.try(poc_b, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L)', e1, a1, 'present'));
+    perform pg_temp.ok(m is null, 'while no attendance office is picked, any POC can take attendance (' || coalesce(m, 'ok') || ')');
+    update public.det_settings set data = data || jsonb_build_object('attendance_office', jsonb_build_object('box', a11::text, 'title', 'A11 Attendance')) where detachment_id = 1;
+    insert into public.det_settings (detachment_id, data) select 1, jsonb_build_object('attendance_office', jsonb_build_object('box', a11::text, 'title', 'A11 Attendance'))
+      where not exists (select 1 from public.det_settings where detachment_id = 1);
+    m := pg_temp.try(poc_b, format('update public.attendance set status = %L where event_id = %L and cadet_id = %L', 'unexcused', e1, a1));
+    perform pg_temp.ok((select status::text from public.attendance where event_id = e1 and cadet_id = a1) = 'present', 'with an office picked, a POC outside its chain can''t change a mark');
+    m := pg_temp.try(poc_b, format('update public.attendance set note = %L where event_id = %L and cadet_id = %L', 'x', e1, a1));
+    m := coalesce(m, pg_temp.try(poc_b, format('delete from public.attendance where event_id = %L and cadet_id = %L', e1, a1)));
+    perform pg_temp.ok((select note is null from public.attendance where event_id = e1 and cadet_id = a1), 'or its note, or delete it');
+    m := pg_temp.try(poc_b, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L)', e1, '00000000-0000-0000-0000-0000000000a7', 'present'));
+    perform pg_temp.ok(m like '%row-level security%', 'or add one (' || coalesce(m, 'ok') || ')');
+    m := pg_temp.try(poc_c, format('update public.attendance set status = %L, note = %L where event_id = %L and cadet_id = %L', 'late', 'Arrived 0612', e1, a1));
+    perform pg_temp.ok(m is null and (select status::text || note from public.attendance where event_id = e1 and cadet_id = a1) = 'lateArrived 0612', 'the POC in the attendance office can');
+    m := pg_temp.try(poc, format('update public.attendance set status = %L where event_id = %L and cadet_id = %L', 'excused', e1, a1));
+    perform pg_temp.ok(m is null and (select status::text from public.attendance where event_id = e1 and cadet_id = a1) = 'excused', 'so can a POC above it in the chain (CW/CC, two levels up)');
+    m := pg_temp.try(cadre, format('update public.attendance set status = %L where event_id = %L and cadet_id = %L', 'present', e1, a1));
+    m := coalesce(m, pg_temp.try(a_one, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L)', e1, '00000000-0000-0000-0000-0000000000a7', 'present')));
+    perform pg_temp.ok(m is null and (select status::text from public.attendance where event_id = e1 and cadet_id = a1) = 'present' and exists (select 1 from public.attendance where event_id = e1 and cadet_id = '00000000-0000-0000-0000-0000000000a7'), 'cadre and admins always can');
+    perform pg_temp.ok(pg_temp.val(poc_b, 'select app.attendance_ok(1)::text') = 'false' and pg_temp.val(poc_c, 'select app.attendance_ok(1)::text') = 'true'
+      and pg_temp.val(gmc, 'select app.attendance_ok(1)::text') = 'false', 'app.attendance_ok answers the same for the page to show');
+    perform pg_temp.ok(pg_temp.val(poc_b, format('select count(*) from public.attendance where event_id = %L', e1))::int >= 2, 'a POC outside the chain can still see attendance');
+    -- the chart rebuilt with new ids: the office is found by its name
+    update public.det_settings set data = jsonb_set(data, '{attendance_office,box}', to_jsonb(gen_random_uuid()::text)) where detachment_id = 1;
+    perform pg_temp.ok(pg_temp.val(poc_c, 'select app.attendance_ok(1)::text') = 'true' and pg_temp.val(poc_b, 'select app.attendance_ok(1)::text') = 'false', 'an office saved before the chart was rebuilt is found by its name');
+    update public.det_settings set data = jsonb_set(data, '{attendance_office,title}', '"No such office"') where detachment_id = 1;
+    perform pg_temp.ok(pg_temp.val(poc, 'select app.attendance_ok(1)::text') = 'false' and pg_temp.val(cadre, 'select app.attendance_ok(1)::text') = 'true', 'an office that''s gone from the chart leaves it to cadre and admins');
+    m := pg_temp.try(poc, format('update public.det_settings set data = data - %L where detachment_id = 1', 'attendance_office'));
+    perform pg_temp.ok((select data ? 'attendance_office' from public.det_settings where detachment_id = 1), 'a POC can''t change who the attendance office is');
+    update public.det_settings set data = data - 'attendance_office' where detachment_id = 1;
+    perform pg_temp.ok(pg_temp.val(poc_b, 'select app.attendance_ok(1)::text') = 'true', 'clearing it gives every POC attendance again');
+  end;
   raise notice 'ALL TESTS PASSED';
 end $$;
 

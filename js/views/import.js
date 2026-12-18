@@ -2,6 +2,7 @@
 import { sb, S, need, stale, T, ok, isCadre, defaultDet, multiDet, canSeeSensitive } from "../lib/data.js";
 import { esc, toast, parseCSV, hkey, cleanName, splitName, matchCadet, toISODate, num, normAS, tierFor, plural, uniq, listAnd } from "../lib/util.js";
 import { pageHead, readWorkbook } from "../lib/ui.js";
+import { canMarkAttendance, attendanceWho } from "../lib/duties.js";
 import { eligible } from "./rankings.js";
 
 const KINDS = [
@@ -11,7 +12,7 @@ const KINDS = [
   ["evals", "LLAB evaluation form", "GMC LLAB Performance Evaluation (Responses) from Google Forms (.xlsx or .csv)."],
   ["roster", "Roster", "Any CSV or sheet with last_name and first_name columns, and optionally as_level, school, flight, status."],
 ];
-const TABLES = ["cadets", "events", "attendance", "pfa_tests", "pfa_results", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "cadet_notes"];
+const TABLES = ["cadets", "events", "attendance", "org_positions", "det_settings", "pfa_tests", "pfa_results", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "cadet_notes"];
 let kind = "tracker";
 // What the Import button writes, e.g. "312 marks, 3 new events and 2 new cadets": the first count always, the rest when there are any.
 const writes = (first, ...more) => listAnd([first, ...more.filter(([n]) => n).map(([n, s]) => plural(n, s))]);
@@ -94,6 +95,7 @@ function resolver(det) {
 // ---------- parsers: each returns {summary, run()} and what the preview should list ----------
 const PARSERS = {
   async tracker(files, det) {
+    if (!canMarkAttendance(det)) throw new Error(`Only ${attendanceWho(det)} can change attendance, so the tracker can't be imported from your account.`);
     const sheets = await readRows(files[0]);
     const sh = sheets.find((s) => s.rows.some((r) => str(r[0]).toUpperCase() === "EVENT")) || sheets[0];
     const R = sh.rows;

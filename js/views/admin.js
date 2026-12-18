@@ -2,13 +2,15 @@ import { sb, S, need, stale, T, ok, settingsFor, saveSettings, DEFAULT_SETTINGS,
 import { esc, toast, by, download, toCSV, today, addDays, weekStart, fmtDayY, matchCadet } from "../lib/util.js";
 import { pageHead, editDialog, confirmDialog } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
+import { orgTree, orgOf } from "../lib/jobs.js";
+import { attendanceOffice, attendanceChain } from "../lib/duties.js";
 
 const ROLES = ["admin", "cadre", "poc", "gmc", "pending"];
 const ROLE_HELP = { admin: "Everything, plus accounts and settings", cadre: "Sees and ranks everyone, including POC", poc: "Staff tools: ranks and evaluates GMC; sees attendance and PFRA for all", gmc: "Cadet view: Today, the Calendar, sign-ups, their to-do, and their own attendance and PFRA", pending: "Signed in but sees nothing" };
 let tab = "accounts";
 
 export async function render(el) {
-  await need("profiles", "det_settings", "eval_items", "cadets", "opords", "flights", "events");
+  await need("profiles", "det_settings", "eval_items", "cadets", "opords", "flights", "events", "org_positions");
   const d = await sb.from("detachments").select("*").order("code"); S.dets = d.data || S.dets;
   const draw = () => {
     const tabs = [["accounts", "Accounts"], ["settings", "Settings"], ["dets", "Detachments"], ["items", "Evaluation items"]];
@@ -184,6 +186,27 @@ function semesters(d) {
     <div class="tablewrap"><table class="t sem-t"><thead><tr><th>Semester</th><th>Dates</th><th class="num">Events</th><th></th></tr></thead><tbody>${[...ts].reverse().map(row).join("")}</tbody></table></div>
     <div class="toolbar" style="margin-top:12px"><button class="btn primary" data-newterm="${d.id}">Add a semester</button></div></div>`;
 }
+// Who can change attendance: an office on the org chart, and everyone above it in the chain (the database checks
+// the same rule, app.attendance_ok). Saved as det_settings.data.attendance_office = { box, title }.
+function attOffice(d) {
+  const flat = orgTree(orgOf(d.id)).flat, o = attendanceOffice(d.id), chain = attendanceChain(d.id).reverse();
+  const who = (n) => n.holders.map((h) => h.label).filter(Boolean).join(", ");
+  // Holders count once their roster entry has an account linked to it (Accounts).
+  const linked = new Set(T("profiles").filter((p) => p.cadet_id && p.active !== false).map((p) => p.cadet_id));
+  const person = (h) => `${esc(h.label || "Someone")}${h.cadet_id && linked.has(h.cadet_id) ? "" : ' <span class="tag away">no account linked</span>'}`;
+  const now = !o ? "Every POC, plus cadre and admins."
+    : !o.node ? `<span class="neg">${esc(o.title || "The office picked")} is gone from the org chart, so only cadre and admins can change attendance. Pick the office again.</span>`
+    : `<ol class="att-chain">${chain.map((n) => `<li><b>${esc(n.title)}</b> ${n.holders.length ? n.holders.map(person).join(", ") : '<span class="mut">open</span>'}</li>`).join("")}</ol><span class="mut">Plus cadre and admins.</span>`;
+  return `<div class="panel section" data-attoff="${d.id}"><h2>Who can change attendance · Det ${esc(d.code)}</h2>
+    <p class="note">Pick the office on the org chart that runs attendance. The POC in it and every POC above it in the chain can take and change attendance and its notes. Other POC can still see everything but can't change it. Cadre and admins always can, and each week's flight attendance takers still mark their own flight.</p>
+    <div class="form"><label class="f">Attendance office<select name="office"${flat.length ? "" : " disabled"}>
+      <option value=""${o ? "" : " selected"}>Every POC</option>
+      ${o && !o.node ? `<option value="${esc(o.box)}" selected>${esc(o.title || "Gone")} (gone from the chart)</option>` : ""}
+      ${flat.map((n) => `<option value="${esc(n.id)}"${o && o.node && o.node.id === n.id ? " selected" : ""}>${esc(n.title)}${who(n) ? ` · ${esc(who(n))}` : " · open"}</option>`).join("")}
+    </select></label></div>
+    ${flat.length ? "" : `<p class="note">There's no org chart yet. Build it from <a href="#/org">Wing › Org chart</a>, then pick the office here.</p>`}
+    <div class="att-now"><span class="lbl">Right now that's</span>${now}</div></div>`;
+}
 // Rename a semester or move its first day (between its neighbours). The unnamed semester before the first recorded
 // one gets recorded here, so it keeps the name.
 async function editSemester(det, t, redraw) {
@@ -310,7 +333,7 @@ function settings(el, redraw) {
   el.innerHTML = S.dets.map((d) => {
     const s = settingsFor(d.id), loc = s.location;
     const lad = (l) => l.map((r) => `${r.n} | ${r.action}`).join("\n");
-    return semesters(d) + `<form class="panel section" data-det="${d.id}"><h2>Det ${esc(d.code)}</h2><div class="form">
+    return semesters(d) + attOffice(d) + `<form class="panel section" data-det="${d.id}"><h2>Det ${esc(d.code)}</h2><div class="form">
       <label class="f">PFRA: flag below<input type="number" step="0.5" min="0" max="100" required name="pfa_pass" value="${esc(s.pfa_pass)}"></label>
       <label class="f">PFRA: highlight at or above<input type="number" step="0.5" min="0" max="100" required name="pfa_top" value="${esc(s.pfa_top)}"></label>
       <label class="f">Attendance goal (%)<input type="number" min="0" max="100" required name="attendance_goal" value="${esc(Math.round(s.attendance_goal * 100))}"></label>
@@ -346,6 +369,20 @@ function settings(el, redraw) {
       if (await confirmDialog("Go back to the default settings?", "The cutoffs, both unexcused ladders and the standard flight positions go back to the defaults. Semesters, To-do owners and the location stay.", "Use defaults")) save((data) => ({ ...DEFAULT_SETTINGS, units: { ...(data.units || {}), positions: undefined } }));
     };
   });
+  el.querySelectorAll("[data-attoff] select").forEach((sel) => (sel.onchange = async () => {
+    const det = Number(sel.closest("[data-attoff]").dataset.attoff), v = sel.value;
+    const box = v ? orgOf(det).find((p) => p.id === v) : null;
+    try {
+      await saveSettings(det, (data) => {
+        const next = { ...data };
+        if (box) next.attendance_office = { box: box.id, title: box.title };
+        else if (!v) delete next.attendance_office;
+        return next;
+      });
+      toast(v ? `Attendance: ${box ? box.title : "unchanged"} and the offices above it.` : "Every POC can change attendance again.");
+      redraw();
+    } catch (e) { toast(e.message, "err"); redraw(); }
+  }));
   el.querySelectorAll("[data-newterm]").forEach((b) => (b.onclick = () => newSemester(Number(b.dataset.newterm), redraw)));
   const termAt = (key) => { const [det, start] = key.split("|"), id = Number(det); return [id, termsFor(id).find((x) => x.start === start)]; };
   el.querySelectorAll("[data-edterm]").forEach((b) => (b.onclick = () => { const [id, t] = termAt(b.dataset.edterm); if (t) editSemester(id, t, redraw); }));
