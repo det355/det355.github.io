@@ -606,6 +606,51 @@ begin
     'deleting the attendance event keeps its Form 2s, under the event''s name, and its evaluations (' || coalesce(m, 'ok') || ')');
   perform pg_temp.ok(not has_table_privilege('anon', 'public.' || t, 'select, insert, update, delete'), 'anon has no access to ' || t)
     from unnest(array['form2_setters', 'form2_plans', 'form2s']) t;
+  -- deleting a semester and everything dated in it (Det T2: Fall 2030, Spring 2031, Fall 2031)
+  declare j jsonb; sp_ev uuid := gen_random_uuid(); f_ev uuid := gen_random_uuid(); fl_ev uuid := gen_random_uuid(); begin
+    insert into public.det_settings (detachment_id, data) values (det2, '{"terms": [{"name": "Fall 2030", "start": "2030-08-20"}, {"name": "Spring 2031", "start": "2031-01-10"}, {"name": "Fall 2031", "start": "2031-08-20"}], "pfa_pass": 70}')
+      on conflict (detachment_id) do update set data = excluded.data;
+    insert into public.events (id, detachment_id, event_date, name) values (sp_ev, det2, '2031-01-10', 'Spring PT'), (f_ev, det2, '2031-01-09', 'Fall PT'), (fl_ev, det2, '2031-08-20', 'Next fall PT');
+    insert into public.attendance (event_id, cadet_id, status) values (sp_ev, a4, 'present'), (f_ev, a4, 'present');
+    insert into public.events (detachment_id, event_date, name) values (1, '2031-02-01', 'Other det, same dates');
+    insert into public.schedule_items (detachment_id, event_date, name) values (det2, '2031-03-01', 'Spring item'), (det2, null, 'Undated item');
+    insert into public.opords (detachment_id, week_start, number) values (det2, '2031-02-03', 4), (det2, '2030-09-01', 1);
+    insert into public.evaluations (cadet_id, eval_date, evaluator_label) values (a4, '2031-02-02', 'SemEv'), (a4, '2030-10-02', 'SemEvFall');
+    insert into public.inspections (cadet_id, inspection_date, uniform, score, passed, inspector_label) values (a4, '2031-04-01', 'ocp', 90, true, 'Insp');
+    insert into public.discipline (cadet_id, incident_date, reason, action) values (a4, '2031-05-01', 'Late', 'LOC');
+    insert into public.pfa_tests (detachment_id, test_date, name) values (det2, '2031-03-15', 'Spring PFRA');
+    insert into public.tasks (detachment_id, title, due) values (det2, 'Spring suspense', '2031-02-10'), (det2, 'Undated', null);
+    insert into public.ranking_cycles (detachment_id, name, term, population) values (det2, 'Spring ranks', ' spring 2031', 'GMC'), (det2, 'Fall ranks', 'Fall 2030', 'GMC');
+    m := pg_temp.try(a_one, format('select public.delete_semester(%s, %L, false)', det2, '2031-01-10'));
+    perform pg_temp.ok(m = 'Only an admin can delete a semester.', 'an admin of another detachment cannot delete a semester');
+    m := pg_temp.try(cadre, format('select public.delete_semester(%s, %L, true)', 1, '2031-01-10'));
+    perform pg_temp.ok(m = 'Only an admin can delete a semester.', 'cadre cannot, even to count');
+    m := pg_temp.try(a_two, format('select public.delete_semester(%s, %L, true)', det2, '2031-01-11'));
+    perform pg_temp.ok(m = 'That semester isn''t on the list any more. Reload the page.', 'a start that isn''t a semester is refused');
+    j := pg_temp.val(a_two, format('select public.delete_semester(%s, %L, true)', det2, '2031-01-10'))::jsonb;
+    perform pg_temp.ok(j @> '{"events": 1, "attendance": 1, "opords": 1, "schedule_items": 1, "evaluations": 1, "inspections": 1, "discipline": 1, "pfa_tests": 1, "tasks": 1, "ranking_cycles": 1, "name": "Spring 2031", "from": "2031-01-10", "to": "2031-08-20"}'
+      and exists (select 1 from public.events where id = sp_ev), 'a dry run counts what is dated in the semester, and deletes nothing (' || j::text || ')');
+    j := pg_temp.val(a_two, format('select public.delete_semester(%s, %L, false)', det2, '2031-01-10'))::jsonb;
+    perform pg_temp.ok(j ->> 'events' = '1' and not exists (select 1 from public.events where id = sp_ev) and not exists (select 1 from public.attendance where event_id = sp_ev)
+      and not exists (select 1 from public.schedule_items where name = 'Spring item') and not exists (select 1 from public.opords where detachment_id = det2 and number = 4)
+      and not exists (select 1 from public.evaluations where evaluator_label = 'SemEv') and not exists (select 1 from public.inspections where inspector_label = 'Insp')
+      and not exists (select 1 from public.discipline where cadet_id = a4) and not exists (select 1 from public.pfa_tests where name = 'Spring PFRA')
+      and not exists (select 1 from public.tasks where title = 'Spring suspense') and not exists (select 1 from public.ranking_cycles where name = 'Spring ranks'),
+      'deleting it removes everything dated in it');
+    perform pg_temp.ok(exists (select 1 from public.events where id = f_ev) and exists (select 1 from public.attendance where event_id = f_ev) and exists (select 1 from public.events where id = fl_ev)
+      and exists (select 1 from public.events where name = 'Other det, same dates') and exists (select 1 from public.schedule_items where name = 'Undated item')
+      and exists (select 1 from public.opords where detachment_id = det2 and number = 1) and exists (select 1 from public.evaluations where evaluator_label = 'SemEvFall')
+      and exists (select 1 from public.tasks where title = 'Undated') and exists (select 1 from public.ranking_cycles where name = 'Fall ranks')
+      and exists (select 1 from public.cadets where id = a4),
+      'and keeps the semesters either side, undated items, cadets and the other detachment');
+    perform pg_temp.ok((select string_agg(t ->> 'name', ',') from public.det_settings, jsonb_array_elements(data -> 'terms') t where detachment_id = det2) = 'Fall 2030,Fall 2031'
+      and (select data ->> 'pfa_pass' from public.det_settings where detachment_id = det2) = '70', 'it comes off the semester list, and the other settings stay');
+    j := pg_temp.val(a_all, format('select public.delete_semester(%s, null, true)', det2))::jsonb;
+    perform pg_temp.ok(j ->> 'to' = '2030-08-20' and j ->> 'from' = '-infinity' and j ->> 'name' is null, 'the unnamed semester before the first one runs up to its first day (' || j::text || ')');
+    j := pg_temp.val(a_all, format('select public.delete_semester(%s, %L, false)', det2, '2030-08-20'))::jsonb;
+    perform pg_temp.ok(j ->> 'events' = '1' and j ->> 'opords' = '1' and j ->> 'ranking_cycles' = '1' and exists (select 1 from public.events where id = fl_ev), 'an admin over every detachment can delete one too (' || j::text || ')');
+    perform pg_temp.ok(not has_function_privilege('anon', 'public.delete_semester(int, date, boolean)', 'execute'), 'anon cannot call delete_semester');
+  end;
   raise notice 'ALL TESTS PASSED';
 end $$;
 

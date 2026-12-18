@@ -1,6 +1,6 @@
 // App shell: sign-in, the menu (a sidebar on laptops; a tab bar and a drawer on phones), and routing.
 import { CONFIG } from "./config.js";
-import { sb, S, T, need, loadMe, signIn, signOut, resetCache, authLost, isStaff, isAdmin, isMember, onDuty, multiDet, setDet, defaultDet, ROLE_LABEL } from "./lib/data.js";
+import { sb, S, T, need, loadMe, signIn, signOut, resetCache, authLost, isStaff, isAdmin, isMember, onDuty, multiDet, setDet, defaultDet, ROLE_LABEL, TEST_MODE, setTestMode } from "./lib/data.js";
 import { esc, $, today } from "./lib/util.js";
 import { openFinder, setPages } from "./lib/finder.js";
 import { jobsAccess } from "./lib/jobs.js";
@@ -70,7 +70,15 @@ const UNIT_SHORT = [CONFIG.UNIT_LINE.replace(/^AFROTC\s+Detachment\s+/i, "Det ")
 // The unit patch heads the menu on every page, and the sign-in page.
 const PATCH = (cls) => `<img class="${cls}" src="img/unit-patch.png" alt="" width="522" height="600">`;
 const BRAND = `<a class="brand" href="#/">${PATCH("patch")}<span><b>${esc(CONFIG.SITE_NAME)}</b><small>${esc(UNIT_SHORT)}</small></span></a>`;
-document.title = CONFIG.SITE_NAME;
+// Tab titles end with the site's name; on the test database they start with TEST.
+const SITE = TEST_MODE ? `TEST · ${CONFIG.SITE_NAME}` : CONFIG.SITE_NAME;
+document.title = SITE;
+// The test database gets a striped bar on every page, sign-in included, so nobody takes it for the real site.
+if (TEST_MODE) {
+  document.body.classList.add("testdb");
+  document.body.insertAdjacentHTML("afterbegin", `<div class="testbar" role="status"><span><b>Test database</b><span class="tb-x">Made-up data. Nothing here touches the real site.</span><button type="button" data-realdb>Back to the real site</button></span></div>`);
+  document.querySelector("[data-realdb]").onclick = () => setTestMode(false);
+}
 $("#footUnit").innerHTML = `<b>${esc(CONFIG.SITE_NAME)}</b> · ${esc(CONFIG.UNIT_LINE)}`;
 
 // "#/flights?f=A%26B" is the flights page with f = "A&B": the query is split before anything is decoded.
@@ -138,7 +146,7 @@ function shell() {
   const had = document.activeElement?.id; // the menu is drawn again below: focus stays on the same control
   const parent = typeof def.parent === "function" ? def.parent(r) : def.parent;
   const active = parent || r.name;
-  document.title = `${labelOf(def) || (parent && labelOf(ROUTES[parent])) || SECTIONS[sec].label} · ${CONFIG.SITE_NAME}`;
+  document.title = `${labelOf(def) || (parent && labelOf(ROUTES[parent])) || SECTIONS[sec].label} · ${SITE}`;
 
   const main = ["today", "todo", "cal", "wing", ...(jobsAccess() ? ["jobs"] : [])];
   const staffPages = Object.entries(ROUTES).filter(([, p]) => p.sec === "staff" && allowed(p));
@@ -256,8 +264,8 @@ function loginView() {
       ${SHARK}
     </section>
     <section class="gate-form"><div class="login">
-      <h1>Sign in</h1>
-      <p class="sub">Use the username and password your admin gave you.</p>
+      <h1>${TEST_MODE ? "Sign in to the test database" : "Sign in"}</h1>
+      <p class="sub">${TEST_MODE ? "Test logins are separate from the real site's. Your real account works here only if an admin made it here too." : "Use the username and password your admin gave you."}</p>
       <form id="loginForm" autocomplete="on">
         <label class="f">Username<input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
         <label class="f">Password<input type="password" name="password" autocomplete="current-password" required></label>
@@ -332,7 +340,7 @@ async function render() {
   // The To-do count needs the taskings and suspenses (and, for staff, which events still need attendance);
   // load them without holding up the page. Once loaded they stay, so the count doesn't change from page to page.
   if (S.me && isMember()) need("taskings", "tasks", "task_done", ...(S.me.cadet_id ? ["cadets"] : []), ...(isStaff() ? DUTY_TABLES.filter((n) => !S.t[n]) : []), ...(onDuty() ? ["events", "attendance", "duty_roster"] : [])).then(() => refreshBadge(), () => {});
-  if (!S.me) { document.title = `Sign in · ${CONFIG.SITE_NAME}`; return loginView(); }
+  if (!S.me) { document.title = `Sign in · ${SITE}`; return loginView(); }
   // Each page draws into an element of its own. One still loading when someone moves on draws into an element
   // that's no longer on screen, instead of over the page they moved to.
   const page = document.createElement("div");
@@ -356,7 +364,7 @@ async function render() {
     if (typeof def.parent === "function") shell();
     // One cadet, tasking or event: the tab and the history list show its name, not the section's.
     const h1 = (r.args.length || !labelOf(def)) && page.querySelector("h1");
-    if (h1) document.title = `${h1.textContent.replace(/\s+/g, " ").trim()} · ${CONFIG.SITE_NAME}`;
+    if (h1) document.title = `${h1.textContent.replace(/\s+/g, " ").trim()} · ${SITE}`;
     maybeTour();
   } catch (e) {
     return failed(page, e, seq);

@@ -16,6 +16,7 @@ export async function render(el, opts = {}) {
   if (S.missing.schedule_items) return portalSetup(el, "Calendar", { file: "20261208000000_schedule_away.sql", heading: "Finish setting up the schedule", what: ' It adds the schedule table and the "why away" field on the roster.', tables: ["schedule_items", "cadets"] });
   const det = defaultDet();
   let reorder = false;
+  if (opts.term) termRef = opts.term; // Admin > Settings links to an earlier semester with ?term=its first day
 
   const curStart = () => termOf(det, today()).start;
   const viewing = () => termOf(det, termRef || today());

@@ -24,7 +24,7 @@ export async function render(el, r) {
   });
   if (r.query.get("view") === "semester") {
     const m = await import("./schedule.js");
-    return m.render(el, { head: (sub, right, help) => calHead("semester", sub, right, help), edit: r.query.get("edit") === "1" && isStaff() });
+    return m.render(el, { head: (sub, right, help) => calHead("semester", sub, right, help), edit: r.query.get("edit") === "1" && isStaff(), term: r.query.get("term") });
   }
   await week(el, r);
 }

@@ -1,4 +1,4 @@
-import { sb, S, need, stale, T, ok, settingsFor, saveSettings, DEFAULT_SETTINGS, ROLE_LABEL, detName, termsFor, termOf, guessTerm, unitsFor } from "../lib/data.js";
+import { sb, S, need, stale, T, ok, settingsFor, saveSettings, DEFAULT_SETTINGS, ROLE_LABEL, detName, termsFor, termOf, guessTerm, unitsFor, TEST_READY, TEST_MODE, setTestMode } from "../lib/data.js";
 import { esc, toast, by, download, toCSV, today, addDays, weekStart, fmtDayY, matchCadet } from "../lib/util.js";
 import { pageHead, editDialog, confirmDialog } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
@@ -8,7 +8,7 @@ const ROLE_HELP = { admin: "Everything, plus accounts and settings", cadre: "See
 let tab = "accounts";
 
 export async function render(el) {
-  await need("profiles", "det_settings", "eval_items", "cadets", "opords", "flights");
+  await need("profiles", "det_settings", "eval_items", "cadets", "opords", "flights", "events");
   const d = await sb.from("detachments").select("*").order("code"); S.dets = d.data || S.dets;
   const draw = () => {
     const tabs = [["accounts", "Accounts"], ["settings", "Settings"], ["dets", "Detachments"], ["items", "Evaluation items"]];
@@ -165,12 +165,94 @@ function linkByName(el, redraw) {
 }
 
 // Semesters: starting one resets attendance percentages, the unexcused ladder and week numbers from its first day.
+// Each row links back to that semester's attendance and schedule, and can be renamed, moved or deleted.
+const termDate = (t) => t.start || t.first || "";
+const termEnd = (ts, t) => { const nx = ts[ts.indexOf(t) + 1]; return nx ? addDays(nx.start, -1) : ""; };
 function semesters(d) {
   const ts = termsFor(d.id), cur = termOf(d.id, today());
+  const evs = T("events").filter((e) => e.detachment_id === d.id);
+  const count = (t) => { const end = termEnd(ts, t); return evs.filter((e) => e.event_date >= t.start && (!end || e.event_date <= end)).length; };
+  const row = (t) => {
+    const from = termDate(t), end = termEnd(ts, t), n = count(t), key = `${d.id}|${esc(t.start)}`;
+    return `<tr><td><b>${esc(t.name)}</b>${t.start === cur.start ? ' <span class="tag">current</span>' : t.start > today() ? ' <span class="tag away">upcoming</span>' : ""}</td>
+      <td>${t.start ? esc(fmtDayY(t.start)) : `<span class="mut">${t.first ? `first event ${esc(fmtDayY(t.first))}` : "no events yet"}</span>`}${end ? `<span class="mut"> to ${esc(fmtDayY(end))}</span>` : ""}</td>
+      <td class="num sem-n-ev" data-n="${n === 1 ? "event" : "events"}">${n}</td>
+      <td class="num sem-acts">${from ? `<a class="btn small" href="#/attendance?tab=tracker&amp;term=${from}">Attendance</a><a class="btn small" href="#/calendar?view=semester&amp;term=${from}">Schedule</a>` : ""}<button class="btn small" data-edterm="${key}">Edit</button><button class="btn small danger" data-delterm="${key}">Delete</button></td></tr>`;
+  };
   return `<div class="panel section"><h2>Semesters · Det ${esc(d.code)}</h2>
-    <p class="note">Attendance percentages, the unexcused ladder and "Add a week of events" count within one semester, so a new semester starts again at week 1 (PT 1.1, LLAB 1). Earlier semesters stay on the site: pick them from the Semester menu on the Attendance page.</p>
-    <table class="t"><thead><tr><th>Semester</th><th>Starts</th><th></th></tr></thead><tbody>${[...ts].reverse().map((t) => `<tr><td><b>${esc(t.name)}</b>${t.start === cur.start ? ' <span class="tag">current</span>' : t.start > today() ? ' <span class="tag away">upcoming</span>' : ""}</td><td>${t.start ? esc(fmtDayY(t.start)) : `<span class="mut">${t.first ? `first event ${esc(fmtDayY(t.first))}` : "no events yet"}</span>`}</td><td class="num">${t.implicit ? "" : `<button class="btn small danger" data-delterm="${d.id}|${esc(t.start)}">Remove</button>`}</td></tr>`).join("")}</tbody></table>
+    <p class="note">Attendance percentages, the unexcused ladder and "Add a week of events" count within one semester, so a new semester starts again at week 1 (PT 1.1, LLAB 1). Earlier semesters stay on the site: open one's attendance or schedule from here, or pick it from the Semester menu on those pages.</p>
+    <div class="tablewrap"><table class="t sem-t"><thead><tr><th>Semester</th><th>Dates</th><th class="num">Events</th><th></th></tr></thead><tbody>${[...ts].reverse().map(row).join("")}</tbody></table></div>
     <div class="toolbar" style="margin-top:12px"><button class="btn primary" data-newterm="${d.id}">Add a semester</button></div></div>`;
+}
+// Rename a semester or move its first day (between its neighbours). The unnamed semester before the first recorded
+// one gets recorded here, so it keeps the name.
+async function editSemester(det, t, redraw) {
+  const ts = termsFor(det), i = ts.indexOf(t), prev = ts[i - 1], next = ts[i + 1];
+  const lo = prev ? addDays(prev.start || prev.first || "", 1) : "", hi = next ? addDays(next.start, -1) : t.implicit && t.first ? t.first : "";
+  const start0 = t.start || (t.first ? weekStart(t.first) : today());
+  const ok1 = await editDialog(`Edit ${t.name}`, `<div class="form">
+      <label class="f">Name<input type="text" name="name" required maxlength="60" value="${esc(t.name)}"></label>
+      <label class="f">First day<input type="date" name="start" required value="${esc(start0)}"${prev && lo ? ` min="${lo}"` : ""}${hi ? ` max="${hi}"` : ""}></label></div>
+    <p class="note" style="margin-top:12px">Moving the first day moves events between this semester and the one ${prev ? "before" : "after"} it: attendance percentages, the unexcused ladder and week numbers follow. Nothing is deleted.</p>`, async (f) => {
+    const nm = f.name.trim(), start = f.start;
+    if (!nm || !start) throw new Error("Give the semester a name and a first day.");
+    if (prev && lo && start < lo) throw new Error(`The first day has to be after ${fmtDayY(addDays(lo, -1))}, when ${prev.name} ${prev.start ? "started" : "had its first event"}.`);
+    if (next && start >= next.start) throw new Error(`The first day has to be before ${fmtDayY(next.start)}, when ${next.name} starts.`);
+    if (t.implicit && t.first && start > t.first) throw new Error(`The first day can't be after ${fmtDayY(t.first)}, ${t.name}'s first event.`);
+    if (ts.some((x) => x !== t && !x.implicit && x.name.trim().toLowerCase() === nm.toLowerCase())) throw new Error(`There's already a semester called ${nm}.`);
+    await saveSettings(det, (data) => {
+      const kept = (data.terms || []).filter((x) => x && x.start && x.start !== t.start);
+      return { ...data, terms: [...kept, { name: nm, start }].sort((a, b) => (a.start < b.start ? -1 : 1)) };
+    });
+  }, { okText: "Save" });
+  if (ok1) { toast("Semester saved."); redraw(); }
+}
+// Two ways to delete: take the semester off the list (its records stay and count with the one before), or delete
+// it with everything dated in it (public.delete_semester, which counts first; the name has to be typed).
+const WIPED = ["events", "attendance", "opords", "opord_events", "signups", "opord_signatures", "form2_plans", "schedule_items", "evaluations", "form2s", "inspections", "discipline", "pfa_tests", "pfa_results", "flight_roles", "weekly_reports", "tasks", "task_done", "taskings", "tasking_log", "ranking_cycles", "det_settings"];
+const COUNT_LABEL = [["events", "event"], ["attendance", "attendance mark"], ["opords", "OPORD"], ["schedule_items", "schedule line"], ["evaluations", "evaluation"], ["form2s", "Form 2"], ["inspections", "inspection"], ["discipline", "discipline record"], ["pfa_tests", "PFRA test", "PFRA tests (with their scores)"], ["flight_roles", "flight rotation slot"], ["weekly_reports", "weekly report"], ["tasks", "To-do item"], ["taskings", "tasking"], ["ranking_cycles", "ranking cycle"]];
+async function deleteSemester(det, t, redraw) {
+  const ts = termsFor(det), i = ts.indexOf(t), prev = ts[i - 1], end = termEnd(ts, t);
+  const span = `${t.start ? fmtDayY(t.start) : t.first ? `its first event (${fmtDayY(t.first)})` : "the start"} ${end ? `to ${fmtDayY(end)}` : "on, with no end date"}`;
+  const p_start = t.implicit ? null : t.start;
+  let counted = null, missing = false, how = t.implicit ? "all" : "merge";
+  const done = await editDialog(`Delete ${t.name}?`, `<div class="sem-del">
+      ${t.implicit ? "" : `<label class="sem-opt"><input type="radio" name="how" value="merge" checked><span><b>Remove the semester only</b><span class="mut">Nothing else is deleted. Its events, attendance and records stay, and count with ${prev ? esc(prev.name) : "an unnamed earlier semester"}.</span></span></label>`}
+      <label class="sem-opt"><input type="radio" name="how" value="all"${t.implicit ? " checked" : ""}><span><b>Delete the semester and everything in it</b><span class="mut">Everything dated ${esc(span)}. This can't be undone. Cadets, accounts, the org chart and resources stay.</span></span></label>
+    </div>
+    <div class="sem-all" data-all${t.implicit ? "" : " hidden"}><ul class="sem-n" data-counts><li class="mut">Counting…</li></ul>
+      <label class="f"><span>To confirm, type <b>${esc(t.name)}</b></span><input type="text" name="confirm" autocomplete="off" spellcheck="false"></label></div>`, async (f) => {
+    if ((f.how || how) === "merge") {
+      await saveSettings(det, (data) => ({ ...data, terms: (data.terms || []).filter((x) => x.start !== t.start) }));
+      return;
+    }
+    if (missing) throw new Error("Run supabase/migrations/20261218000000_semester_delete.sql in the Supabase SQL Editor first.");
+    if (f.confirm.trim().toLowerCase() !== t.name.trim().toLowerCase()) throw new Error(`Type ${t.name} to confirm.`);
+    counted = ok(await sb.rpc("delete_semester", { p_det: det, p_start, p_dry: false }));
+    stale(...WIPED);
+    await need("det_settings", "events");
+  }, { okText: t.implicit ? "Delete everything" : "Remove semester", danger: true, onOpen: (d) => {
+    const all = d.querySelector("[data-all]"), btn = d.querySelector("button[type=submit]"), list = d.querySelector("[data-counts]");
+    d.querySelectorAll("[name=how]").forEach((r) => (r.onchange = () => {
+      how = r.value; all.hidden = how !== "all"; btn.textContent = how === "all" ? "Delete everything" : "Remove semester";
+      if (how === "all") d.querySelector("[name=confirm]").focus();
+    }));
+    sb.rpc("delete_semester", { p_det: det, p_start, p_dry: true }).then(({ data, error }) => {
+      if (error) {
+        missing = /delete_semester|schema cache|function/i.test(error.message);
+        list.innerHTML = `<li class="err">${missing ? "This needs a database update first: run <b>supabase/migrations/20261218000000_semester_delete.sql</b> in the Supabase SQL Editor." : esc(error.message)}</li>`;
+        return;
+      }
+      const lines = COUNT_LABEL.filter(([k]) => data[k] > 0).map(([k, one, many]) => `<li>${data[k] === 1 ? `1 ${one}` : `${data[k]} ${many || one + "s"}`}</li>`);
+      list.innerHTML = lines.length ? `<li class="mut">This deletes:</li>` + lines.join("") : `<li class="mut">Nothing is dated in it, so only the semester itself goes.</li>`;
+    });
+  } });
+  if (!done) return;
+  if (counted) {
+    const n = COUNT_LABEL.filter(([k]) => counted[k] > 0).map(([k, one, many]) => (counted[k] === 1 ? `1 ${one}` : `${counted[k]} ${(many || one + "s").replace(/ \(.*\)/, "")}`));
+    toast(`${t.name} deleted${n.length ? `, with ${n.slice(0, 3).join(", ")}${n.length > 3 ? " and more" : ""}` : ""}.`);
+  } else toast(`${t.name} removed. Its records now count with ${prev ? prev.name : "the semester before"}.`);
+  redraw();
 }
 // Also used by the Schedule page to plan next semester ahead of time. Resolves to the new semester's first day, or null.
 export async function newSemester(det, redraw) {
@@ -224,6 +306,17 @@ function parseLocation(text, tzText) {
   return { lat: +lat.toFixed(5), lon: +lon.toFixed(5), tz };
 }
 
+// The test database: a second Supabase project with made-up data (js/config.js, TEST_*). Switching changes only
+// this browser, and each database has its own sign-in.
+function testDb() {
+  const body = TEST_MODE
+    ? `<p class="note">You're on the <b>test database</b>: made-up cadets and records for trying things out. Nothing here touches the real site.</p><div class="toolbar"><button class="btn" type="button" data-db="real">Back to the real site</button></div>`
+    : TEST_READY
+      ? `<p class="note">A separate copy of the site with made-up cadets, for trying out features without touching real records. It has its own logins, and switching changes only this browser. You can also open it with <code>?test=1</code> after the site's address.</p><div class="toolbar"><button class="btn" type="button" data-db="test">Open the test database</button></div>`
+      : `<p class="note">Not set up. A test database is a second, free Supabase project with made-up data for trying out features. The steps are in SETUP.md under "A test database".</p>`;
+  return `<div class="panel section testdb-p"><h2>Test database</h2>${body}</div>`;
+}
+
 function settings(el, redraw) {
   el.innerHTML = S.dets.map((d) => {
     const s = settingsFor(d.id), loc = s.location;
@@ -240,7 +333,7 @@ function settings(el, redraw) {
       <label class="f wide">Unexcused LLAB ladder<textarea name="ladder_llab">${esc(lad(s.ladder_llab))}</textarea></label>
       <label class="f wide">Standard flight positions <span class="mut">name | how many, one per line. Each flight commander can change their own flight's list.</span><textarea name="positions" style="min-height:160px">${esc(unitsFor(d.id).positions.map((x) => `${x.name} | ${x.slots}`).join("\n"))}</textarea></label>
     </div><div class="toolbar"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-reset>Back to defaults</button></div></form>`;
-  }).join("") + `<datalist id="tzs">${(Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : []).map((z) => `<option value="${z}">`).join("")}</datalist>`;
+  }).join("") + testDb() + `<datalist id="tzs">${(Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : []).map((z) => `<option value="${z}">`).join("")}</datalist>`;
   const parsePos = (t) => [...new Set(t.split(/\n/).map((x) => x.trim()).filter(Boolean))].map((l) => { const [n, k] = l.split("|"); return { name: n.trim().slice(0, 60), slots: Math.min(6, Math.max(1, parseInt(k, 10) || 1)) }; }).filter((x) => x.name);
   // "3 | Letter of counseling": a line without a number first would apply from the first absence, so it's refused.
   const parseLad = (t) => t.split(/\n/).filter((l) => l.trim()).map((l) => {
@@ -264,13 +357,11 @@ function settings(el, redraw) {
       if (await confirmDialog("Go back to the default settings?", "The cutoffs, both unexcused ladders and the standard flight positions go back to the defaults. Semesters, To-do owners and the location stay.", "Use defaults")) save((data) => ({ ...DEFAULT_SETTINGS, units: { ...(data.units || {}), positions: undefined } }));
     };
   });
+  el.querySelector("[data-db]")?.addEventListener("click", (e) => setTestMode(e.currentTarget.dataset.db === "test"));
   el.querySelectorAll("[data-newterm]").forEach((b) => (b.onclick = () => newSemester(Number(b.dataset.newterm), redraw)));
-  el.querySelectorAll("[data-delterm]").forEach((b) => (b.onclick = async () => {
-    const [det, start] = b.dataset.delterm.split("|"), id = Number(det);
-    const t = termsFor(id).find((x) => x.start === start);
-    if (!(await confirmDialog(`Remove ${t.name}?`, "Only the semester boundary is removed: its events and attendance stay, and count with the semester before it."))) return;
-    try { await saveSettings(id, (data) => ({ ...data, terms: (data.terms || []).filter((x) => x.start !== start) })); toast("Removed."); redraw(); } catch (e) { toast(e.message, "err"); }
-  }));
+  const termAt = (key) => { const [det, start] = key.split("|"), id = Number(det); return [id, termsFor(id).find((x) => x.start === start)]; };
+  el.querySelectorAll("[data-edterm]").forEach((b) => (b.onclick = () => { const [id, t] = termAt(b.dataset.edterm); if (t) editSemester(id, t, redraw); }));
+  el.querySelectorAll("[data-delterm]").forEach((b) => (b.onclick = () => { const [id, t] = termAt(b.dataset.delterm); if (t) deleteSemester(id, t, redraw); }));
 }
 
 function dets(el, redraw) {

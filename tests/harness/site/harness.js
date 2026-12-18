@@ -210,6 +210,22 @@ sb.rpc = async (fn, args = {}) => {
     if (fn === "my_attendance_duty") return { data: [{ detachment_id: c.detachment_id, flight: c.flight, week_start: WS, positions: P.get("duty").split(",") }], error: null };
     return { data: tables.cadets.filter((x) => x.detachment_id === c.detachment_id && x.flight === c.flight).map(({ id, detachment_id, last_name, first_name, as_level, tier, school, flight, status }) => ({ id, detachment_id, last_name, first_name, as_level, tier, school, flight, status })), error: null };
   }
+  // Like public.delete_semester, for events, schedule lines and OPORDs (?nosemdel acts as if its SQL hasn't run)
+  if (fn === "delete_semester") {
+    if (P.has("nosemdel")) return { data: null, error: { message: "Could not find the function public.delete_semester(p_det, p_dry, p_start) in the schema cache" } };
+    const row = (tables.det_settings || []).find((x) => x.detachment_id === args.p_det), terms = ((row && row.data.terms) || []).filter((t) => t.start).sort((a, b) => (a.start < b.start ? -1 : 1));
+    const t = args.p_start ? terms.find((x) => x.start === args.p_start) : null;
+    if (args.p_start && !t) return { data: null, error: { message: "That semester isn't on the list any more. Reload the page." } };
+    const lo = args.p_start || "0000-01-01", hi = (terms.find((x) => x.start > lo) || {}).start || "9999-12-31";
+    const inR = (d) => d && d >= lo && d < hi, evs = (tables.events || []).filter((e) => e.detachment_id === args.p_det && inR(e.event_date)), ids = new Set(evs.map((e) => e.id));
+    const n = { events: evs.length, attendance: (tables.attendance || []).filter((a) => ids.has(a.event_id)).length, opords: (tables.opords || []).filter((o) => o.detachment_id === args.p_det && inR(o.week_start)).length, schedule_items: (tables.schedule_items || []).filter((x) => x.detachment_id === args.p_det && inR(x.event_date)).length, name: t ? t.name : null, from: args.p_start || "-infinity", to: hi };
+    if (!args.p_dry) {
+      tables.events = tables.events.filter((e) => !ids.has(e.id)); tables.attendance = (tables.attendance || []).filter((a) => !ids.has(a.event_id));
+      tables.opords = (tables.opords || []).filter((o) => !(o.detachment_id === args.p_det && inR(o.week_start))); tables.schedule_items = (tables.schedule_items || []).filter((x) => !(x.detachment_id === args.p_det && inR(x.event_date)));
+      if (t) row.data = { ...row.data, terms: row.data.terms.filter((x) => x.start !== t.start) };
+    }
+    return { data: n, error: null };
+  }
   return { data: null, error: { message: "test page: no database" } };
 };
 sb.auth.getSession = async () => ({ data: { session: P.get("as") === "out" ? null : { user: { id: me, email: "test@accounts.invalid" } } } });

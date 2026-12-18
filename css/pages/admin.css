@@ -1,0 +1,24 @@
+/* Admin > Settings: the semester list, and the two ways to delete one. */
+.sem-acts{white-space:nowrap}
+.sem-acts .btn+.btn{margin-left:6px}
+/* phones: each semester is a card, its buttons on a row underneath */
+@media (max-width:640px){
+  .sem-t thead{display:none}
+  .sem-t tr{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  table.sem-t td{border:0;padding:0;text-align:left}
+  .sem-t td:nth-child(2){grid-column:1/-1;grid-row:2}
+  .sem-t .sem-n-ev{grid-column:2;grid-row:1;color:var(--muted)}
+  .sem-t .sem-n-ev::after{content:" " attr(data-n)}
+  .sem-t .sem-acts{grid-column:1/-1;white-space:normal;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .sem-t .sem-acts .btn+.btn{margin-left:0}
+}
+.sem-del{display:grid;gap:8px;margin:2px 0 4px}
+.sem-opt{display:flex;gap:11px;align-items:flex-start;padding:11px 13px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px}
+.sem-opt input{margin:3px 0 0;flex:none}
+.sem-opt>span{display:grid;gap:3px}
+.sem-opt .mut{font-size:13px;line-height:1.45}
+.sem-opt:has(input:checked){border-color:var(--orange);background:color-mix(in srgb,var(--orange) 7%,transparent)}
+.sem-opt:has(input[value=all]:checked){border-color:var(--red);background:var(--red-soft)}
+.sem-all{margin-top:12px}
+.sem-n{margin:0 0 12px;padding-left:18px;font-size:14px;line-height:1.6}
+.sem-n li.mut,.sem-n li.err{list-style:none;margin-left:-18px}

@@ -29,6 +29,7 @@ export async function render(el, r) {
   }
   if (!staff) return flightView(el);
   tab = r.query.get("tab") || tab;
+  if (r.query.get("term")) termRef = r.query.get("term"); // Admin > Settings links to an earlier semester
   const draw = () => {
     const tabs = [["events", "Events"], ["tracker", "Tracker"], ["ladder", "Unexcused ladder"]];
     el.innerHTML = pageHead("Attendance", "Take attendance for each PT and LLAB, see the semester tracker, and who's on the unexcused ladder.",

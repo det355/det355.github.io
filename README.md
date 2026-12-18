@@ -1013,6 +1013,16 @@ Communication lines feed the greenlight chain: when someone in A35 sends a taski
 
 **Semesters.** Attendance percentages, the ladder and "Add a week of events" all count within one semester. A new semester starts again at week 1 (PT 1.1, LLAB 1). **Add a semester** before the first event of the new term. Earlier semesters stay on the site, and you can pick them from the Semester menu on Attendance and on profiles.
 
+Each semester in the list shows its dates and how many events it has:
+
+- **Attendance** and **Schedule** open that semester's attendance tracker and schedule, so you can look back at an old one.
+- **Edit** renames it or moves its first day. Events move between it and its neighbour; nothing is deleted.
+- **Delete** asks which of two you mean:
+  - **Remove the semester only.** Nothing else goes. Its events and records count with the semester before it.
+  - **Delete the semester and everything in it.** It lists what will go first: events and their attendance, OPORDs, schedule lines, evaluations, Form 2s, inspections, discipline, PFRA tests, flight rotations, weekly reports, to-dos and taskings dated in it, and ranking cycles with its name as their Term. Then you type the semester's name to confirm. Cadets, accounts, the org chart and resources stay. This one needs `supabase/migrations/20261218000000_semester_delete.sql` run once.
+
+**Test database.** If the detachment has set one up (see "A test database" in [SETUP.md](SETUP.md)), **Open the test database** switches this browser to a separate copy of the site with made-up cadets, so you can try features without touching real records. A yellow and black striped bar shows on every page while it's on, with **Back to the real site**. Test logins are separate from real ones.
+
 ![Semesters](docs/screenshots/admin-semesters.jpg)
 
 **Detachment settings:**
