@@ -198,7 +198,7 @@ function attOffice(d) {
     : !o.node ? `<span class="neg">${esc(o.title || "The office picked")} is gone from the org chart, so only cadre and admins can change attendance. Pick the office again.</span>`
     : `<ol class="att-chain">${chain.map((n) => `<li><b>${esc(n.title)}</b> ${n.holders.length ? n.holders.map(person).join(", ") : '<span class="mut">open</span>'}</li>`).join("")}</ol><span class="mut">Plus cadre and admins.</span>`;
   return `<div class="panel section" data-attoff="${d.id}"><h2>Who can change attendance · Det ${esc(d.code)}</h2>
-    <p class="note">Pick the office on the org chart that runs attendance. The POC in it and every POC above it in the chain can take and change attendance and its notes. Other POC can still see everything but can't change it. Cadre and admins always can, and each week's flight attendance takers still mark their own flight.</p>
+    <p class="note">Pick the office on the org chart that runs attendance. The POC in it and every POC above it in the chain can take and change everyone's attendance and notes. Other POC can still see everything. Cadre and admins always can. Each flight commander still marks their own flight, and so do each week's GMC flight roles (ACCO, DACCO, Flt/CC, Flt/CD, Flt/PTL).</p>
     <div class="form"><label class="f">Attendance office<select name="office"${flat.length ? "" : " disabled"}>
       <option value=""${o ? "" : " selected"}>Every POC</option>
       ${o && !o.node ? `<option value="${esc(o.box)}" selected>${esc(o.title || "Gone")} (gone from the chart)</option>` : ""}

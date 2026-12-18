@@ -5,7 +5,9 @@
 --   - cadre and admins,
 --   - the POC holding that office on the org chart,
 --   - the POC holding any office above it in the chain (up to the top of the chart),
---   - and, as before, each week's flight attendance takers for their own flight's events (20261215000000).
+--   - each flight's commander (the account in its Flight/CC box, flights.commander_id) for their own flight's cadets,
+--   - and, as before, each week's flight attendance takers (ACCO, DACCO, GMC Flt/CC, Flt/CD, Flt/PTL) for their
+--     own flight at that week's events (20261215000000; those policies are unchanged).
 -- While no office is picked, every POC can, as before. If the picked office is gone from the chart (and no box
 -- has its name), only cadre and admins can until an admin picks another.
 
@@ -31,10 +33,12 @@ language sql stable security definer set search_path = '' as $$
                where p.holders @> jsonb_build_array(jsonb_build_object('cadet_id', app.my_cadet()::text)))))
 $$;
 
--- For one cadet's mark: staff who can see the cadet, and may change attendance in the cadet's detachment.
+-- For one cadet's mark: staff who can see the cadet, and may change attendance in the cadet's detachment or
+-- command the cadet's flight.
 create or replace function app.attendance_ok_for(c uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select app.cadet_visible(c) and app.attendance_ok((select x.detachment_id from public.cadets x where x.id = c))
+  select app.cadet_visible(c) and exists (select 1 from public.cadets x where x.id = c
+    and (app.attendance_ok(x.detachment_id) or (x.flight is not null and app.commands_flight(x.detachment_id, x.flight))))
 $$;
 
 drop policy if exists att_insert on public.attendance;

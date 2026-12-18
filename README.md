@@ -98,7 +98,7 @@ Every account has one role. The database enforces these rules, not just the menu
 | Give out taskings and write RFFs | | Yes | Yes | Yes |
 | Their own attendance, PFRA, evaluations, Form 2s, inspections and discipline (My record) | Yes | Yes | Yes | Yes |
 | Staff tools: people, attendance, evaluations and Form 2s, fitness (PFRA), rankings, discipline, inspections, staff meeting | | Yes | Yes | Yes |
-| Take attendance | Their own flight, in a week they're its ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL | Everyone, or only the [attendance office and the offices above it](#who-can-change-attendance) once an admin picks one | Everyone | Everyone |
+| Take attendance | Their own flight, in a week they're its ACCO, DACCO, Flt/CC, Flt/CD or Flt/PTL | Everyone, or once an admin picks an [attendance office](#who-can-change-attendance), that office and the offices above it (and each flight commander their own flight) | Everyone | Everyone |
 | Evaluations, Form 2s, observations, discipline and inspections for **GMC** cadets | | Yes | Yes | Yes |
 | Evaluations, Form 2s, observations, discipline and inspections for **POC** cadets | | | Yes | Yes |
 | Add and edit GMC on the roster | | Yes | Yes | Yes |
@@ -443,7 +443,7 @@ The buttons along the top:
 
 Attendance has three views: **Events**, **Tracker** and **Unexcused ladder**.
 
-**Who can change it.** Once an admin picks an [attendance office](#who-can-change-attendance), only the POC in that office and the POC above it in the chain can take or change attendance, plus cadre and admins. Every other POC still sees all of it, but the sheets are view only: there's a **View only** note saying who can change it, and no status buttons, **Check-in mode** or **Edit marks**. Until an office is picked, every POC can.
+**Who can change it.** Once an admin picks an [attendance office](#who-can-change-attendance), only the POC in that office and the POC above it in the chain can take or change everyone's attendance, plus cadre and admins. Each flight commander still marks their own flight: on the sheet their flight is listed first with the status buttons, check-in lists only their flight, and **Edit marks** opens only their flight's squares. The GMC flight roles (ACCO, DACCO, Flt/CC, Flt/CD, Flt/PTL) still take their flight's attendance that week, as before. Every other POC still sees all of it, but the sheets are view only: there's a **View only** note saying who can change it, and no status buttons, **Check-in mode** or **Edit marks**. Until an office is picked, every POC can.
 
 #### Events: taking attendance
 
@@ -1046,7 +1046,8 @@ Each semester in the list shows its dates and how many events it has:
 **Who can change attendance** decides which POC can take and change attendance. Pick the office that runs attendance from the org chart (A11, say). The POC in it and every POC above it in the chain can take attendance, change marks and write notes. That's the office, its directorate head, and up to the CW/CC. **Right now that's** lists them, top down. Other POC can still see everything but can't change it.
 
 - Cadre and admins can always change attendance.
-- Each week's flight attendance takers (ACCO, DACCO, Flt/CC, Flt/CD, Flt/PTL) still mark their own flight.
+- Each flight's commander (whoever is in its Flight/CC box on the org chart, with an account linked) still marks their own flight's cadets.
+- Each week's GMC flight attendance takers (ACCO, DACCO, Flt/CC, Flt/CD, Flt/PTL) still mark their own flight.
 - **Every POC** puts it back the way it was.
 - A holder counts once their account is linked to their roster entry. **no account linked** marks anyone who isn't linked yet.
 - If the office is deleted from the chart (and no box has its name), only cadre and admins can change attendance until you pick another office. The panel says so.
@@ -1247,7 +1248,7 @@ New migrations go in `supabase/migrations/`. On the hosted project, run them in 
 
 `20261218000000_semester_delete.sql` adds `delete_semester()`, behind **Delete the semester and everything in it** on Admin › Settings. It counts first (a dry run), and only an admin covering that detachment can run it.
 
-`20261219000000_attendance_office.sql` limits who can change attendance to the office picked on Admin › Settings (`det_settings.data.attendance_office`) and the offices above it on the org chart, plus cadre and admins. `app.attendance_ok()` walks up the chart from that box (found by its name if the chart was rebuilt). With no office picked, every POC can, as before. The flight attendance takers' own rules are unchanged.
+`20261219000000_attendance_office.sql` limits who can change attendance to the office picked on Admin › Settings (`det_settings.data.attendance_office`) and the offices above it on the org chart, plus cadre and admins. `app.attendance_ok()` walks up the chart from that box (found by its name if the chart was rebuilt). Each flight's commander (`app.commands_flight()`) keeps their own flight's cadets. With no office picked, every POC can, as before. The GMC flight attendance takers' own rules are unchanged.
 
 The unit patch, `img/unit-patch.png`, is on the sign-in page, at the top of the menu and on the OPORD's cover, next to the Air Force ROTC crest (`img/afrotc-crest.png`). Replace the file to change it everywhere.
 

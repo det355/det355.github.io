@@ -685,6 +685,14 @@ begin
     perform pg_temp.ok(pg_temp.val(poc_b, 'select app.attendance_ok(1)::text') = 'false' and pg_temp.val(poc_c, 'select app.attendance_ok(1)::text') = 'true'
       and pg_temp.val(gmc, 'select app.attendance_ok(1)::text') = 'false', 'app.attendance_ok answers the same for the page to show');
     perform pg_temp.ok(pg_temp.val(poc_b, format('select count(*) from public.attendance where event_id = %L', e1))::int >= 2, 'a POC outside the chain can still see attendance');
+    -- with an office picked, flight commanders keep their own flight, and the week's flight attendance takers theirs
+    insert into public.flights (detachment_id, name, commander_id) values (1, 'Bravo', poc_b) on conflict (detachment_id, name) do update set commander_id = excluded.commander_id;
+    m := pg_temp.try(poc_b, format('update public.attendance set status = %L where event_id = %L and cadet_id = %L', 'late', e1, a1));
+    perform pg_temp.ok(m is null and (select status::text from public.attendance where event_id = e1 and cadet_id = a1) = 'late', 'a POC flight commander outside the chain still changes their own flight''s marks (' || coalesce(m, 'ok') || ')');
+    m := pg_temp.try(poc_b, format('insert into public.attendance (event_id, cadet_id, status) values (%L, %L, %L) on conflict (event_id, cadet_id) do update set status = excluded.status', e1, a5, 'unexcused'));
+    perform pg_temp.ok(m like '%row-level security%' and (select status::text from public.attendance where event_id = e1 and cadet_id = a5) is distinct from 'unexcused', 'but not another flight''s (' || coalesce(m, 'ok') || ')');
+    m := pg_temp.try(gmc, format('update public.attendance set status = %L where event_id = %L and cadet_id = %L', 'present', e1, a6));
+    perform pg_temp.ok(m is null and (select status::text from public.attendance where event_id = e1 and cadet_id = a6) = 'present', 'this week''s GMC ACCO still marks their flight (' || coalesce(m, 'ok') || ')');
     -- the chart rebuilt with new ids: the office is found by its name
     update public.det_settings set data = jsonb_set(data, '{attendance_office,box}', to_jsonb(gen_random_uuid()::text)) where detachment_id = 1;
     perform pg_temp.ok(pg_temp.val(poc_c, 'select app.attendance_ok(1)::text') = 'true' and pg_temp.val(poc_b, 'select app.attendance_ok(1)::text') = 'false', 'an office saved before the chart was rebuilt is found by its name');

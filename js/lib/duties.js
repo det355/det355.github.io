@@ -116,6 +116,10 @@ export function canMarkAttendance(det = defaultDet()) {
   const me = meCid();
   return !!me && attendanceChain(det).some((n) => n.holders.some((h) => h.cadet_id === me));
 }
+// The flights this account commands (flights.commander_id, written from the chart's Flight/CC boxes): their cadets'
+// attendance stays theirs whoever the attendance office is (app.commands_flight in the database).
+export const myFlights = (det = defaultDet()) => (isStaff() && S.me ? T("flights").filter((f) => f.detachment_id === det && f.commander_id === S.me.id).map((f) => f.name) : []);
+export const canMarkCadet = (c) => canMarkAttendance(c.detachment_id) || (!!c.flight && myFlights(c.detachment_id).includes(c.flight));
 // "A11 Attendance, the offices above it, cadre and admins": for the note staff who can't change attendance see.
 export function attendanceWho(det = defaultDet()) {
   const o = attendanceOffice(det);
