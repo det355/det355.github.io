@@ -20,3 +20,6 @@ details.fold>summary{cursor:pointer}
 details.fold>summary:hover .dd-c{color:var(--ink)}
 /* for screen readers only */
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* "Take attendance" for several events: one row, a button per event */
+.wo-evs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.wo-evs .btn .mut{font-weight:500}
