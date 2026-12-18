@@ -20,9 +20,6 @@
 .tk.done .tk-d{display:none}
 .tk.ann{grid-template-columns:28px minmax(0,1fr) auto}
 .tk-b{padding-top:3px;min-width:0}
-.tk-g{margin-bottom:14px}
-.tk-g .lbl{margin-bottom:2px}
-.tk-done{margin-top:8px;border-top:1px solid var(--line);padding-top:10px}
 table.t.todo tr.done td{color:var(--muted)}
 table.t.todo tr.done b{text-decoration:line-through}
 .tr-m button.chip{border:1px solid var(--line);cursor:pointer;font:600 12px var(--sans);min-width:30px}

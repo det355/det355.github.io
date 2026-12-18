@@ -4,8 +4,6 @@
 /* attendance status colors: one hue per status, same everywhere (buttons, tracker, legend) */
 .a-p{background:#CFEBD8;color:#125A33}
 .a-l{background:#E8EDC6;color:#4A5A0E}
-.a-alt{background:#D3E3F9;color:#174A8F}
-.a-mu{background:#E6DCF6;color:#55308F}
 .a-e{background:#FCE7A6;color:#6B4800}
 .a-u{background:#C8102E;color:#fff}
 .a-pe{background:#FFD9BF;color:#9A3E08}

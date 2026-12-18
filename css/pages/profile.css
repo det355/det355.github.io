@@ -7,8 +7,6 @@
 .pf-h h1{font-size:34px;line-height:1.1}
 .pf-h h1 span{color:var(--ink2);font-weight:500}
 .pf-h .sub{color:var(--ink2);margin-top:12px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
-.pf-eb{display:flex;gap:0;margin:0 0 12px;font:600 12px/1 var(--sans);color:var(--muted)}
-.pf-eb span+span::before{content:"·";margin:0 7px;color:var(--muted)}
 .pf-step{position:absolute;right:0;top:22px;display:flex;gap:14px;font:500 12px var(--sans)}
 .pf-step a{color:var(--ink2);text-decoration:none;border-bottom:1px solid var(--line)}
 .pf-step a:hover{color:var(--ink);border-color:var(--orange)}

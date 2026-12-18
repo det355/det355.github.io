@@ -47,7 +47,5 @@
 .slide .kpi b{display:block;font-size:1.8em;color:#1B365D}
 .slide .kpi span{font-size:.85em;color:#555}
 .slide .mutd{color:#666}
-.deck-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
 .present{position:fixed;inset:0;background:#000;z-index:100;display:flex;align-items:center;justify-content:center}
 .present .slide{max-width:none;width:min(100vw,177.78vh);border-radius:0;font-size:min(1.6vw,2.85vh)}
-.present .pctl{position:fixed;bottom:10px;right:14px;color:#aaa;font:12px var(--mono)}

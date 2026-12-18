@@ -62,7 +62,7 @@
 @media print{
   /* paper is always light, whatever the device's mode */
   :root:root{color-scheme:light; --bg:#F3F1E9;--surface:#FFFFFF;--surface-2:#F7F5EE;--hl:#F2EFE5; --line:#E1DCCD;--line2:#ECE8DD;--line-strong:#CDC7B4; --ink:#1C1F17;--ink2:#4A4E40;--muted:#62665A; --shell:#323B22;--night:#323B22;--night2:#3B4529;--night-line:rgba(255,255,255,.12); --sh-ink:#EEECDF;--sh-muted:#B9BDA6;--sh-hover:rgba(255,255,255,.07);--sh-on:rgba(255,255,255,.14); --olive:#3E4B27;--ol-ink:#F1EEDF;--ol-muted:#C3C7AE;--tally:#3E4B27; --orange:#B4470E;--orange-ink:#A13F0C;--orange-soft:#FBE7D8;--orange-hi:#F08A3C;--on-orange:#FFFFFF;--on-hi:#1C2112; --red:#B42318;--red-soft:#FBEAE6;--green:#2E6B34;--green-soft:#E6F0E2;--yellow:#835500;--yellow-soft:#FAEFD3; --navy-ink:#1F4F8F;--blue-soft:#E4ECF6;--sky:#E4ECF6;--navy:var(--ink);--paper:var(--bg);}
-  .side,.top,.tabbar,.tabs,.foot,.toolbar,.no-print,.deck-tools,.savebar,.scrim,.flt,.ph-help,.cw-bar .btn,.cw-next,.row-acts,.at-next .btn,dialog:not([open]),.bd{display:none!important}
+  .side,.top,.tabbar,.tabs,.foot,.toolbar,.no-print,.savebar,.scrim,.flt,.ph-help,.cw-bar .btn,.cw-next,.row-acts,.at-next .btn,dialog:not([open]),.bd{display:none!important}
   #view .btn,#view details:not([open])>summary,.seg{display:none!important}
   .main{margin:0}
   body{background:#fff;color:#000;font-size:11pt}

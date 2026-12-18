@@ -9,10 +9,7 @@
 .btn.danger{color:var(--red)}
 .btn.danger:hover{border-color:var(--red);background:var(--red-soft)}
 .btn.small{padding:4px 10px;font-size:13px}
-.btn.ghost{border-color:transparent;background:none}
-.btn.ghost:hover{background:var(--hl)}
 .btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
-.btn.busy{cursor:progress;opacity:.7}
 .linkbtn{background:none;border:0;padding:0;color:var(--navy-ink);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
 .linkbtn:hover{text-decoration-color:var(--orange)}
 .seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r)}

@@ -30,7 +30,6 @@
 .mt-done{margin:8px 6px 4px;justify-content:center}
 .mt-stage{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;min-height:600px;font-size:var(--st)}
 .mt-sh{background:var(--night);color:#fff;display:flex;align-items:center;gap:.9em;padding:.85em 1.3em;position:relative;flex-wrap:wrap}
-.mt-num{font:700 2.2em/.9 var(--sans);font-stretch:95%;color:var(--orange-hi)}
 .mt-tt{display:flex;flex-direction:column;gap:.2em;min-width:0}
 .mt-sh h2{color:#fff;font:700 1.95em/1 var(--sans);font-stretch:86%;margin:0;display:block}
 .mt-sh h2::before{display:none}

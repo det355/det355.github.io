@@ -1,9 +1,6 @@
 /* This week: the week layout, day rows and event cards (the calendar uses these too), sign-ups, and the side column minis. */
 /* ===== This week ===== */
 .wk{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(280px,1fr);gap:22px;align-items:start}
-.wk-main{display:flex;flex-direction:column;gap:12px;min-width:0}
-.wk-side{display:flex;flex-direction:column;gap:14px;min-width:0}
-.wk-side .panel+.panel{margin-top:0}
 .day{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start}
 .day-d{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;padding:8px 4px 7px;display:flex;flex-direction:column;gap:3px;position:sticky;top:var(--stick)}
 .day-d small{font:600 12px/1 var(--sans);color:var(--muted)}
@@ -31,18 +28,3 @@
 .su-me::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--green);-webkit-mask:var(--i-check) center/11px no-repeat,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:var(--i-check) center/11px no-repeat exclude,linear-gradient(#000 0 0)}
 .su .btn{margin-left:auto}
 .su.in{background:var(--green-soft)}
-.wk-notes div{color:var(--ink2);font-size:14.5px}
-.role-card{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
-.role-card .lbl{color:var(--muted)}
-.role-card b{display:block;font:700 21px/1.25 var(--sans);font-stretch:94%;margin-top:2px}
-.role-card small{display:block;font-size:13.5px;color:var(--muted);margin:2px 0 4px}
-.role-card small a{color:var(--navy-ink)}
-.role-card.none b{color:var(--muted)}
-a.att-mini{display:block;text-decoration:none}
-a.att-mini:hover{border-color:var(--line-strong)}
-.att-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
-.att-k span{display:block;font:500 12px var(--sans);color:var(--muted)}
-.att-k b{font:650 22px/1.1 var(--sans)}
-.staff-mini ul{margin:0;padding:0;list-style:none}
-.staff-mini li{padding:6px 0;border-top:1px solid var(--line2);font-size:14px}
-.staff-mini li:first-child{border-top:0}

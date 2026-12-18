@@ -7,8 +7,6 @@ table.t td{padding:9px 10px;border-bottom:1px solid var(--line2);vertical-align:
 table.t tbody tr{transition:background .1s}
 table.t tbody tr:hover{background:var(--hl)}
 table.t tr[data-href]{cursor:pointer}
-table.t th.sortable{cursor:pointer;user-select:none}
-table.t th.sortable:hover{color:var(--ink)}
 td.rk{font:700 22px/1 var(--sans);font-stretch:88%;color:var(--ink);text-align:right;width:56px}
 tr.sep td{background:var(--surface-2);padding:12px 10px 8px;font-size:13px;color:var(--ink2)}
 tr.sep td b{font:650 16px/1 var(--sans);color:var(--ink);margin-right:10px}
