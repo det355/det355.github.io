@@ -1,6 +1,6 @@
 // Import existing spreadsheets: attendance tracker, PFA scores, ranking CSVs, LLAB form responses, roster.
 import { sb, S, need, stale, T, ok, isCadre, defaultDet, multiDet, canSeeSensitive } from "../lib/data.js";
-import { esc, toast, parseCSV, hkey, cleanName, splitName, matchCadet, toISODate, num, normAS, tierFor, plural, uniq } from "../lib/util.js";
+import { esc, toast, parseCSV, hkey, cleanName, splitName, matchCadet, toISODate, num, normAS, tierFor, plural, uniq, listAnd } from "../lib/util.js";
 import { pageHead, readWorkbook } from "../lib/ui.js";
 import { eligible } from "./rankings.js";
 
@@ -13,6 +13,8 @@ const KINDS = [
 ];
 const TABLES = ["cadets", "events", "attendance", "pfa_tests", "pfa_results", "ranking_cycles", "ranking_submissions", "evaluations", "eval_items", "cadet_notes"];
 let kind = "tracker";
+// What the Import button writes, e.g. "312 marks, 3 new events and 2 new cadets": the first count always, the rest when there are any.
+const writes = (first, ...more) => listAnd([first, ...more.filter(([n]) => n).map(([n, s]) => plural(n, s))]);
 
 export async function render(el) {
   await need(...TABLES);
@@ -123,8 +125,11 @@ const PARSERS = {
     const newEvents = evCols.filter((c) => !exist.some((e) => e.name.toLowerCase() === c.name.toLowerCase() && e.event_date === c.date));
     const count = new Map();
     marks.forEach((m) => count.set(m.col, (count.get(m.col) || 0) + 1));
+    // One mark per cadet and event, as run() saves them.
+    const nMarks = new Set(marks.map((m) => m.col.name.toLowerCase() + "|" + m.col.date + "|" + m.c.id)).size;
     return {
-      summary: [`${plural(seen.length, "cadet")} found (${res.created.length} new, added with their school)`, `${plural(evCols.length, "event")} (${newEvents.length} new)`, `${plural(marks.length, "attendance mark")}`],
+      summary: [`${plural(seen.length, "cadet")} found (${res.created.length} new, added with their school)`, `${plural(evCols.length, "event")} (${newEvents.length} new)`, `${plural(nMarks, "attendance mark")}`],
+      writes: writes(plural(nMarks, "mark"), [newEvents.length, "new event"], [res.created.length, "new cadet"]),
       newCadets: res.created, ...res.report(), left,
       table: [["Event", "Date", "Type", "Marks"], ...evCols.map((c) => [c.name, c.date, kindOf(c.name), count.get(c) || 0])],
       async run(log) {
@@ -171,8 +176,10 @@ const PARSERS = {
     });
     const tests = uniq(recs.map((x) => x.test + "|" + (x.date || "")));
     const moved = [...updates.values()].filter(({ c, u }) => c.tier !== u.tier).length;
+    const nScores = new Set(recs.map((x) => x.test + "|" + (x.date || "") + "|" + x.c.id)).size;
     return {
-      summary: [`${plural(tests.length, "test")}: ${tests.map((t) => t.split("|")[0]).join(", ")}`, `${plural(recs.length, "score")}`, `${res.created.length} new cadets`, `${updates.size} existing cadets get an AS level or first name${moved ? ` (${moved} move between GMC and POC)` : ""}`],
+      writes: writes(plural(nScores, "score"), [res.created.length, "new cadet"], [updates.size, "cadet update"]),
+      summary: [`${plural(tests.length, "test")}: ${tests.map((t) => t.split("|")[0]).join(", ")}`, `${plural(nScores, "score")}`, `${res.created.length} new cadets`, `${updates.size} existing cadets get an AS level or first name${moved ? ` (${moved} move between GMC and POC)` : ""}`],
       newCadets: res.created, ...res.report(), left,
       async run(log) {
         const ids = await createCadets(res.created, log);
@@ -278,6 +285,7 @@ const PARSERS = {
     const fresh = out.filter((x) => { const k = key(x.c.id, x.row); return !have.has(k) && have.add(k); });
     const bad = fresh.filter((x) => !x.row.eval_date);
     return {
+      writes: writes(plural(fresh.length - bad.length, "evaluation")),
       summary: [`${plural(out.length, "evaluation")} read, ${fresh.length} new`, `${uniq(out.map((x) => x.c.id)).length} cadets, ${uniq(out.map((x) => x.row.evaluator_label)).length} evaluators`, miss.length ? `Not matched to the roster (skipped): ${uniq(miss).join(", ")}` : "Every cadet matched", bad.length ? `${bad.length} without a readable date (skipped)` : ""].filter(Boolean),
       ...res.report(), left,
       async run(log) {
@@ -311,6 +319,7 @@ const PARSERS = {
     const FIELD = { as_level: "AS level", first_name: "First name", school: "School", flight: "Flight", squadron: "Squadron", status: "Status", tier: "GMC/POC" };
     return {
       summary: [`${res.created.length} new cadets`, `${changes.length} existing cadets updated`],
+      writes: writes(plural(res.created.length, "new cadet"), [changes.length, "cadet update"]),
       newCadets: res.created, ...res.report(), left,
       table: changes.length ? [["Cadet", "Changes"], ...changes.map(({ c, patch }) => [`${c.last_name}, ${c.first_name}`, Object.entries(patch).map(([k, v]) => `${FIELD[k]}: ${c[k] || "blank"} → ${v}`).join("; ")])] : null,
       async run(log) {
@@ -342,7 +351,7 @@ function preview(el, p, done) {
     ${p.fuzzy?.length ? `<details style="margin:10px 0"><summary>${plural(p.fuzzy.length, "name")} matched by a close spelling</summary><p class="small">${esc(p.fuzzy.join("; "))}</p><p class="note">If one of these is the wrong cadet, fix the spelling in the file first.</p></details>` : ""}
     ${p.table ? `<details style="margin:10px 0"><summary>Details</summary><table class="t"><thead><tr>${p.table[0].map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${p.table.slice(1).map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></details>` : ""}
     ${p.extra || ""}
-    ${p.blocked ? `<p class="err">${esc(p.blocked)}</p>` : `<div class="toolbar" style="margin-top:14px"><button class="btn primary" id="go">Import</button></div><div id="log" class="small"></div>`}`;
+    ${p.blocked ? `<p class="err">${esc(p.blocked)}</p>` : `<div class="toolbar" style="margin-top:14px"><button class="btn primary" id="go">${p.writes ? `Import ${esc(p.writes)}` : "Import"}</button></div><div id="log" class="small"></div>`}`;
   const go = el.querySelector("#go");
   if (go) go.onclick = async () => {
     go.disabled = true; done();

@@ -65,7 +65,7 @@ function tracker(el, det, redraw) {
           if (!aimedAt(t.audience, x.toks)) return `<td><span class="chip a-none">&middot;</span></td>`;
           of++;
           const d = doneSet.has(t.id + "|" + x.p.id); if (d) n++;
-          return `<td><button type="button" class="chip ${d ? "a-p" : t.due && t.due < today() ? "a-u" : "tr-open"}" data-t="${t.id}" data-p="${x.p.id}" data-on="${d ? 0 : 1}" title="${esc(label(x))}: ${esc(t.title)}">${d ? icon("check") : "&nbsp;"}</button></td>`;
+          return `<td><button type="button" class="chip ${d ? "a-p" : t.due && t.due < today() ? "a-u" : "tr-open"}" data-t="${t.id}" data-p="${x.p.id}" data-on="${d ? 0 : 1}" aria-pressed="${d}" aria-label="${esc(label(x))}: ${esc(t.title)}, ${d ? "done" : "not done"}" title="${esc(label(x))}: ${esc(t.title)}">${d ? icon("check") : "&nbsp;"}</button></td>`;
         }).join("");
         return `<tr><td class="nm">${x.c ? `<a href="#/cadet/${x.c.id}">${esc(label(x))}</a>` : esc(label(x))} <span class="tag">${esc(x.c ? x.c.as_level || x.c.tier : ROLE_LABEL[x.p.role])}</span></td>${cells}<td class="num ${n < of ? "neg" : ""}"><b>${n}/${of}</b></td></tr>`;
       }).join("")}</tbody></table></div>`

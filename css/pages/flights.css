@@ -1,0 +1,41 @@
+/* Flights: the position rotation and unit tables. Ends with the phone and print rules for This week and the OPORD and RFF documents, kept here because they must come after both blocks. */
+/* ===== flights ===== */
+table.rot{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+table.rot th,table.rot td{padding:4px 6px;border-bottom:1px solid var(--line2);white-space:nowrap;text-align:left}
+table.rot thead th{font:500 12px var(--sans);color:var(--muted);vertical-align:bottom;position:sticky;top:0;background:var(--surface)}
+table.rot thead th b{display:block;font:700 13px var(--sans);color:var(--ink)}
+table.rot thead th small{font-size:12px}
+table.rot tbody th{position:sticky;left:0;background:var(--surface);font:600 13px var(--sans);padding-right:14px;z-index:1}
+table.rot .now{background:var(--orange-soft)}
+table.rot thead th.now b{color:var(--orange-ink)}
+table.rot td.me{background:var(--orange);color:var(--on-orange);font-weight:700}
+table.rot select{padding:3px 4px;font-size:12.5px;min-width:96px;border-color:transparent;background:transparent}
+table.rot select:hover,table.rot select:focus{border-color:var(--line);background:var(--surface)}
+.held{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.held span{border:1px solid var(--line);border-radius:var(--r-sm);padding:3px 8px;font-size:13px}
+.held span b{font-family:var(--sans);margin-left:4px}
+.held span.zero{border-color:var(--yellow);color:var(--yellow)}
+table.units select{padding:4px 6px;font-size:13px;max-width:190px}
+.srow.ro{grid-template-columns:34px 80px minmax(0,1fr)}
+.srow.ro .dt{font:500 12.5px var(--sans);color:var(--ink2)}
+.srow.ro .nm{font-weight:600;padding:5px 0}
+
+@media (max-width:1080px){.wk{grid-template-columns:minmax(0,1fr)}.wk-side{order:-1}}
+@media (max-width:760px){
+  .day{grid-template-columns:52px minmax(0,1fr);gap:8px}.day-d b{font-size:30px}
+  .doc{padding:28px 20px}
+  .aud-row{grid-template-columns:minmax(0,1fr)}
+}
+@media print{
+  .doc{box-shadow:none;border:0;padding:0;margin:0;max-width:none}
+  .doc a{color:#111;text-decoration:none}
+  .d-tb th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .d-ev h3,.d-ev h3 span{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .su-panel{display:none!important}
+  .doc-x{overflow:visible;margin:0}
+  .doc.od{min-width:0;padding:0;font-size:11.5pt;zoom:1!important}
+  .od *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .od-p1{break-after:page}
+  .od-t{break-inside:avoid}
+  .od .od-t a{color:#1155CC;text-decoration:underline}
+}

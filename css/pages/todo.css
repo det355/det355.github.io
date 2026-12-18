@@ -1,0 +1,25 @@
+/* To-do: groups, folding sections, the done list. Also .sr (screen readers only). */
+/* ================================================================ To-do */
+.tdo{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px 20px;align-items:start}
+.tdo-main,.tdo-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.grp-l{font-size:13px;font-weight:650;color:var(--muted);margin:16px 0 2px}
+.grp-l:first-of-type{margin-top:4px}
+.grp-l.late{color:var(--red)}
+details.fold>summary{list-style:none;display:flex;align-items:center;gap:8px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2{margin:0;flex:1}
+details.fold>summary .dd-c{width:18px;height:18px;color:var(--muted)}
+details.fold[open]>summary{margin-bottom:10px}
+details.fold[open]>summary .dd-c{transform:rotate(180deg)}
+.howto ol{margin:0;padding-left:20px;font-size:14px;color:var(--ink2)}
+.howto li{margin-bottom:6px}
+.howto b{color:var(--ink)}
+@media (max-width:1000px){.tdo{grid-template-columns:minmax(0,1fr)}}
+
+/* To-do: the checked-off suspenses fold away under the open ones */
+.tdo-fin{margin-top:14px;padding-top:10px;border-top:1px solid var(--line2)}
+.tdo-fin>summary .grp-l{margin:0;flex:1}
+details.fold>summary{cursor:pointer}
+details.fold>summary:hover .dd-c{color:var(--ink)}
+/* for screen readers only */
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

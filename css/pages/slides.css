@@ -1,0 +1,53 @@
+/* My record header and feedback blocks (.prof-h, .keys, .fb), then the staff meeting slide template (.slide) used for printed slides. */
+/* profile */
+.prof-h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 30px;align-items:end;padding:28px 0 20px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.prof-h h1{font-size:34px}
+.prof-h .sub{color:var(--ink2);margin-top:10px}
+.keys{display:grid;grid-template-columns:repeat(4,auto);gap:4px 28px}
+.keys span{display:block;font:500 12px/1.3 var(--sans);color:var(--muted)}
+.keys b{font:650 22px/1.15 var(--sans)}
+.fb{margin:0 0 14px}
+.fb .by::before{content:"";display:inline-block;width:8px;height:8px;border-radius:var(--r-sm);background:var(--c,var(--line-strong));margin-right:7px;vertical-align:1px}
+.fb .by{display:block;font:500 12px var(--sans);color:var(--muted);margin-bottom:2px}
+.fb p{margin:2px 0;white-space:pre-line}
+
+/* staff meeting slides (kept close to the detachment's own slide template) */
+.deck{display:flex;flex-direction:column;gap:22px;align-items:center}
+.slide{width:100%;max-width:1100px;aspect-ratio:16/9;background:#fff;color:#141B2D;border-radius:2px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;position:relative;font-family:"IBM Plex Sans",Arial,sans-serif;font-size:clamp(9px,1.5vw,17px);color-scheme:light}
+.slide .sh{background:#1B365D;color:#fff;display:flex;align-items:center;justify-content:center;gap:1em;height:16%;flex:none;padding:0 1.5em;position:relative}
+.slide .sh h2{color:#fff;font:400 2.5em/1 "IBM Plex Sans",Arial,sans-serif;text-transform:none;letter-spacing:0;margin:0;text-align:center;display:block}
+.slide .sh h2::before{display:none}
+.slide .sh img{position:absolute;left:1em;height:80%}
+.slide .sb{flex:1;padding:1.1em 2em;overflow:hidden;min-height:0;display:flex;flex-direction:column}
+.slide .sf{background:#D9D9D9;color:#111;text-align:center;flex:none;height:10%;display:flex;flex-direction:column;justify-content:center;line-height:1.15}
+.slide .sf b{font-size:1.15em;letter-spacing:.02em}
+.slide .sf i{font-size:1em}
+.slide.title .sb{justify-content:center;align-items:center;text-align:center}
+.slide.title .big{font:600 3em/1.1 "IBM Plex Sans",Arial,sans-serif;color:#1B365D}
+.slide.title .dt{font-size:1.3em;color:#4A5368;margin-top:.6em}
+.slide ul{margin:.2em 0;padding-left:1.3em;line-height:1.35}
+.slide li{margin:.15em 0}
+.slide .cols{display:grid;grid-template-columns:1fr 1fr;gap:1.4em;flex:1;min-height:0}
+.slide .box{border:1px solid #555;padding:.6em .9em;overflow:hidden;min-height:0}
+.slide .box h3{font-size:1.35em;margin:0 0 .3em;font-weight:500}
+.slide table.lad{width:100%;border-collapse:collapse;font-size:.95em;height:100%}
+.slide table.lad th{text-align:left;font-weight:500;font-size:1.15em;padding:.35em .6em;border:1px solid #333;font-family:inherit;text-transform:none;letter-spacing:0;color:#111}
+.slide table.lad th.pt{background:#D9EAD3} .slide table.lad th.ll{background:#C9DAF8}
+.slide table.lad td{border:1px solid #999;padding:.35em .6em;vertical-align:top;width:50%}
+.slide .newhit{background:#EEFF41}
+.slide .gyr{font-size:1.05em;line-height:1.3}
+.slide .gyr .g{color:#16A516} .slide .gyr .y{color:#D4A017} .slide .gyr .r{color:#E00000}
+.slide .gyr .h{font-size:1.25em;margin:.25em 0 .05em}
+.slide table.dt{width:100%;border-collapse:collapse;font-size:1em}
+.slide table.dt th,.slide table.dt td{border:1px solid #888;padding:.35em .6em;text-align:left}
+.slide table.dt th{background:#EEF1F6;font-weight:600;font-family:inherit;text-transform:none;letter-spacing:0;color:#111}
+.slide .two{display:grid;grid-template-columns:1fr 1fr;gap:1.6em}
+.slide .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:.8em;margin-bottom:.8em}
+.slide .kpi div{border:1px solid #ccc;border-radius:.2em;padding:.4em .6em}
+.slide .kpi b{display:block;font-size:1.8em;color:#1B365D}
+.slide .kpi span{font-size:.85em;color:#555}
+.slide .mutd{color:#666}
+.deck-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.present{position:fixed;inset:0;background:#000;z-index:100;display:flex;align-items:center;justify-content:center}
+.present .slide{max-width:none;width:min(100vw,177.78vh);border-radius:0;font-size:min(1.6vw,2.85vh)}
+.present .pctl{position:fixed;bottom:10px;right:14px;color:#aaa;font:12px var(--mono)}

@@ -7,6 +7,7 @@ import { pageHead, exportRows, exportButtons, confirmDialog } from "../lib/ui.js
 import { UNIFORMS, UNIFORM_KEYS, itemsOf, perItem, scoreOf, uniformFromText, resultPill, uniformName, marksText, DA_POINTS, Q_POINTS, QUESTIONS } from "../lib/inspect.js";
 import { discDialog } from "./discipline.js";
 import { opordEvents, pickEvent } from "../lib/portal.js";
+import { addInspection, updateInspection, deleteInspection, undoInspection } from "../services/inspections.js";
 
 // Kept between visits so a POC can step away and come back to the same line.
 const st = { ev: null, date: null, who: "", flt: "", as: "", q: "", view: "event" };
@@ -17,10 +18,23 @@ const ABSENT = new Set(["excused", "unexcused", "pending"]);
 const canEdit = (i) => isCadre() || i.inspector_id === S.me.id;
 const cname = (c) => `C/${c.last_name}`;
 
+// Each cadet's inspections, oldest first. Built once per load of the inspections table (a save reads it again,
+// giving a new array), instead of filtering and sorting every inspection each time a cadet is shown.
+const histMemo = new WeakMap();
+function historyOf(cid) {
+  const all = T("inspections");
+  let m = histMemo.get(all);
+  if (!m) {
+    histMemo.set(all, (m = new Map()));
+    for (const i of [...all].sort(by((x) => x.inspection_date + x.created_at))) { if (!m.has(i.cadet_id)) m.set(i.cadet_id, []); m.get(i.cadet_id).push(i); }
+  }
+  return m.get(cid) || [];
+}
+
 // The uniform a cadet most likely wore: the event's uniform of the day, except that a new cadet who
 // has been in comparative dress stays in it; with no uniform of the day, whatever they wore last.
 function guessUniform(c, uod) {
-  const mine = T("inspections").filter((i) => i.cadet_id === c.id).sort(by((i) => i.inspection_date + i.created_at));
+  const mine = historyOf(c.id);
   const lastU = mine.length ? mine[mine.length - 1].uniform : null;
   const u = uniformFromText(uod);
   if (u === "comparative") return u;
@@ -117,7 +131,7 @@ export async function render(el, r) {
     box.hidden = idle;
     if (idle) { box.innerHTML = ""; return; }
     const c = T("cadets").find((x) => x.id === cur.cadetId), U = UNIFORMS[cur.uniform];
-    const hist = T("inspections").filter((i) => i.cadet_id === c.id && i.id !== cur.editId).sort(by((i) => i.inspection_date + i.created_at)).reverse().slice(0, 4);
+    const hist = historyOf(c.id).filter((i) => i.id !== cur.editId).slice(-4).reverse();
     box.innerHTML = `<header class="insp-h"><div><h2>${esc(c.last_name)}${c.first_name ? `<span>, ${esc(c.first_name)}</span>` : ""}</h2>
         <p class="mut small">${esc([cur.editId ? "Editing" : "Inspecting", X.ev && X.ev.name, fmtDay(st.date)].filter(Boolean).join(" · "))}</p>
         <p class="mut small">${esc([c.as_level, c.flight && c.flight + " Flight", c.school].filter(Boolean).join(" · "))} · <a href="#/cadet/${c.id}">Profile</a></p></div>
@@ -152,7 +166,7 @@ export async function render(el, r) {
 
   const drawAll = () => { drawQueue(); drawCard(); drawLast(); drawLog(); };
   const pick = (id) => {
-    const i = T("inspections").filter(here).filter((x) => x.cadet_id === id).sort(by((x) => x.created_at)).pop();
+    const i = historyOf(id).filter(here).sort(by((x) => x.created_at)).pop();
     cur = i ? load(i) : fresh(id);
     drawQueue(); drawCard();
     if (window.matchMedia("(max-width:860px)").matches) $("#card").scrollIntoView({ block: "start", behavior: "smooth" });
@@ -171,11 +185,9 @@ export async function render(el, r) {
     // The next cadet in line, worked out while this one is still in it.
     const nx = advance ? nextAfter(c.id) : null;
     try {
-      let saved;
       // A fix changes the scoring only: the inspection keeps its own event, date and inspector.
-      if (cur.editId) saved = ok(await sb.from("inspections").update(score).eq("id", cur.editId).select().single());
-      else saved = ok(await sb.from("inspections").insert({ ...score, cadet_id: c.id, inspection_date: st.date || now, event_id: X.ev ? X.ev.id : null, event_label: X.ev ? X.ev.name : null, inspector_label: (st.who || "").trim() || S.me.display_name }).select().single());
-      stale("inspections"); await need("inspections");
+      const saved = cur.editId ? await updateInspection(cur.editId, score)
+        : await addInspection({ ...score, cadet_id: c.id, inspection_date: st.date || now, event_id: X.ev ? X.ev.id : null, event_label: X.ev ? X.ev.name : null, inspector_label: (st.who || "").trim() || S.me.display_name });
       last = cur.editId ? null : saved;
       toast(`${cname(c)}: ${x.passed ? "Pass" : "Fail"} ${fs(x.score)}`);
       cur = nx ? fresh(nx.id) : null;
@@ -208,12 +220,12 @@ export async function render(el, r) {
       case "del": {
         const i = T("inspections").find((x) => x.id === cur.editId);
         if (!i || !(await confirmDialog("Delete this inspection?", `${esc(cname(T("cadets").find((c) => c.id === i.cadet_id)))}, ${esc(fmtDay(i.inspection_date))}. This cannot be undone.`))) return;
-        try { ok(await sb.from("inspections").delete().eq("id", i.id)); stale("inspections"); await need("inspections"); cur = null; toast("Deleted."); drawAll(); } catch (err) { toast(err.message, "err"); }
+        try { await deleteInspection(i.id); cur = null; toast("Deleted."); drawAll(); } catch (err) { toast(err.message, "err"); }
         return;
       }
       case "undo": {
         const i = last && T("inspections").find((x) => x.id === last.id); if (!i) return;
-        try { ok(await sb.from("inspections").delete().eq("id", i.id)); stale("inspections"); await need("inspections"); last = null; cur = { ...load(i), editId: null }; toast("Undone. Fix it and save again."); drawAll(); } catch (err) { toast(err.message, "err"); }
+        try { await undoInspection(i.id); last = null; cur = { ...load(i), editId: null }; toast("Undone. Fix it and save again."); drawAll(); } catch (err) { toast(err.message, "err"); }
         return;
       }
       case "lastDisc": {

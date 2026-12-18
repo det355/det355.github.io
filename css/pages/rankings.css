@@ -1,0 +1,55 @@
+/* Rankings: the ranking editor, save bar, rating cells and swatches, plus the SVG charts and heat tables. */
+/* rankings */
+.rk-edit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
+.pool,.mylist{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.pool{position:sticky;top:var(--stick);max-height:calc(100vh - var(--stick) - 20px);overflow:auto}
+.pool ul,.mylist ol{list-style:none;margin:0;padding:0}
+.pool li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:var(--r-sm);cursor:pointer}
+.pool li:hover{background:var(--hl)}
+.mylist li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;border-top:1px solid var(--line2);background:var(--surface)}
+.mylist li:first-child{border-top:0}
+.mylist li.drag{opacity:.4}
+.mylist li.over{background:var(--orange-soft)}
+.mylist .pn{font:700 24px/1 var(--sans);font-stretch:86%;color:var(--ink);text-align:right;cursor:grab}
+.mylist .acts{display:flex;gap:4px}
+.mylist .acts button{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-sm);width:28px;height:28px;cursor:pointer;font-size:13px;color:var(--ink2)}
+.mylist .acts button:hover{border-color:var(--ink2);color:var(--ink)}
+.mylist textarea{grid-column:2/-1;min-height:52px;font-size:13.5px}
+.savebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;background:var(--night);color:#fff;border-radius:var(--r);margin-bottom:14px;position:sticky;top:var(--stick);z-index:5}
+.savebar .st{font:500 12px var(--sans);color:rgba(255,255,255,.65)}
+.savebar .btn:not(.primary){background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.savebar .btn.primary{background:var(--orange-hi);border-color:var(--orange-hi);color:var(--on-hi)}
+svg.strip{display:block;width:100%;height:22px}
+.s-band{fill:var(--sky)} .s-axis{stroke:var(--line)} .s-avg{fill:var(--ink)} .s-dot{opacity:.8}
+.c1{--c:var(--g1)} .c2{--c:var(--g2)} .c3{--c:var(--g3)} .c4{--c:var(--g4)} .c5{--c:var(--g5)} .c6{--c:var(--g6)} .c7{--c:var(--g7)} .c8{--c:var(--g8)}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:var(--c,var(--muted))}
+svg .s-dot,svg .pd{fill:var(--c,var(--muted))}
+td.cell{min-width:34px;text-align:center;font:600 12px var(--sans);color:var(--ink);background:color-mix(in srgb,var(--navy-ink) calc(var(--a,0)*1%),transparent)}
+td.cell.strong{color:#fff}
+@media (prefers-color-scheme:dark){td.cell.strong{color:#090F1A}}
+td.cell.out{box-shadow:inset 0 0 0 2px var(--orange)}
+td.cell.nr{color:var(--muted);font-weight:400;background:none}
+
+/* charts */
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg.chart text{font-family:var(--sans);font-size:10.5px;fill:var(--muted)}
+svg.chart .lab{fill:var(--ink2);font-family:var(--sans);font-size:11.5px}
+svg.chart .lab.bad{fill:var(--red);font-weight:600}
+svg.chart .lab.top{fill:var(--ink);font-weight:700}
+svg.chart .grid{stroke:var(--line2)}
+svg.chart .ref{stroke:var(--red);stroke-width:1.3;stroke-dasharray:4 3}
+svg.chart .ref.hi{stroke:var(--orange)}
+svg.chart text.reft{fill:var(--red);font-weight:600}
+svg.chart text.reft.hi{fill:var(--orange-ink)}
+svg.chart .t1{fill:var(--surface);stroke:var(--ink2);stroke-width:1.6}
+svg.chart .t2{fill:var(--ink)} svg.chart .t2.bad{fill:var(--red)}
+svg.chart .up{stroke:var(--green);stroke-width:2.4} svg.chart .down{stroke:var(--red);stroke-width:2.4} svg.chart .flat{stroke:var(--muted);stroke-width:2.4}
+svg.chart .val{fill:var(--ink);font-weight:600;font-size:11.5px} svg.chart .val.bad{fill:var(--red)}
+svg.chart .dl{font-size:10.5px} svg.chart .dl.pos{fill:var(--green)} svg.chart .dl.neg{fill:var(--red)}
+svg.chart .bar{fill:var(--ink)} svg.chart .bar.bad{fill:var(--red)} svg.chart .bar.mid{fill:var(--orange)}
+svg.chart .band{fill:var(--sky)}
+svg.chart .lol{stroke:var(--line);stroke-width:2}
+svg.chart g[data-href]{cursor:pointer}
+svg.chart .hov{fill:transparent}
+svg.chart g[data-href]:hover .hov{fill:var(--hl)}
+.heat td.h{text-align:center;font:600 12px var(--sans);min-width:58px}

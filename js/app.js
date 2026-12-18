@@ -1,6 +1,6 @@
 // App shell: sign-in, the menu (a sidebar on laptops; a tab bar and a drawer on phones), and routing.
 import { CONFIG } from "./config.js";
-import { sb, S, T, need, loadMe, signIn, signOut, resetCache, isStaff, isAdmin, isMember, onDuty, multiDet, setDet, defaultDet, ROLE_LABEL } from "./lib/data.js";
+import { sb, S, T, need, loadMe, signIn, signOut, resetCache, authLost, isStaff, isAdmin, isMember, onDuty, multiDet, setDet, defaultDet, ROLE_LABEL } from "./lib/data.js";
 import { esc, $, today } from "./lib/util.js";
 import { openFinder, setPages } from "./lib/finder.js";
 import { jobsAccess } from "./lib/jobs.js";
@@ -134,6 +134,7 @@ function shell() {
   if (!member) { $("#tabs").hidden = true; closeDrawer(); return; }
   const r = route(), def = ROUTES[r.name] && ROUTES[r.name].mod ? ROUTES[r.name] : ROUTES[""];
   const sec = secOf(def, r);
+  const had = document.activeElement?.id; // the menu is drawn again below: focus stays on the same control
   const parent = typeof def.parent === "function" ? def.parent(r) : def.parent;
   const active = parent || r.name;
   document.title = `${labelOf(def) || (parent && labelOf(ROUTES[parent])) || SECTIONS[sec].label} · ${CONFIG.SITE_NAME}`;
@@ -168,15 +169,20 @@ function shell() {
   tabs.classList.toggle("on-phone", sec === "staff");
   tabs.setAttribute("aria-label", `${SECTIONS[sec].label} pages`);
   tabs.innerHTML = pages.map(([k, p]) => `<a href="#/${k}"${k === active ? ' aria-current="page"' : ""}>${esc(labelOf(p))}</a>`).join("");
+  if (had && document.activeElement === document.body) document.getElementById(had)?.focus();
   refreshBadge();
 }
 
+// The account menu and the phone drawer hand focus back to the button that opened them when they close
+// (back = true, or focus was inside them), not when focus has moved to something else that was clicked.
 const menuEl = () => document.getElementById("menu");
-function closeMenu() {
+function closeMenu(back) {
   const m = menuEl();
   if (!m) return;
+  back ||= m.contains(document.activeElement);
   m.remove();
   $("#meBtn")?.setAttribute("aria-expanded", "false");
+  if (back) $("#meBtn")?.focus();
 }
 function openMenu() {
   const det = S.dets.find((d) => d.id === S.me.detachment_id);
@@ -193,22 +199,25 @@ function openDrawer() {
   $("#meTab")?.setAttribute("aria-expanded", "true");
   $("#side .nav-g a")?.focus();
 }
-function closeDrawer() {
+function closeDrawer(back) {
   if (!document.body.classList.contains("drawer")) return;
+  back ||= $("#side").contains(document.activeElement);
   document.body.classList.remove("drawer");
   $("#meTab")?.setAttribute("aria-expanded", "false");
+  if (back) $("#meTab")?.focus();
 }
 
 document.addEventListener("click", (e) => {
   const t = e.target;
+  if (t.closest(".skip")) { e.preventDefault(); view.focus(); return; } // "#view" in the address would be read as a page
   if (t.closest("#meBtn")) { menuEl() ? closeMenu() : openMenu(); return; }
-  if (menuEl() && !t.closest("#menu")) closeMenu();
+  if (menuEl() && !t.closest("#menu")) closeMenu(document.activeElement === document.body);
   if (t.closest("[data-tour]")) { closeMenu(); closeDrawer(); startTour(); return; }
   if (t.closest("[data-signout]")) { closeMenu(); closeDrawer(); closeTour(); signOut().then(() => { location.hash = "#/"; render(); }); return; }
   if (t.closest("#meTab")) { document.body.classList.contains("drawer") ? closeDrawer() : openDrawer(); return; }
-  if (t.closest("#scrim")) { closeDrawer(); return; }
+  if (t.closest("#scrim")) { closeDrawer(true); return; }
   if (t.closest("#findBtn,#findTop")) { closeDrawer(); openFinder(); return; }
-  if (t.closest("#side a[href], #menu a[href]")) { closeDrawer(); closeMenu(); }
+  if (t.closest("#side a[href], #menu a[href]")) { closeDrawer(true); closeMenu(true); }
   // table rows and chart marks that link somewhere
   const row = t.closest("[data-href]");
   if (row && !t.closest("a,button,input,select,textarea,label")) location.hash = row.dataset.href;
@@ -219,8 +228,8 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    if (menuEl()) { closeMenu(); $("#meBtn")?.focus(); return; }
-    if (document.body.classList.contains("drawer")) { closeDrawer(); $("#meTab")?.focus(); return; }
+    if (menuEl()) { closeMenu(true); return; }
+    if (document.body.classList.contains("drawer")) { closeDrawer(true); return; }
     document.querySelectorAll("details.dd[open]").forEach((d) => { d.open = false; d.querySelector("summary").focus(); });
   }
   if (e.key === "Enter" && e.target.matches("tr[data-href]")) location.hash = e.target.dataset.href;
@@ -275,12 +284,32 @@ function noAccessView() {
   view.querySelector("#so").onclick = () => signOut().then(render);
 }
 
+// A page that couldn't read what it needs says so, with a Try again button, instead of showing empty lists
+// (the real error goes to the console). A session that has run out leads to the sign-in page instead.
+// Anything else is a fault in the page itself.
+const loadError = (e) => typeof e === "object" && !!e && (!!e.table || ("code" in e && "details" in e) || /fetch|network|load failed|import/i.test(e.message || ""));
+async function failed(el, e, seq) {
+  console.error(e);
+  if (authLost(e)) {
+    const { data, error } = await sb.auth.refreshSession();
+    // (a refresh that couldn't reach the server keeps the session: that's a connection problem)
+    if (error ? error.status >= 400 && error.status < 500 : !data.session) { await signOut(); if (seq === renderSeq) render(); return; }
+  }
+  if (seq !== renderSeq) return;
+  if (!S.me) shell();
+  el.innerHTML = loadError(e)
+    ? `<div class="panel" role="alert" style="margin-top:30px"><h2>Couldn't load this page</h2><p class="note">Check your connection and try again.</p><button class="btn primary" type="button" data-retry>Try again</button></div>`
+    : `<div class="panel" role="alert" style="margin-top:30px"><h2>Something went wrong</h2><p class="err">${esc(e.message || e)}</p><p class="note">Try reloading the page. If it keeps happening, tell your ${esc(CONFIG.SITE_NAME)} admin what you clicked.</p><button class="btn" type="button" data-retry>Try again</button></div>`;
+  // The button goes away with the page it's on, so focus waits on the page area while it loads again.
+  el.querySelector("[data-retry]").onclick = () => { view.focus(); render(); };
+}
+
 let renderSeq = 0;
 async function render() {
   const seq = ++renderSeq;
   closeMenu();
   if (!S.me) {
-    try { await loadMe(); } catch (e) { console.error(e); }
+    try { await loadMe(); } catch (e) { return failed(view, e, seq); }
   }
   // The org chart decides who sees Taskings, and the flight rotation who takes their flight's attendance this week.
   // Read them before the first page; after that, refresh them in the background.
@@ -324,9 +353,7 @@ async function render() {
     if (h1) document.title = `${h1.textContent.replace(/\s+/g, " ").trim()} · ${CONFIG.SITE_NAME}`;
     maybeTour();
   } catch (e) {
-    console.error(e);
-    if (seq !== renderSeq) return;
-    page.innerHTML = `<div class="panel" style="margin-top:30px"><h2>Something went wrong</h2><p class="err">${esc(e.message || e)}</p><p class="note">Try reloading the page. If it keeps happening, tell your ${esc(CONFIG.SITE_NAME)} admin what you clicked.</p></div>`;
+    return failed(page, e, seq);
   }
 }
 

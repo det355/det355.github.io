@@ -1,0 +1,28 @@
+/* Master schedule: one card per OPORD with its rows of events. */
+/* master schedule: one card per OPORD, a big number on a night rail, lines you type into */
+.sched{display:flex;flex-direction:column;gap:12px}
+.op{display:grid;grid-template-columns:132px minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.op-n{background:var(--surface-2);color:var(--ink);padding:12px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line)}
+.op-n b{font:700 40px/1 var(--sans);font-stretch:95%;letter-spacing:-.02em}
+.op-n small{font:500 12px/1.4 var(--sans);color:var(--muted)}
+.op.now{border-color:var(--orange)}
+.op.now .op-n{background:var(--orange-soft);border-right-color:color-mix(in srgb,var(--orange) 40%,var(--line))}
+.op.now .op-n small{color:var(--orange-ink)}
+.op-now{display:inline-block;margin-top:4px;background:var(--orange);color:var(--on-orange);padding:1px 7px;border-radius:4px;font-weight:650}
+.op.past .op-n b{color:var(--muted)}
+.op-rows{padding:6px 12px 8px}
+.srow{display:grid;grid-template-columns:34px 150px minmax(0,1fr) 112px 30px;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line2)}
+.srow .dow{font:600 12px var(--sans);color:var(--muted)}
+.srow input[type=text],.srow input[type=date],.srow input[type=number]{border-color:transparent;background:transparent;width:100%;padding:6px 8px}
+.srow input:hover{border-color:var(--line)}
+.srow input:focus{border-color:var(--orange);background:var(--surface)}
+.srow input.nm{font-weight:600}
+.srow .opn{display:flex;align-items:center;gap:4px;font:500 12px var(--sans);color:var(--muted)}
+.srow .opn input{width:52px}
+.srow .del{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;border-radius:var(--r);padding:4px}
+.srow .del:hover{color:var(--red);background:var(--red-soft)}
+.op-add{margin-top:6px;border:0;background:transparent;color:var(--orange-ink);font:600 12px var(--sans);cursor:pointer;padding:6px 0}
+.op-add:hover{text-decoration:underline}
+@media (max-width:720px){.op{grid-template-columns:1fr}.op-n{flex-direction:row;align-items:baseline;gap:10px}.op-n b{font-size:40px}.srow{grid-template-columns:30px minmax(0,1fr) 30px}.srow .dt{grid-column:2}.srow .nm{grid-column:2}.srow .opn{grid-column:2}.srow .del{grid-row:1;grid-column:3}}
+.steps{margin:0 0 14px;padding-left:20px;line-height:2}
+pre.sql{background:#1F2416;color:#E9EDDD;padding:14px;border-radius:var(--r);overflow:auto;max-height:340px;font:12px/1.5 var(--mono)}

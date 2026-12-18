@@ -1,0 +1,27 @@
+/* Later touch-ups that must come after the phone and print rules: profile tiles, disclosure chevrons, profile side column, small icon buttons. */
+/* cadet profile tiles: fit eight across on a laptop; same clipped grid lines as .facts */
+.pk{grid-template-columns:repeat(auto-fit,minmax(128px,1fr));overflow:hidden}
+.pk-t,.pk-t:last-child{border-right:0;box-shadow:1px 0 0 var(--line2),0 1px 0 var(--line2)}
+
+/* disclosures: one chevron, drawn from the icon set, instead of the browser's triangle */
+details:not(.dd):not(.ph-help):not(.fold):not(.insp-qd):not(.mj-done)>summary{list-style:none;display:inline-flex;align-items:center;gap:5px}
+details:not(.dd):not(.ph-help):not(.fold):not(.insp-qd):not(.mj-done)>summary::-webkit-details-marker{display:none}
+details:not(.dd):not(.ph-help):not(.fold):not(.insp-qd):not(.mj-done)>summary::before{content:"";width:14px;height:14px;flex:none;background:currentColor;-webkit-mask:var(--i-chev) center/contain no-repeat;mask:var(--i-chev) center/contain no-repeat;transform:rotate(-90deg);transition:transform .15s}
+details[open]:not(.dd):not(.ph-help):not(.fold):not(.insp-qd):not(.mj-done)>summary::before{transform:none}
+details:not(.dd):not(.ph-help):not(.fold):not(.insp-qd):not(.mj-done)>summary:hover{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){details>summary::before{transition:none}}
+
+/* cadet profile: the side column spaces its panels like the main column (22px), not gap + margin */
+.pf-side{gap:22px}
+.pf-side>.panel,.pf-side>.panel+.panel{margin:0}
+
+/* small icon buttons that used to hold a text glyph */
+.mylist .acts button{display:inline-grid;place-items:center;padding:0}
+.mylist .acts button .ic{width:15px;height:15px}
+.srow .del{display:inline-grid;place-items:center}
+.srow .del .ic{width:17px;height:17px}
+.stat-row button[data-s=""] .ic{width:14px;height:14px;vertical-align:-2px}
+.chip-add,.op-add{display:inline-flex;align-items:center;gap:4px}
+.chip-add .ic,.op-add .ic{width:14px;height:14px}
+#profLink:empty{display:none}
+#profLink{display:contents}

@@ -1,0 +1,89 @@
+/* Redesign phase 3 and after: the Filters button, row buttons on hover, attendance next event and check-in mode, profile empty sections, dialog danger zone, the welcome tour, Settings and Flights bits, the meeting slide switch. */
+/* ---------- Phase 3 ---------- */
+/* one Filters button instead of a row of dropdowns */
+.flt>summary.on{border-color:var(--ink2)}
+.flt-n{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--ink);color:var(--surface);font:700 11.5px/1 var(--sans);font-style:normal}
+.flt-m{padding:12px;gap:12px;min-width:250px}
+.flt-m .f{display:flex;flex-direction:column;gap:5px;font:600 12.5px var(--sans);color:var(--ink2)}
+.flt-m .f select{width:100%}
+.flt-m .linkbtn{align-self:flex-start}
+/* row buttons show on hover (always on touch screens and when a row has focus) */
+@media (hover:hover) and (pointer:fine){
+  tr .row-acts>*{opacity:0;transition:opacity .12s}
+  tr:hover .row-acts>*,tr:focus-within .row-acts>*{opacity:1}
+}
+/* attendance: the next event leads; earlier weeks fold away */
+.at-next{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.at-next>div:first-child{flex:1;min-width:220px}
+.at-next h2{margin:0 0 4px}
+.at-next p{margin:0;font-size:14px}
+.at-na{display:flex;gap:8px;flex-wrap:wrap}
+.at-old>summary h2{flex:none}
+.at-old>summary .mut{flex:1}
+.at-old .panel{border:0;padding:0;margin:14px 0 0}
+/* check-in mode: big rows to tap at the door */
+.ci-top{display:flex;align-items:center;gap:14px;margin:0 0 14px}
+.ci-n{font-size:15px;color:var(--ink2);white-space:nowrap}
+.ci-n b{font:700 22px/1 var(--sans);color:var(--ink)}
+.ci-bar{flex:1;height:6px;background:var(--line2);border-radius:3px;overflow:hidden}
+.ci-bar i{display:block;height:100%;background:var(--green);transition:width .2s}
+.ci-tools input[type=search]{flex:1;min-width:180px}
+.ci{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ci li{display:flex;gap:8px}
+.ci li>button[data-ci]{flex:1;display:flex;align-items:center;gap:10px;min-height:58px;padding:10px 16px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);font:inherit;color:var(--ink);cursor:pointer}
+.ci li>button[data-ci]:hover{border-color:var(--ink2)}
+.ci li>button[data-ci]:active{transform:scale(.99)}
+.ci .nm{font-size:16px;flex:1}
+.ci .nm b{font-weight:700}
+.ci-s{font-size:13px;color:var(--muted)}
+.ci li.on>button[data-ci]{background:var(--green-soft,var(--surface-2));border-color:transparent;cursor:default}
+.ci li.on .ci-s{color:var(--ink);font-weight:650}
+.ci-u{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:0 14px;font:600 13px var(--sans);color:var(--ink2);cursor:pointer}
+.ci-u:hover{color:var(--ink);border-color:var(--ink2)}
+/* cadet profile: empty sections are one line */
+.pf-none{margin:-8px 0 18px;color:var(--muted);font-size:14px}
+.pf-none a{margin-left:6px}
+.pf.solo{grid-template-columns:minmax(0,1fr)}
+/* a dialog's destructive action sits apart from Save */
+.dlg-danger{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line2)}
+
+/* welcome tour: a card in the corner that doesn't block the page; the menu item it talks about lights up */
+dialog.tour{position:fixed;inset:auto 24px 24px auto;margin:0;width:360px;max-width:calc(100vw - 32px);padding:18px 20px 16px;z-index:60;border-color:var(--line);box-shadow:0 18px 50px -12px rgba(17,20,13,.35),var(--shadow)}
+.tour-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.tour-h .ic{width:22px;height:22px;color:var(--orange)}
+.tour-h h2{margin:0;font-size:17px;flex:1}
+.tour-n{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+dialog.tour p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.5}
+.tour-a{display:flex;align-items:center;gap:8px;margin-top:16px}
+.tour-a .sp{flex:1}
+.tour-a .linkbtn{font-size:13.5px;color:var(--muted)}
+.tour-hl{position:relative;box-shadow:inset 0 0 0 2px var(--orange-hi);border-radius:var(--r)}
+.nav-h.tour-hl{color:var(--sh-ink);border-radius:var(--r);margin:0 10px;padding-left:10px;padding-right:10px}
+.tabbar .tour-hl{box-shadow:none;color:var(--ink)}
+.tabbar .tour-hl .ic{background:var(--orange-soft);color:var(--orange-ink);box-shadow:0 0 0 2px var(--orange)}
+.ib.tour-hl{box-shadow:0 0 0 2px var(--orange)}
+@media (max-width:959px){dialog.tour{inset:auto 16px calc(84px + env(safe-area-inset-bottom)) 16px;width:auto;max-width:none}}
+@media print{dialog.tour{display:none}}
+/* Settings > Welcome tour */
+.tr-c{display:flex;flex-direction:column}
+.tr-c h2{margin-bottom:4px}
+.tr-s{list-style:none;margin:14px 0 18px;padding:0;flex:1}
+.tr-s li{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line2);font-size:14.5px}
+.tr-s .ic{width:18px;height:18px;color:var(--muted)}
+.tr-c .btn{align-self:flex-start}
+.trs>.panel{margin:0}
+/* Settings > To-do owners */
+.dty td{vertical-align:top}
+.dty td small{display:block;color:var(--muted);font-size:13px;margin-top:2px;max-width:34ch}
+.dty select{max-width:340px;width:100%}
+.dty .check{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13.5px;color:var(--ink2)}
+.dty-w{font-size:13.5px;color:var(--ink2);max-width:36ch}
+/* Flights > Put cadets in flights */
+.fm-n{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px;color:var(--ink2);font-size:14px}
+.fm-n b{color:var(--ink)}
+
+/* staff meeting: the segmented switch inside a slide's dark header */
+.mt-sh .seg{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
+.mt-sh .seg button{color:rgba(255,255,255,.75)}
+.mt-sh .seg button:hover{color:#fff;background:rgba(255,255,255,.12)}
+.mt-sh .seg button[aria-pressed="true"]{background:#fff;color:var(--night);box-shadow:none}

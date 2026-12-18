@@ -8,7 +8,7 @@ export const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
 });
 
 export const S = {
-  missing: {},       // tables the database doesn't have yet (SQL update not run)
+  missing: {},       // tables and functions the database doesn't have yet (SQL update not run)
   me: null,          // my profile row
   dets: [],          // detachments I can see
   det: "all",        // detachment filter for people who cover more than one
@@ -35,8 +35,10 @@ export async function loadMe() {
   if (!session) { S.me = null; return null; }
   const { data, error } = await sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
   if (error) throw error;
-  S.me = data || { id: session.user.id, username: session.user.email.split("@")[0], display_name: "New account", role: "pending" };
+  // Both reads must work before S.me is set, so a failed one doesn't leave a half-loaded account behind.
   const d = await sb.from("detachments").select("*").order("code");
+  if (d.error) throw d.error;
+  S.me = data || { id: session.user.id, username: session.user.email.split("@")[0], display_name: "New account", role: "pending" };
   S.dets = d.data || [];
   const saved = sessionStorage.getItem("tigerhq-det");
   S.det = S.me.all_detachments && S.dets.length > 1 ? (saved && (saved === "all" || S.dets.some((x) => String(x.id) === saved)) ? saved : "all") : String(S.me.detachment_id || (S.dets[0] && S.dets[0].id) || "all");
@@ -118,13 +120,20 @@ const optional = (name, order, flag = name) => () => selectAll(name, order).then
   if (e.code === "PGRST205" || e.code === "42P01" || e.message?.includes(`'public.${name}'`)) { S.missing[flag] = true; return []; }
   throw e;
 });
+// Rows from a database function. A failed call throws, so a page shows it couldn't load instead of an empty list;
+// a function added by a later SQL update gives an empty list (and S.missing[flag]) until that runs, like optional().
+export const rpcRows = (name, args, flag = name) => sb.rpc(name, args).then(({ data, error: e }) => {
+  if (!e) { S.missing[flag] = false; return data ?? []; }
+  if (e.code === "PGRST202" || e.code === "42883") { S.missing[flag] = true; return []; }
+  throw e;
+});
 
 const TABLES = {
   // Cadets without staff access get only their own row (without the staff notes on it).
-  cadets: () => (isStaff() ? selectAll("cadets", ["last_name", "first_name", "id"]) : sb.rpc("my_cadet_row").then((r) => (r.error ? [] : r.data))),
+  cadets: () => (isStaff() ? selectAll("cadets", ["last_name", "first_name", "id"]) : rpcRows("my_cadet_row")),
   // A cadet taking their flight's attendance gets the weeks and flights it covers, and those flights' roster.
-  duty: () => (isStaff() ? Promise.resolve([]) : sb.rpc("my_attendance_duty").then((r) => (r.error ? [] : r.data))),
-  duty_roster: () => sb.rpc("duty_roster").then((r) => (r.error ? [] : r.data)),
+  duty: () => (isStaff() ? Promise.resolve([]) : rpcRows("my_attendance_duty")),
+  duty_roster: () => rpcRows("duty_roster"),
   events: () => selectAll("events", ["event_date", "name", "id"]),
   attendance: () => selectAll("attendance", ["event_id", "cadet_id"]),
   pfa_tests: () => selectAll("pfa_tests", ["test_date", "name", "id"]),
@@ -175,7 +184,7 @@ function read(n) {
     if (e !== epoch) return;
     const current = inflight[n] === p;
     if (current || !S.t[n]) { S.t[n] = rows; S.at[n] = current ? Date.now() : 0; }
-  }).finally(() => { if (inflight[n] === p) delete inflight[n]; });
+  }, (x) => { if (x && typeof x === "object") x.table ??= n; throw x; }).finally(() => { if (inflight[n] === p) delete inflight[n]; });
   return p;
 }
 export const stale = (...names) => names.forEach((n) => { delete S.at[n]; delete inflight[n]; });
@@ -199,6 +208,8 @@ export function ok(res) {
   }
   return res.data;
 }
+// The database turned a request away because the sign-in has run out (or was ended somewhere else).
+export const authLost = (e) => /^PGRST30\d$/.test(e?.code || "") || /\bJWT\b/.test(e?.message || "");
 
 // ---------- per-detachment settings ----------
 export const DEFAULT_SETTINGS = {

@@ -4,6 +4,7 @@ import { pageHead, filterBar, applyFilter, wireFilter, nameCell, asTag, editDial
 import { ATT, ATT_ORDER, ATTENDED, attendanceStats, attKey, eventApplies, ladderAction, belowGoal } from "../lib/calc.js";
 import { icon } from "../lib/icons.js";
 import { dutyEvents, dutyCadets, dutyName, dutyNameOf } from "../lib/duties.js";
+import { setMark, checkIn, clearMark, markPresent, saveNote } from "../services/attendance.js";
 
 // termRef: a date inside the semester being viewed; asOf: the ladder's date (null for both = today, whatever day that is now)
 let tab = "events", asOf = null, termRef = null;
@@ -176,6 +177,9 @@ async function eventDialog(ev) {
 
 // ---------------------------------------------------------------- take attendance
 const fst = { q: "", as: "", tier: "", school: "" };
+const filtered = () => !!(fst.q.trim() || fst.as || fst.tier || fst.school);
+// A bulk change this big asks first, saying how many marks it writes.
+const ASK_AT = 10;
 function eventView(el, id) {
   const ev = T("events").find((e) => e.id === id);
   if (!ev) { el.innerHTML = `<div class="panel empty">That event was not found. <a href="#/attendance">Back to attendance</a></div>`; return; }
@@ -184,9 +188,13 @@ function eventView(el, id) {
     const base = applicable(ev).filter((c) => c.status === "active" || A[ev.id + "|" + c.id]);
     const list = applyFilter(base, fst).sort(by((c) => (c.school || "~") + "|" + c.last_name));
     const counts = {}; base.forEach((c) => { const a = A[ev.id + "|" + c.id]; const k = a ? a.status : "unmarked"; counts[k] = (counts[k] || 0) + 1; });
+    // The bulk button acts on the cadets shown, so it says how many, and whether a filter hides others.
+    const fl = filtered(), todo = list.filter((c) => !A[ev.id + "|" + c.id]), n = todo.length, hidden = base.length - list.length;
+    const allLabel = !n ? (fl ? "Everyone shown is marked" : "Everyone is marked") : fl ? `Mark the ${plural(n, "unmarked cadet")} shown Present` : n === 1 ? "Mark the 1 unmarked cadet Present" : `Mark all ${n} unmarked cadets Present`;
     el.innerHTML = `<div class="ph"><div><h1>${esc(ev.name)}</h1><p>${esc(ev.kind)} on ${esc(fmtDayY(ev.event_date))}${multiDet() ? " · " + esc(detName(ev.detachment_id)) : ""}${isStaff() ? "" : " · " + esc(dutyNameOf(ev))}. Tap a status to save it right away.</p></div><div class="toolbar" style="margin:0"><a class="btn" href="#/attendance">${icon("back")}Attendance</a><a class="btn" href="#/attendance/event/${ev.id}?mode=checkin">Check-in mode</a></div></div>
       <div class="facts">${["unmarked", ...ATT_ORDER].filter((k) => counts[k]).map((k) => `<div class="fact${k === "unexcused" ? " bad" : ""}"><div class="v">${counts[k]}</div><div class="l">${k === "unmarked" ? "Not marked yet" : `<i class="sw ${ATT[k].cls}"></i>${ATT[k].label}`}</div></div>`).join("")}</div>
-      ${filterBar(base, fst, `<span class="sp"></span><button class="btn" id="allP">Mark everyone not marked as Present</button>`)}
+      ${filterBar(base, fst, `<span class="sp"></span><button class="btn" id="allP"${n ? "" : " disabled"}>${esc(allLabel)}</button>`)}
+      ${fl ? `<p class="mut small" id="fshow">Showing ${list.length} of ${base.length} · <button type="button" class="linkbtn" id="fclr">Clear filters</button></p>` : ""}
       <div class="panel tablewrap"><table class="t"><thead><tr><th>Cadet</th><th>AS</th><th>School</th><th>Status</th><th>Note</th></tr></thead><tbody>
       ${list.map((c) => { const a = A[ev.id + "|" + c.id]; return `<tr><td>${nameCell(c)}</td><td>${asTag(c)}</td><td>${esc(c.school || "")}</td>
         <td><div class="stat-row" role="group" aria-label="Status for ${esc(c.last_name)}">${ATT_ORDER.map((k) => `<button type="button" data-c="${c.id}" data-s="${k}" aria-pressed="${a && a.status === k}" class="${a && a.status === k ? ATT[k].cls : ""}" title="${ATT[k].label}">${ATT[k].short}</button>`).join("")}${a ? `<button type="button" data-c="${c.id}" data-s="" title="Clear" aria-label="Clear">${icon("x")}</button>` : ""}</div></td>
@@ -196,25 +204,20 @@ function eventView(el, id) {
     wireFilter(el, fst, draw);
     el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = async () => {
       const cid = b.dataset.c, s = b.dataset.s;
-      try {
-        if (!s) ok(await sb.from("attendance").delete().eq("event_id", ev.id).eq("cadet_id", cid));
-        else ok(await sb.from("attendance").upsert({ event_id: ev.id, cadet_id: cid, status: s, updated_by: S.me.id }, { onConflict: "event_id,cadet_id" }));
-        patchLocal(ev.id, cid, s ? { status: s } : null);
-        draw();
-      } catch (e) { toast(e.message, "err"); }
+      try { await setMark(ev.id, cid, s); draw(); } catch (e) { toast(e.message, "err"); }
     }));
     el.querySelectorAll("[data-note]").forEach((inp) => inp.addEventListener("change", async () => {
-      try { ok(await sb.from("attendance").update({ note: inp.value.trim() || null }).eq("event_id", ev.id).eq("cadet_id", inp.dataset.note)); patchLocal(ev.id, inp.dataset.note, { note: inp.value.trim() || null }); toast("Note saved."); }
+      try { await saveNote(ev.id, inp.dataset.note, inp.value); toast("Note saved."); }
       catch (e) { toast(e.message, "err"); }
     }));
+    el.querySelector("#fclr")?.addEventListener("click", () => { fst.q = fst.as = fst.tier = fst.school = ""; draw(); });
     el.querySelector("#allP").onclick = async () => {
-      const todo = list.filter((c) => !A[ev.id + "|" + c.id]);
-      if (!todo.length) return toast("Everyone shown is already marked.");
-      try {
-        ok(await sb.from("attendance").upsert(todo.map((c) => ({ event_id: ev.id, cadet_id: c.id, status: "present", updated_by: S.me.id })), { onConflict: "event_id,cadet_id" }));
-        todo.forEach((c) => patchLocal(ev.id, c.id, { status: "present" }));
-        toast(`${plural(todo.length, "cadet")} marked present.`); draw();
-      } catch (e) { toast(e.message, "err"); }
+      if (!n) return toast("Everyone shown is already marked.");
+      // Asked with a plain (not red) button: nothing is deleted.
+      if (n >= ASK_AT && !(await editDialog(`Mark ${plural(n, "cadet")} Present?`,
+        `<p>This saves ${plural(n, "attendance mark")} for ${esc(ev.name)}.${fl ? ` The list is filtered, so only cadets shown are marked: ${plural(hidden, "cadet")} hidden by the filters ${hidden === 1 ? "isn't" : "aren't"} changed.` : " That's everyone not marked yet."}</p>`, async () => {}, { okText: "Mark Present" }))) return;
+      try { await markPresent(ev.id, todo.map((c) => c.id)); toast(`${plural(n, "cadet")} marked present.`); draw(); }
+      catch (e) { toast(e.message, "err"); }
     };
   };
   draw();
@@ -243,22 +246,15 @@ function checkinView(el, id) {
     el.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { cst.show = b.dataset.show; draw(); }));
     el.querySelectorAll("[data-ci]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
-      try { ok(await sb.from("attendance").upsert({ event_id: ev.id, cadet_id: b.dataset.ci, status: "present", updated_by: S.me.id }, { onConflict: "event_id,cadet_id" })); patchLocal(ev.id, b.dataset.ci, { status: "present" }); draw(); }
+      try { await checkIn(ev.id, b.dataset.ci); draw(); }
       catch (e) { toast(e.message, "err"); b.disabled = false; }
     }));
     el.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = async () => {
-      try { ok(await sb.from("attendance").delete().eq("event_id", ev.id).eq("cadet_id", b.dataset.undo)); patchLocal(ev.id, b.dataset.undo, null); draw(); }
+      try { await clearMark(ev.id, b.dataset.undo); draw(); }
       catch (e) { toast(e.message, "err"); }
     }));
   };
   draw();
-}
-function patchLocal(eid, cid, patch) {
-  const rows = S.t.attendance;
-  const i = rows.findIndex((a) => a.event_id === eid && a.cadet_id === cid);
-  if (!patch) { if (i >= 0) rows.splice(i, 1); return; }
-  if (i >= 0) Object.assign(rows[i], patch);
-  else rows.push({ event_id: eid, cadet_id: cid, note: null, ...patch });
 }
 
 // ---------------------------------------------------------------- tracker matrix

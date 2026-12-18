@@ -192,11 +192,16 @@ export function rng(seed) {
 }
 
 // ---------- misc UI ----------
-let toastTimer;
+let toastTimer, toastShow;
 export function toast(msg, kind = "", ms = 0) {
-  const t = document.getElementById("toast");
-  t.textContent = msg; t.className = "toast " + kind; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms || (kind === "err" ? 6000 : 2600));
+  const t = document.getElementById("toast"), err = kind === "err";
+  // Errors interrupt a screen reader (role=alert); other notes wait their turn. The box is shown empty (and
+  // visually hidden) first and the words go in a moment later, so a screen reader reads every message, the
+  // same one again included.
+  t.setAttribute("role", err ? "alert" : "status"); t.setAttribute("aria-live", err ? "assertive" : "polite");
+  t.textContent = ""; t.className = "toast sr"; t.hidden = false;
+  clearTimeout(toastShow); toastShow = setTimeout(() => { t.textContent = msg; t.className = "toast " + kind; }, 60);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms || (err ? 6000 : 2600));
 }
 export function download(name, data, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type: type || "text/plain" });

@@ -1,0 +1,13 @@
+/* Resources: the link and file cards. */
+/* ===== resources ===== */
+.res-cat{margin-bottom:26px}
+.res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.res{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;transition:border-color .15s}
+.res:hover{border-color:var(--line-strong)}
+.res-a{display:flex;flex-direction:column;gap:4px;padding:14px 16px 12px;text-decoration:none;flex:1}
+.res-k{font:600 12px var(--sans);color:var(--muted)}
+.res-a b{font:650 16px/1.3 var(--sans)}
+.res-n{color:var(--ink2);font-size:13.5px}
+.res-h{font:500 12px var(--sans);color:var(--muted);margin-top:auto;padding-top:6px}
+.res-s{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px 12px;border-top:1px solid var(--line2)}
+.res-s .sp{flex:1}

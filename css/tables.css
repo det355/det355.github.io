@@ -1,0 +1,30 @@
+/* Tables, tags and pills. */
+/* ---------- tables, tags ---------- */
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{font:600 13px/1.3 var(--sans);color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:bottom}
+table.t th.num,table.t td.num{text-align:right}
+table.t td{padding:9px 10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+table.t tbody tr{transition:background .1s}
+table.t tbody tr:hover{background:var(--hl)}
+table.t tr[data-href]{cursor:pointer}
+table.t th.sortable{cursor:pointer;user-select:none}
+table.t th.sortable:hover{color:var(--ink)}
+td.rk{font:700 22px/1 var(--sans);font-stretch:88%;color:var(--ink);text-align:right;width:56px}
+tr.sep td{background:var(--surface-2);padding:12px 10px 8px;font-size:13px;color:var(--ink2)}
+tr.sep td b{font:650 16px/1 var(--sans);color:var(--ink);margin-right:10px}
+.nm b{font-weight:600}
+.nm span{color:var(--muted);margin-left:5px}
+.tag{display:inline-block;font:600 12px/1.5 var(--sans);padding:1px 7px;border-radius:var(--r-sm);background:var(--line2);color:var(--ink2);white-space:nowrap;vertical-align:1px}
+.tag.as,.tag.aud-t,.tag.rff{background:transparent;border:1px solid var(--line-strong);color:var(--ink2);padding:0 6px}
+.tag.poc{background:var(--night);color:#fff}
+.tag.warn{background:var(--yellow-soft);color:var(--yellow)}
+.tag.bad{background:var(--red-soft);color:var(--red)}
+.tag.good{background:var(--green-soft);color:var(--green)}
+.tag.away,.tag.blue{background:var(--blue-soft);color:var(--navy-ink)}
+.tag.rev{background:#ECE4F7;color:#55308F}
+.tag.hot{background:var(--orange-soft);color:var(--orange-ink)}
+@media (prefers-color-scheme:dark){.tag.rev{background:#2A2142;color:#C3A8F5}}
+.pill{display:inline-block;font:600 12.5px/1 var(--sans);padding:5px 8px;border-radius:var(--r-sm);white-space:nowrap;background:var(--line2);color:var(--ink2)}
+.pill.bad{background:var(--red-soft);color:var(--red)}
+.pill.top{background:var(--night);color:#fff}
+.pill.good{background:var(--green-soft);color:var(--green)}

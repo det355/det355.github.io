@@ -1,0 +1,40 @@
+/* Controls: buttons, link buttons, segmented switches, text inputs, selects, checkboxes, and form layout. */
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line-strong);background:var(--surface);border-radius:var(--r);padding:7px 14px;font:600 14px/1.25 var(--sans);color:var(--ink);text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.btn:hover{background:var(--hl);border-color:var(--ink2)}
+.btn .ic{width:17px;height:17px}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:var(--on-orange)}
+.btn.primary:hover{background:color-mix(in srgb,var(--orange) 86%,#000);border-color:color-mix(in srgb,var(--orange) 86%,#000)}
+@media (prefers-color-scheme:dark){.btn.primary:hover{background:color-mix(in srgb,var(--orange) 85%,#fff);border-color:color-mix(in srgb,var(--orange) 85%,#fff)}}
+.btn.danger{color:var(--red)}
+.btn.danger:hover{border-color:var(--red);background:var(--red-soft)}
+.btn.small{padding:4px 10px;font-size:13px}
+.btn.ghost{border-color:transparent;background:none}
+.btn.ghost:hover{background:var(--hl)}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.btn.busy{cursor:progress;opacity:.7}
+.linkbtn{background:none;border:0;padding:0;color:var(--navy-ink);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+.linkbtn:hover{text-decoration-color:var(--orange)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r)}
+.seg button{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;padding:5px 11px;border-radius:var(--r-sm);font:550 13.5px/1.25 var(--sans);color:var(--ink2);cursor:pointer;transition:background .15s,color .15s}
+.seg button .ic{width:16px;height:16px}
+.seg button:hover{color:var(--ink);background:var(--hl)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:650;box-shadow:0 1px 2px rgba(28,31,23,.14),0 0 0 1px var(--line)}
+.seg button:disabled{opacity:.45;cursor:default}
+input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],input[type=search],input[type=email],input[type=url],select,textarea{background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r);padding:7px 10px;min-width:0;color:var(--ink);transition:border-color .15s}
+input:hover,select:hover,textarea:hover{border-color:var(--ink2)}
+input:focus,select:focus,textarea:focus{border-color:var(--orange);outline:1px solid var(--orange);outline-offset:0}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+input:disabled,select:disabled,textarea:disabled{opacity:.6;cursor:not-allowed}
+textarea{width:100%;min-height:70px;resize:vertical;line-height:1.5}
+input[type=search]{padding-left:34px;width:240px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2362665A' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E") no-repeat 11px center}
+input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--orange)}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+label.f input,label.f select,label.f textarea{font:400 15px/1.4 var(--sans);color:var(--ink)}
+label.f>span.mut{display:contents}
+label.f[hidden]{display:none}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px 16px;margin-bottom:14px}
+.form .wide{grid-column:1/-1}
+.check{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.lbl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.err{color:var(--red);font-size:14px;font-weight:500}

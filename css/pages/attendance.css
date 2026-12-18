@@ -1,0 +1,46 @@
+/* Pages start here. Attendance: status and rating colors (used everywhere), the status buttons, and the attendance matrix. */
+/* ================================================================ pages */
+/* attendance + rating colors */
+/* attendance status colors: one hue per status, same everywhere (buttons, tracker, legend) */
+.a-p{background:#CFEBD8;color:#125A33}
+.a-l{background:#E8EDC6;color:#4A5A0E}
+.a-alt{background:#D3E3F9;color:#174A8F}
+.a-mu{background:#E6DCF6;color:#55308F}
+.a-e{background:#FCE7A6;color:#6B4800}
+.a-u{background:#C8102E;color:#fff}
+.a-pe{background:#FFD9BF;color:#9A3E08}
+.a-nr{background:repeating-linear-gradient(-45deg,var(--line2) 0 3px,transparent 3px 6px);color:var(--muted)}
+.a-none{background:transparent;color:var(--muted)}
+.r-g{background:var(--green-soft);color:var(--green)}
+.r-y{background:var(--yellow-soft);color:var(--yellow)}
+.r-r{background:var(--red);color:#fff}
+.r-n{background:var(--line2);color:var(--muted)}
+.chip{display:inline-block;min-width:34px;text-align:center;border-radius:var(--r-sm);padding:3px 6px;font:600 12px/1.3 var(--sans)}
+.stat-row{display:flex;flex-wrap:wrap;gap:5px}
+.stat-row button{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:6px 9px;font:600 12px var(--sans);cursor:pointer;color:var(--ink2);min-width:44px}
+.stat-row button:hover{border-color:var(--ink2)}
+.stat-row button[data-s="present"]{--sc:#23874E;--sf:#fff}
+.stat-row button[data-s="late"]{--sc:#5E8A2C;--sf:#fff}
+.stat-row button[data-s="alt_pt"]{--sc:#2E6FC4;--sf:#fff}
+.stat-row button[data-s="made_up"]{--sc:#7048B8;--sf:#fff}
+.stat-row button[data-s="excused"]{--sc:#E2A400;--sf:#1D1400}
+.stat-row button[data-s="unexcused"]{--sc:#C8102E;--sf:#fff}
+.stat-row button[data-s="pending"]{--sc:#EE6A1F;--sf:#fff}
+.stat-row button[data-s="not_required"]{--sc:#788398;--sf:#fff}
+.stat-row button[data-s]:not([data-s=""]){color:var(--ink)}
+.stat-row button[data-s]:not([data-s=""])::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sc);margin-right:6px;vertical-align:1px}
+.stat-row button[aria-pressed="true"][data-s]{background:var(--sc);color:var(--sf);border-color:var(--sc)}
+.stat-row button[aria-pressed="true"][data-s]::before{background:currentColor}
+.stat-row:has(button[aria-pressed="true"]) button[aria-pressed="false"]{opacity:.55}
+.stat-row:has(button[aria-pressed="true"]) button[aria-pressed="false"]:hover{opacity:1}
+.sw{display:inline-block;width:10px;height:10px;border-radius:var(--r-sm);margin-right:6px;vertical-align:-1px}
+.tag.away{background:var(--blue-soft);color:var(--navy-ink)}
+label.f[hidden]{display:none}
+table.matrix{border-collapse:separate;border-spacing:0;font-size:12.5px}
+table.matrix th{font:500 12px var(--sans);color:var(--muted);padding:4px 3px;white-space:nowrap;position:sticky;top:0;background:var(--surface);z-index:1}
+table.matrix th.ev{writing-mode:vertical-rl;transform:rotate(180deg);height:100px;text-align:left}
+table.matrix td{padding:2px;text-align:center;border-bottom:1px solid var(--line2)}
+table.matrix td.nm{text-align:left;white-space:nowrap;padding:4px 10px 4px 0;position:sticky;left:0;background:var(--surface);font-weight:600}
+table.matrix td .chip{min-width:30px;padding:3px 2px;font-size:12px}
+table.matrix tr.grp td{background:var(--surface);font:700 13px/1 var(--sans);font-stretch:90%;color:var(--ink);text-align:left;padding:14px 6px 6px;border-bottom:1px solid var(--line-strong)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink2);align-items:center;margin:4px 0 12px}

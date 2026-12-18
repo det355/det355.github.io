@@ -1,0 +1,21 @@
+/* Icon sizes inside older page parts, and meeting deck touch-ups. */
+/* ================================================================ icons inside older page parts */
+.ic.sep{width:14px;height:14px;color:var(--muted);margin:0 4px;vertical-align:-2px}
+.ppk-c button .ic{width:13px;height:13px;vertical-align:-2px}
+.chip .ic{width:13px;height:13px;vertical-align:-2px}
+.rd-m .ic{width:11px;height:11px;vertical-align:-1px;stroke-width:2.4}
+.ee-a button{display:inline-grid;place-items:center}
+.ee-a button .ic,.rt-b .btn .ic{width:15px;height:15px}
+.mt-x .ic,.ocp-x .ic{width:20px;height:20px;vertical-align:middle}
+.res-h .ic{width:13px;height:13px;margin-left:4px;vertical-align:-2px}
+.wt-doc .ic,.tg-link .btn .ic{width:15px;height:15px;margin-left:3px;vertical-align:-3px}
+.linkbtn .ic{width:16px;height:16px;margin-right:3px;vertical-align:-3px}
+.pf-step a{display:inline-flex;align-items:center;gap:3px}
+.pf-step .ic{width:15px;height:15px}
+/* meeting deck: the overview cards lost their section numbers, and the small line sits under each title */
+.mt-pg button,.mt-drn button{display:inline-grid;place-items:center}
+.mt-pg button .ic{width:1.1em;height:1.1em}
+.mt-drn button .ic{width:16px;height:16px}
+.mt-ac{grid-template-columns:minmax(0,1fr)}
+.mt-big+.mt-kick{margin:-.45em 0 1em}
+.mt-eb{font:500 13px/1.4 var(--sans);color:var(--muted);margin:0 0 8px}
