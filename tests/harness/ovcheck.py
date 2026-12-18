@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Staff Overview and To-do checks: the overview has no personal to-do, its figures match the attendance formula,
+"""Staff Overview, To-do and Posts & tracker checks: the overview has no personal to-do, its figures match the attendance formula,
 weeks to come say "Not yet recorded" instead of 0, the schedule doesn't repeat events, inspections stay within what
 the account may see, rows link to the existing pages; To-do keeps its actions, folds "Take attendance" into one row,
 lists rankings to submit, and the badge doesn't move.
@@ -147,6 +147,61 @@ try:
     ph.go("poc", "todo"); ph.settle()
     check(ph.js("document.documentElement.scrollWidth <= innerWidth + 1"), "todo phone: no sideways scrolling")
     problems(ph, "todo phone")
+
+    # ---- Posts & tracker (staff)
+    pg.go("poc", "tasks"); st = pg.settle()
+    check(st.get("h1") == "Posts & tracker", "posts: titled Posts & tracker", st.get("h1"))
+    tabs = J(pg, "[...document.querySelectorAll('[data-tab]')].map(b=>b.textContent)")
+    check(tabs == ["All posts", "Suspense tracker", "Staff to-do"], "posts: staff keep All posts, Suspense tracker and Staff to-do", tabs)
+    sub_posts = text(pg, ".ph p")
+    n_rows = pg.js("document.querySelectorAll('.pl-r').length")
+    check(n_rows == 6, "posts: every post listed", n_rows)
+    check("What's aimed at you is on My to-do" in sub_posts, "posts: says personal work is on My to-do", sub_posts)
+    done = J(pg, "[...document.querySelectorAll('[data-trk]')].map(b=>b.textContent)")
+    check(done and all(" of " in d and d.endswith("done") for d in done), "posts: suspenses show how many are done", done)
+    check(pg.js("document.querySelectorAll('.pl-r [data-ed]').length") == 6 and pg.js("document.querySelectorAll('.pl-r [data-del]').length") == 6, "posts: Edit and Delete on each")
+    pg.js("[...document.querySelectorAll('[data-k]')].find(b=>b.dataset.k==='suspense').click()"); time.sleep(0.3)
+    check(pg.js("document.querySelectorAll('.pl-r').length") == 3, "posts: the Suspenses filter shows the three suspenses")
+    pg.js("document.querySelector('.pl-r [data-del]').click()"); time.sleep(0.4)
+    check(pg.js("!!document.querySelector('dialog[open]')"), "posts: Delete asks first")
+    pg.js("document.querySelector('dialog[open] [value=cancel], dialog[open] button:not(.danger):not(.primary)')?.click()"); time.sleep(0.3)
+    check(not [q for q in J(pg, "window.__qd||[]") if q.get("op") == "delete"], "posts: cancelling the delete deletes nothing")
+    pg.js("document.querySelector('[data-trk]').click()"); time.sleep(0.5)
+    check(pg.js("document.querySelector('[data-tab=tracker]').getAttribute('aria-pressed')") == "true", "posts: a done count opens the tracker")
+    check(text(pg, ".ph p") != sub_posts, "posts: each tab says what it's for")
+    heads = J(pg, "[...document.querySelectorAll('th.tr-h')].map(h=>h.innerText)")
+    check(len(heads) == 3 and all(" of " in h for h in heads), "tracker: a column per suspense, with its title and how many are done", heads)
+    before = pg.js("document.querySelectorAll('.tr-m tbody tr').length")
+    pg.js("document.querySelector('#left').click()"); time.sleep(0.4)
+    after = pg.js("document.querySelectorAll('.tr-m tbody tr').length")
+    check(0 < after < before, "tracker: Only people with something left narrows the rows", [before, after])
+    check(pg.js("!!document.querySelector('[data-export]')"), "tracker: download kept")
+    pg.js("document.querySelector('button[data-t][data-on=\"1\"]').click()"); time.sleep(0.5)
+    check([q for q in J(pg, "window.__qd||[]") if q.get("table") == "task_done" and q.get("op") in ("insert", "upsert")], "tracker: clicking a box checks it off for that person")
+    problems(pg, "tracker")
+    pg.js("document.querySelector('[data-tab=todo]').click()"); time.sleep(0.5)
+    check(pg.js("document.querySelectorAll('#tb .tk input[data-done]').length") >= 1 and "Owner" in text(pg, "#tb"), "staff to-do: rows with a checkbox and owner")
+    pg.js("document.querySelector('#tb input[data-done]').click()"); time.sleep(0.5)
+    check([q for q in J(pg, "window.__qd||[]") if q.get("table") == "task_done" and q.get("op") in ("insert", "upsert")], "staff to-do: checking one off saves it")
+    problems(pg, "staff to-do")
+
+    # older posts fold away
+    pg.js("""(async () => { const D = await import('./js/lib/data.js');
+      D.S.t.tasks.push({ id: 'old-test', detachment_id: 1, kind: 'suspense', title: 'Old form', due: '2026-10-01', audience: ['all'], created_at: '2026-09-20T12:00:00Z', created_by: null });
+      document.querySelector('[data-tab=posts]').click(); })()"""); time.sleep(0.6)
+    check("Include older posts (1)" in text(pg, "#tb") and "Old form" not in text(pg, "#tb"), "posts: a post due months ago is folded away, with a count")
+    pg.js("document.querySelector('#pold').click()"); time.sleep(0.4)
+    check("Old form" in text(pg, "#tb"), "posts: Include older posts shows it")
+
+    # ---- GMC: My posts
+    pg.go("gmc", "tasks"); st = pg.settle()
+    check(st.get("h1") == "My posts" and not pg.js("document.querySelector('[data-tab]')"), "my posts: GMC see My posts, no staff tabs", st.get("h1"))
+    problems(pg, "my posts")
+
+    for tabsel in ("posts", "todo"):
+        ph.go("poc", "tasks"); ph.settle()
+        ph.js(f"document.querySelector('[data-tab={tabsel}]').click()"); time.sleep(0.4)
+        check(ph.js("document.documentElement.scrollWidth <= innerWidth + 1"), f"posts phone ({tabsel}): no sideways scrolling")
 finally:
     ch.close()
 print(f"flagged: {bad}")

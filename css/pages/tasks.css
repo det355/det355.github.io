@@ -44,3 +44,16 @@ label.aud.dim{opacity:.45}
 .audp details{margin-top:4px}
 .audp details summary{font-size:13px}
 .reach{margin:8px 0 0}
+/* Posts & tracker: post rows (the To-do row, with a done count and Edit/Delete), and the tracker's column heads */
+.pl-a{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;padding-top:1px}
+.pl-s{margin-right:8px;font-size:13.5px;white-space:nowrap}
+.pl-for{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+.tk.pl-r .tk-i{margin-top:1px}
+.tr-m th.tr-h{width:118px;min-width:118px;max-width:118px;white-space:normal;vertical-align:bottom;text-align:center;padding:4px 6px 8px;line-height:1.25}
+.tr-m th.tr-h span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);font-weight:600}
+.tr-m th.tr-h small{display:block;margin-top:3px;color:var(--muted);font-weight:500;font-size:11.5px}
+.tr-m .chip.a-u,.tr-leg .chip.a-u{background:var(--red-soft);color:var(--red);border:1px solid color-mix(in srgb,var(--red) 40%,var(--line))}
+@media (max-width:600px){
+  .tk.pl-r,.tks .tk:has(.pl-a){grid-template-columns:28px minmax(0,1fr)}
+  .pl-a{grid-column:2;justify-content:flex-start}
+}

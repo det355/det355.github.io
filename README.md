@@ -773,12 +773,11 @@ Each signature shows the signer's name and the time they signed, like a digital 
 
 ### Posts and the suspense tracker
 
-For staff, the second tab on **To-do** is **Posts & tracker**:
+For staff, the second tab on **To-do** is **Posts & tracker**. It's for running posts, not for your own work: what's aimed at you is on **My to-do**.
 
-- **Suspense tracker.** Every suspense across the top, every cadet down the side, and who has checked it off. Use it to chase people before a due date.
-- **Staff to-do.** Shared to-do items for the staff. When you post a *To-do*, pick its owner: a directorate or a person. Anyone in it can check it off. For work that someone has to hand in and that needs approving, use a [tasking](#giving-out-a-tasking) instead.
-
-**All posts** shows every post, including other people's, so staff can tidy up old ones.
+- **All posts.** Every suspense, announcement and staff to-do for the detachment, including other people's, so staff can tidy up. Filter by type at the top. Each suspense shows how many of its people are done (*7 of 50 done*); click that to open the tracker. **Edit** and **Delete** are on each one; Delete asks first. Posts due more than three weeks ago fold away under **Include older posts**.
+- **Suspense tracker.** A column for each suspense (with its due date and how many are done), everyone it's for down the side, and who has checked it off. **Only people with something left** narrows it to who to chase. Click a box to check it off for someone, or undo it. **Download** saves the grid.
+- **Staff to-do.** Shared to-do items for the staff, with a checkbox, priority, due date and owner. When you post a *To-do*, pick its owner: a directorate or a person. Anyone in it can check it off, once, for everyone. For work that someone has to hand in and that needs approving, use a [tasking](#giving-out-a-tasking) instead.
 
 ### Flight commanders
 

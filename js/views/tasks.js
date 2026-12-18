@@ -7,7 +7,7 @@ import { pageHead, editDialog, confirmDialog, exportRows, exportButtons } from "
 import { KIND, isDone, setDone, dueTag, audTags, audiencePicker, wireAudience, readAud, reachOf, accountsWithTokens, portalSetup, linkify, safeUrl } from "../lib/portal.js";
 import { icon } from "../lib/icons.js";
 
-let tab = "posts", showOld = false, trFilter = "", todoAll = false;
+let tab = "posts", showOld = false, trFilter = "", trLeft = false, todoAll = false, postKind = "", postOld = false;
 
 export async function render(el) {
   await need("tasks", "task_done", "det_settings", "cadets", ...(isStaff() ? ["profiles"] : []));
@@ -15,7 +15,12 @@ export async function render(el) {
   const det = defaultDet();
   const tabs = isStaff() ? [["posts", "All posts"], ["tracker", "Suspense tracker"], ["todo", "Staff to-do"]] : [["posts", "My posts"]];
   if (!tabs.some(([k]) => k === tab)) tab = "posts";
-  el.innerHTML = pageHead(isStaff() ? "Posts & tracker" : "My posts", isStaff() ? "Suspenses, announcements and the staff to-do list. Cadets see only what's aimed at them." : "Suspenses and announcements you've posted. What's aimed at you is on My to-do.",
+  // What each tab is for. Posts here are administration; your own work is on My to-do.
+  const sub = !isStaff() ? "Suspenses and announcements you've posted. What's aimed at you is on My to-do."
+    : { posts: "Every suspense, announcement and staff to-do posted for the detachment. What's aimed at you is on My to-do.",
+      tracker: "Who has checked off each suspense. Click a box to check it off for someone, or to undo it.",
+      todo: "Shared staff items, each owned by a directorate or a person. Anyone in it can check one off, once, for everyone." }[tab];
+  el.innerHTML = pageHead(isStaff() ? "Posts & tracker" : "My posts", sub,
     `${tabs.length > 1 ? `<span class="seg" role="group" aria-label="Show">${tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</span>` : ""}<button class="btn primary" id="new">New post</button>`) + `<div id="tb"></div>`;
   el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(el); }));
   el.querySelector("#new")?.addEventListener("click", async () => { if (await postDialog(det, null, tab === "todo" ? "todo" : "suspense")) render(el); });
@@ -23,20 +28,36 @@ export async function render(el) {
   ({ posts, tracker, todo })[tab](tb, det, () => render(el));
 }
 
-// ---------- all posts (staff) ----------
+// ---------- all posts (staff), or my posts ----------
+const KIND_IC = { suspense: "check", announcement: "megaphone", todo: "clip" };
+const KIND_PL = { suspense: "Suspenses", announcement: "Announcements", todo: "Staff to-dos" };
 function posts(el, det, redraw) {
-  const staff = isStaff();
-  const list = T("tasks").filter((t) => t.detachment_id === det && (staff || t.created_by === S.me.id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const staff = isStaff(), now = today();
+  const mine = T("tasks").filter((t) => t.detachment_id === det && (staff || t.created_by === S.me.id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // Older posts (due more than three weeks ago, or an undated announcement that old) fold away unless asked for.
+  const old = (t) => (t.due ? t.due < addDays(now, -21) : t.kind === "announcement" && t.created_at.slice(0, 10) < addDays(now, -21));
+  const shown = mine.filter((t) => postOld || !old(t)), hidden = mine.length - shown.length;
+  const kinds = Object.keys(KIND).filter((k) => shown.some((t) => t.kind === k));
+  if (postKind && !kinds.includes(postKind)) postKind = "";
+  const list = shown.filter((t) => !postKind || t.kind === postKind);
   // Every account's groups, worked out once for the whole list.
   const accs = staff ? accountsWithTokens(det) : [];
-  el.innerHTML = list.length ? `<div class="panel tablewrap"><table class="t"><thead><tr><th>Type</th><th>Title</th><th>Due</th><th>For</th>${staff ? `<th class="num">Done</th>` : ""}<th></th></tr></thead><tbody>
-    ${list.map((t) => {
-      const reach = t.kind === "suspense" ? accs.filter((x) => aimedAt(t.audience, x.toks)) : [], n = reach.filter((x) => isDone(t, x.p.id)).length;
-      return `<tr><td><span class="tag${t.kind === "announcement" ? " away" : t.kind === "todo" ? " poc" : ""}">${KIND[t.kind]}</span></td><td><b>${esc(t.title)}</b>${t.author_name ? `<div class="mut small">${esc(t.author_name)} · ${esc(fmtDay(t.created_at))}</div>` : ""}</td>
-        <td class="nowrap">${t.due ? dueTag(t, t.kind === "todo" && isDone(t)) : ""}</td><td>${audTags(t.audience)}</td>
-        ${staff ? `<td class="num nowrap">${t.kind === "suspense" ? `${n} / ${reach.length}` : t.kind === "todo" ? (isDone(t) ? '<span class="tag good">Done</span>' : "") : ""}</td>` : ""}
-        <td class="num nowrap"><button class="btn small" data-ed="${t.id}">Edit</button> <button class="btn small danger" data-del="${t.id}">Delete</button></td></tr>`;
-    }).join("")}</tbody></table></div>` : `<div class="panel empty">${staff ? "Nothing posted yet." : "You haven't posted anything."} Click <b>New post</b> to send a suspense or an announcement.</div>`;
+  const row = (t) => {
+    const reach = staff && t.kind === "suspense" ? accs.filter((x) => aimedAt(t.audience, x.toks)) : [], n = reach.filter((x) => isDone(t, x.p.id)).length;
+    const stat = t.kind === "suspense" && staff ? `<button type="button" class="linkbtn" data-trk title="Open the suspense tracker">${n} of ${reach.length} done</button>`
+      : t.kind === "todo" ? (isDone(t) ? '<span class="tag good">Done</span>' : '<span class="mut">Open</span>') : "";
+    return `<div class="tk pl-r${t.kind === "todo" && isDone(t) ? " done" : ""}"><span class="tk-i" aria-hidden="true">${icon(KIND_IC[t.kind])}</span>
+      <div class="tk-b"><div class="tk-t"><b>${esc(t.title)}</b> ${t.due ? dueTag(t, t.kind === "todo" && isDone(t)) : ""}</div>
+        <div class="tk-m"><span>${KIND[t.kind]}</span>${t.author_name ? `<span>${esc(t.author_name)} · ${esc(fmtDay(t.created_at))}</span>` : ""}<span class="pl-for">${t.kind === "todo" ? "Owner" : "For"} ${audTags(t.audience)}</span></div></div>
+      <div class="pl-a">${stat ? `<span class="pl-s">${stat}</span>` : ""}<button class="btn small" data-ed="${t.id}">Edit</button><button class="btn small danger" data-del="${t.id}">Delete</button></div></div>`;
+  };
+  el.innerHTML = mine.length ? `<div class="toolbar">${kinds.length > 1 ? `<span class="seg" role="group" aria-label="Type"><button data-k="" aria-pressed="${!postKind}">All <span class="cnt">${shown.length}</span></button>${kinds.map((k) => `<button data-k="${k}" aria-pressed="${postKind === k}">${KIND_PL[k]} <span class="cnt">${shown.filter((t) => t.kind === k).length}</span></button>`).join("")}</span>` : ""}
+      <span class="sp"></span>${hidden || postOld ? `<label class="check"><input type="checkbox" id="pold"${postOld ? " checked" : ""}> Include older posts${hidden ? ` (${hidden})` : ""}</label>` : ""}</div>
+    ${list.length ? `<div class="panel"><div class="tks">${list.map(row).join("")}</div></div>` : `<div class="panel empty">No ${postKind ? KIND_PL[postKind].toLowerCase() : "posts"} from the last three weeks. Tick <b>Include older posts</b> to see the rest.</div>`}`
+    : `<div class="panel empty">${staff ? "Nothing posted yet." : "You haven't posted anything."} Click <b>New post</b> to send a suspense or an announcement.</div>`;
+  el.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { postKind = b.dataset.k; posts(el, det, redraw); }));
+  el.querySelector("#pold")?.addEventListener("change", (e) => { postOld = e.target.checked; posts(el, det, redraw); });
+  el.querySelectorAll("[data-trk]").forEach((b) => (b.onclick = () => el.closest("#view")?.querySelector("[data-tab=tracker]")?.click()));
   el.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = async () => { if (await postDialog(det, T("tasks").find((t) => t.id === b.dataset.ed))) redraw(); }));
   el.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
     const t = T("tasks").find((x) => x.id === b.dataset.del);
@@ -50,16 +71,20 @@ function tracker(el, det, redraw) {
   const cols = T("tasks").filter((t) => t.detachment_id === det && t.kind === "suspense" && (showOld || !t.due || t.due >= addDays(today(), -21))).sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
   const people = accountsWithTokens(det).filter((x) => cols.some((t) => aimedAt(t.audience, x.toks)))
     .filter((x) => !trFilter || x.toks.includes(trFilter));
+  const doneSet = new Set(T("task_done").map((d) => d.task_id + "|" + d.profile_id));
+  const left = (x) => cols.some((t) => aimedAt(t.audience, x.toks) && !doneSet.has(t.id + "|" + x.p.id));
+  const rows = trLeft ? people.filter(left) : people;
   const order = ["gmc", "poc", "cadre", "admin"];
   people.sort((a, b) => order.indexOf(a.p.role) - order.indexOf(b.p.role) || (a.c ? a.c.last_name : a.p.display_name).localeCompare(b.c ? b.c.last_name : b.p.display_name));
   const groups = [...new Set(accountsWithTokens(det).flatMap((x) => x.toks).filter((t) => /^(gmc|poc|cadre|as:|flt:|dir:)/.test(t)))].sort();
-  const doneSet = new Set(T("task_done").map((d) => d.task_id + "|" + d.profile_id));
   const label = (x) => (x.c ? `C/${x.c.last_name}` : x.p.display_name);
   el.innerHTML = `<div class="toolbar"><select id="trf" aria-label="Show"><option value="">Everyone</option>${groups.map((g) => `<option value="${esc(g)}"${g === trFilter ? " selected" : ""}>${esc(audLabel(g))}</option>`).join("")}</select>
+      <label class="check"><input type="checkbox" id="left"${trLeft ? " checked" : ""}> Only people with something left</label>
       <label class="check"><input type="checkbox" id="old"${showOld ? " checked" : ""}> Include suspenses due more than 3 weeks ago</label><span class="sp"></span>${cols.length ? exportButtons("tr") : ""}</div>
-    ${cols.length && people.length ? `<p class="legend"><span><span class="chip a-p">${icon("check")}</span> Done</span><span><span class="chip a-u">&nbsp;</span> Past due</span><span><span class="chip a-none">&middot;</span> Not theirs</span><span class="mut">Click a box to check it off for someone (or undo it).</span></p>
-    <div class="panel tablewrap"><table class="matrix tr-m"><thead><tr><th></th>${cols.map((t) => `<th class="ev" title="${esc(t.title)}">${esc(t.title.slice(0, 34))}${t.due ? ` · ${esc(fmtDay(t.due))}` : ""}</th>`).join("")}<th class="num">Done</th></tr></thead><tbody>
-      ${people.map((x) => {
+    ${cols.length && rows.length ? `<p class="legend tr-leg"><span><span class="chip a-p">${icon("check")}</span> Done</span><span><span class="chip a-u">&nbsp;</span> Past due</span><span><span class="chip a-none">&middot;</span> Not theirs</span><span class="mut">Click a box to check it off for someone (or undo it).</span></p>
+    <div class="panel tablewrap"><table class="matrix tr-m"><thead><tr><th></th>${cols.map((t) => { const r = people.filter((x) => aimedAt(t.audience, x.toks)), n = r.filter((x) => doneSet.has(t.id + "|" + x.p.id)).length;
+        return `<th class="tr-h" title="${esc(t.title)}"><span>${esc(t.title)}</span><small>${t.due ? `${esc(fmtDay(t.due))} · ` : ""}${n} of ${r.length}</small></th>`; }).join("")}<th class="num">Done</th></tr></thead><tbody>
+      ${rows.map((x) => {
         let n = 0, of = 0;
         const cells = cols.map((t) => {
           if (!aimedAt(t.audience, x.toks)) return `<td><span class="chip a-none">&middot;</span></td>`;
@@ -69,16 +94,17 @@ function tracker(el, det, redraw) {
         }).join("");
         return `<tr><td class="nm">${x.c ? `<a href="#/cadet/${x.c.id}">${esc(label(x))}</a>` : esc(label(x))} <span class="tag">${esc(x.c ? x.c.as_level || x.c.tier : ROLE_LABEL[x.p.role])}</span></td>${cells}<td class="num ${n < of ? "neg" : ""}"><b>${n}/${of}</b></td></tr>`;
       }).join("")}</tbody></table></div>`
-    : `<div class="panel empty">${cols.length ? "No accounts in that group." : "No suspenses to track. Post one with New post."}</div>`}
+    : `<div class="panel empty">${!cols.length ? "No suspenses to track. Post one with New post." : people.length ? "Everyone shown has checked off everything." : "No accounts in that group."}</div>`}
     <p class="note" style="margin-top:12px">Rows are accounts. A cadet shows up here once an admin makes their account and links it to their roster row (Admin &rsaquo; Accounts).</p>`;
   el.querySelector("#trf").onchange = (e) => { trFilter = e.target.value; tracker(el, det, redraw); };
   el.querySelector("#old").onchange = (e) => { showOld = e.target.checked; tracker(el, det, redraw); };
+  el.querySelector("#left").onchange = (e) => { trLeft = e.target.checked; tracker(el, det, redraw); };
   el.querySelectorAll("button[data-t]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     try { await setDone(T("tasks").find((t) => t.id === b.dataset.t), b.dataset.on === "1", b.dataset.p); tracker(el, det, redraw); } catch (e) { toast(e.message, "err"); b.disabled = false; }
   }));
   el.querySelectorAll("[data-export]").forEach((b) => (b.onclick = () => exportRows("Suspense tracker", [["Name", ...cols.map((t) => t.title + (t.due ? ` (${t.due})` : ""))],
-    ...people.map((x) => [label(x), ...cols.map((t) => (!aimedAt(t.audience, x.toks) ? "" : doneSet.has(t.id + "|" + x.p.id) ? "Done" : "Not done"))])], b.dataset.fmt, "Suspenses")));
+    ...rows.map((x) => [label(x), ...cols.map((t) => (!aimedAt(t.audience, x.toks) ? "" : doneSet.has(t.id + "|" + x.p.id) ? "Done" : "Not done"))])], b.dataset.fmt, "Suspenses")));
 }
 
 // ---------- staff to-do ----------
@@ -86,11 +112,16 @@ function todo(el, det, redraw) {
   const PR = { high: 0, normal: 1, low: 2 };
   const all = T("tasks").filter((t) => t.detachment_id === det && t.kind === "todo");
   const list = all.filter((t) => todoAll || !isDone(t)).sort((a, b) => isDone(a) - isDone(b) || (PR[a.priority || "normal"] - PR[b.priority || "normal"]) || (a.due || "9999").localeCompare(b.due || "9999"));
+  const PRI = { high: '<span class="tag bad">High priority</span>', low: '<span class="tag">Low priority</span>', normal: "" };
+  const item = (t) => `<div class="tk${isDone(t) ? " done" : ""}"><label class="tk-c"><input type="checkbox" data-done="${t.id}"${isDone(t) ? " checked" : ""} aria-label="Done: ${esc(t.title)}"><span></span></label>
+      <div class="tk-b"><div class="tk-t"><b>${esc(t.title)}</b> ${t.due ? dueTag(t, isDone(t)) : ""} ${PRI[t.priority || "normal"]}</div>
+        ${t.body ? `<div class="tk-d">${linkify(t.body)}</div>` : ""}
+        <div class="tk-m"><span class="pl-for">Owner ${audTags(t.audience)}</span>${t.link ? `<a href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">Open link</a>` : ""}${t.author_name ? `<span>${esc(t.author_name)}</span>` : ""}</div></div>
+      <div class="pl-a"><button class="btn small" data-ed="${t.id}">Edit</button></div></div>`;
+  const open = list.filter((t) => !isDone(t)), fin = list.filter((t) => isDone(t));
   el.innerHTML = `<div class="toolbar"><label class="check"><input type="checkbox" id="all"${todoAll ? " checked" : ""}> Show finished ones too</label><span class="sp"></span><span class="mut small">${plural(all.filter((t) => !isDone(t)).length, "open item")}</span></div>
-    ${list.length ? `<div class="panel tablewrap"><table class="t todo"><thead><tr><th style="width:34px">Done</th><th>Task</th><th>Priority</th><th>Owner</th><th>Due</th><th>Notes</th><th></th></tr></thead><tbody>
-      ${list.map((t) => `<tr class="${isDone(t) ? "done" : ""}"><td><input type="checkbox" data-done="${t.id}"${isDone(t) ? " checked" : ""} aria-label="Done"></td><td><b>${esc(t.title)}</b>${t.link ? ` <a class="small" href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">link</a>` : ""}</td>
-        <td><span class="tag ${t.priority === "high" ? "bad" : t.priority === "low" ? "" : "warn"}">${esc(t.priority || "normal")}</span></td><td>${audTags(t.audience)}</td><td class="nowrap">${t.due ? dueTag(t, isDone(t)) : ""}</td><td class="small">${t.body ? linkify(t.body) : ""}</td>
-        <td class="num"><button class="btn small" data-ed="${t.id}">Edit</button></td></tr>`).join("")}</tbody></table></div>`
+    ${list.length ? `<div class="panel">${open.length ? `<div class="tks">${open.map(item).join("")}</div>` : `<p class="mut" style="margin:0">Nothing open.</p>`}
+      ${fin.length ? `<h3 class="grp-l">Finished</h3><div class="tks">${fin.map(item).join("")}</div>` : ""}</div>`
       : `<div class="panel empty">No open staff to-dos. <button class="btn small" id="nt">New to-do</button></div>`}`;
   el.querySelector("#all").onchange = (e) => { todoAll = e.target.checked; todo(el, det, redraw); };
   el.querySelector("#nt")?.addEventListener("click", async () => { if (await postDialog(det, null, "todo")) redraw(); });
