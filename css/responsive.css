@@ -77,3 +77,10 @@
   .deck{gap:0}
 }
 @page{margin:12mm}
+/* Touch screens (iPads, phones): small text links and buttons get a bigger tap area, at least 24px, without
+   moving anything (padding out, the same margin back in; they have no background or border to grow). */
+@media (pointer:coarse){
+  .linkbtn,.term,a.small,.tk-m a,.wo-t,.wt-doc,.evc-d>summary,.ph-help>summary,a.no-print:not(.btn),.ph2>a,.ocn,.fold>summary{padding-block:5px;margin-block:-5px}
+  .term,.ph2>a{padding-inline:4px;margin-inline:-4px}
+  .tk-c input{inset:-8px}
+}
