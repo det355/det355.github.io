@@ -1,7 +1,7 @@
 // Inspections: score a line of cadets fast. Pick the event on the OPORD once. For each cadet everything starts
 // correct: tap only the discrepancies, mark a knowledge question they missed, then Save and next.
 // The list on the left is the roster (in flight order), minus anyone marked absent at the event.
-import { sb, S, need, stale, T, ok, isCadre, canSeeSensitive, cadetsActive, defaultDet, settingsFor, termOf, unitsFor } from "../lib/data.js";
+import { S, need, T, isCadre, canSeeSensitive, cadetsActive, defaultDet, settingsFor, termOf, unitsFor } from "../lib/data.js";
 import { esc, toast, today, fmtDay, fs, plural, by, AS_LEVELS } from "../lib/util.js";
 import { pageHead, exportRows, exportButtons, confirmDialog } from "../lib/ui.js";
 import { UNIFORMS, UNIFORM_KEYS, itemsOf, perItem, scoreOf, uniformFromText, resultPill, uniformName, marksText, DA_POINTS, Q_POINTS, QUESTIONS } from "../lib/inspect.js";
