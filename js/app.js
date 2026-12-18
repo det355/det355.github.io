@@ -153,7 +153,8 @@ function shell() {
     <div class="side-foot">
       <nav class="nav-g" aria-label="More">${more.map((k) => navLink("#/" + homeOf(k), SECTIONS[k].icon, SECTIONS[k].label, k === sec)).join("")}</nav>
       ${detSel}
-      <button class="me" id="meBtn" type="button" aria-haspopup="menu" aria-expanded="false"><span class="av" aria-hidden="true">${esc(initial())}</span><div><b>${esc(S.me.display_name)}</b><small>${esc(roleLine())}</small></div>${icon("dots")}</button>
+      ${who(`<button class="me" id="meBtn" type="button" aria-haspopup="menu" aria-expanded="false">`, `${icon("dots")}</button>`)}
+      ${who(`<div class="me me-id">`, `</div>`)}
       <div class="nav-g side-acts"><button type="button" data-tour>${icon("help")}<span>Welcome tour</span></button><a href="#/account">${icon("key")}<span>Change password</span></a><button type="button" data-signout>${icon("logout")}<span>Sign out</span></button></div>
     </div>`;
 
@@ -172,6 +173,10 @@ function shell() {
   if (had && document.activeElement === document.body) document.getElementById(had)?.focus();
   refreshBadge();
 }
+
+// Who's signed in, at the foot of the sidebar: a button that opens the account menu on a laptop; on a phone
+// (CSS shows one or the other) a plain label, since the drawer lists the menu's actions under it.
+const who = (open, close) => `${open}<span class="av" aria-hidden="true">${esc(initial())}</span><div><b>${esc(S.me.display_name)}</b><small>${esc(roleLine())}</small></div>${close}`;
 
 // The account menu and the phone drawer hand focus back to the button that opened them when they close
 // (back = true, or focus was inside them), not when focus has moved to something else that was clicked.

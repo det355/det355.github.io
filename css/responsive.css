@@ -27,8 +27,8 @@
   body.drawer .scrim{display:block;position:fixed;inset:0;background:rgba(17,20,13,.45);z-index:39}
   body.drawer{overflow:hidden}
   .side .find{display:none}
-  .side .me{pointer-events:none}
-  .side .me .ic{display:none}
+  .side #meBtn{display:none}
+  .side .me-id{display:flex}
   .side-acts{display:flex}
   .tabs.on-phone{display:flex}
   .menu{display:none}
