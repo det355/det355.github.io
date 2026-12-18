@@ -19,7 +19,7 @@ import { wirePresent } from "./meeting/presentation.js";
 import { printSlides, downloadPptx } from "./meeting/export.js";
 
 export async function render(el) {
-  await need("cadets", "events", "attendance", "evaluations", "eval_items", "discipline", "pfa_tests", "pfa_results", "weekly_reports", "det_settings", "schedule_items", "opords", "opord_events", "cadet_notes", "inspections");
+  await need("cadets", "events", "attendance", "evaluations", "eval_items", "discipline", "pfa_tests", "pfa_results", "weekly_reports", "det_settings", "schedule_items", "opords", "opord_events", "cadet_notes", "inspections", "form2s");
   if (!ws) setWs(weekStart(addDays(today(), -3)));
   const det = defaultDet();
   let X, D, counts = {}, editing = null, stack = [];
@@ -120,7 +120,7 @@ export async function render(el) {
 
   // ---- one click handler for the whole meeting
   root.addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-cadet],[data-event],[data-oe],[data-item],[data-insp],[data-bin],[data-go],[data-dr],[data-drstep],[data-edit],[data-seg],[data-step],[data-add],[data-del],#chooseDone,#addDisc");
+    const t = e.target.closest("[data-cadet],[data-event],[data-oe],[data-item],[data-f2],[data-insp],[data-bin],[data-go],[data-dr],[data-drstep],[data-edit],[data-seg],[data-step],[data-add],[data-del],#chooseDone,#addDisc");
     if (!t || !root.contains(t)) return;
     const fromDr = !!t.closest("#dr");
     const open = (v) => { if (!fromDr) stack = []; stack.push(v); drawDr(); };
@@ -131,6 +131,7 @@ export async function render(el) {
     } else if (t.dataset.event) open({ k: "event", id: t.dataset.event });
     else if (t.dataset.oe) open({ k: "oe", id: t.dataset.oe });
     else if (t.dataset.item) open({ k: "item", id: t.dataset.item, mode: evMode });
+    else if (t.dataset.f2) open({ k: "form2", id: t.dataset.f2, mode: evMode });
     else if (t.dataset.insp) open({ k: "insp", id: t.dataset.insp });
     else if (t.dataset.bin) open({ k: "bin", id: +t.dataset.bin });
     else if (t.dataset.go) go(t.dataset.go);

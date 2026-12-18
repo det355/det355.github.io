@@ -6,8 +6,9 @@ import { latestColors, pfaSummary } from "../../lib/calc.js";
 import { buildDeck } from "../../lib/pptx.js";
 import { markShort } from "../../lib/inspect.js";
 import { DEBRIEF, ws, evMode } from "./report-state.js";
-import { lines, footUnit, cdt } from "./helpers.js";
-import { autoTitle, evalWindow, sensEvals, inspData, lad, pfraTests, weekLines } from "./week.js";
+import { lines, footUnit, cdt, f2Label } from "./helpers.js";
+import { autoTitle, evalWindow, sensEvals, inspData, lad, pfraTests, weekLines, f2Data, f2Short } from "./week.js";
+import { scoreText } from "../../lib/form2ui.js";
 
 const PPTX_SRC = "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js";
 const PPTX_SRI = "sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ";
@@ -66,6 +67,10 @@ function specs(X, D) {
       return { h: a + "s", groups: [["green", "Green"], ["yellow", "Yellow"], ["red", "Red"]].filter(([k]) => g[k]).map(([k, label]) => ({ c: k, label, names: g[k].sort(by((c) => c.last_name)).map((c) => cdt(c) + (col[c.id].ev.follow_up !== "none" ? "*" : "")) })) };
     });
     out.push({ k: "evals", title: "Evaluations", boxes, note: boxes.length ? `* follow-up recommended. ${evMode === "latest" ? "Latest evaluation to date." : "Evaluations dated this week."}` : "", empty: `No evaluations ${evMode === "latest" ? "yet" : "this week"}.` });
+    const F = f2Data(X);
+    if (F.pool.length) out.push({ k: "pfra", title: F.week && F.events.length ? `Form 2s: ${F.events.join(", ")}` : "Form 2s",
+      kpis: [[F.pool.length, F.week ? "Filed this week" : "Cadets with a Form 2"], [pct((F.pool.length - F.fails.length) / F.pool.length), "Passed"], [F.fails.length, "Failed"], [f2Short(F.avg), "Average score"]],
+      cols: [{ h: "Failed", text: F.fails.map((f) => `${cdt(C[f.cadet_id])} (${scoreText(f.score)})`).join(", ") || "None" }, { h: "Most often −1", text: F.top.map(([k, n]) => `${f2Label(k)} (${n})`).join(", ") || "None" }] });
   }
   if (on("pfra")) {
     const P = pfaSummary(X.cad, pfraTests(X), T("pfa_results")), L = (c) => P.by[c.id].latest, s = X.s;

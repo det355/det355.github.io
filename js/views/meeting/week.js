@@ -6,6 +6,8 @@ import { ladderData } from "../attendance.js";
 import { opordOf, opordFor, eventsOf } from "../../lib/portal.js";
 import { ws, evMode } from "./report-state.js";
 import { lines } from "./helpers.js";
+import { CODES, CHARACTER, markOf, passes } from "../../lib/form2.js";
+import { latestBy } from "../../lib/form2ui.js";
 
 export function ctx(det) {
   const we = addDays(ws, 6), nws = addDays(ws, 7), nwe = addDays(ws, 13);
@@ -43,6 +45,27 @@ export function evStats(X, e) {
 export const autoTitle = (X) => (X.nNow != null ? `OPORD ${X.nNow} DEBRIEF & OPORD ${X.nNext ?? X.nNow + 1} WING STAFF` : "OPS DEBRIEF & WING STAFF");
 export const evalWindow = (X, mode) => (mode === "week" ? { from: ws, to: X.we } : { to: X.we });
 export const sensEvals = (X) => T("evaluations").filter((e) => X.C[e.cadet_id] && canSeeSensitive(X.C[e.cadet_id]));
+
+// Form 2s for the Evaluations slide, the same way round as the evaluations: those dated this week, or each
+// cadet's latest this semester. "Most often -1" counts the competencies marked -1 and the Leader of
+// character lines marked Fail (keyed loc:live and so on).
+export const f2Short = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + fs(Math.abs(n));
+export function f2Data(X, mode = evMode) {
+  const all = T("form2s").filter((f) => X.C[f.cadet_id] && canSeeSensitive(X.C[f.cadet_id]) && f.assess_date <= X.we);
+  const pool = mode === "week" ? all.filter((f) => f.assess_date >= ws) : Object.values(latestBy(all.filter((f) => f.assess_date >= X.termStart)));
+  const name = (f) => X.C[f.cadet_id].last_name;
+  const fails = pool.filter((f) => !passes(f.score)).sort((a, b) => a.score - b.score || name(a).localeCompare(name(b)));
+  const n = {};
+  pool.forEach((f) => {
+    CODES.forEach((c) => { if (markOf(f.marks, c) === -1) n[c] = (n[c] || 0) + 1; });
+    CHARACTER.forEach(([k]) => { if ((f.loc || {})[k] === "F") n["loc:" + k] = (n["loc:" + k] || 0) + 1; });
+  });
+  const order = [...CODES, ...CHARACTER.map(([k]) => "loc:" + k)];
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0])).slice(0, 6);
+  const avg = pool.length ? pool.reduce((s, f) => s + (+f.score || 0), 0) / pool.length : null;
+  const events = [...new Set([...pool].sort(by((f) => f.assess_date)).map((f) => f.event_label).filter(Boolean))];
+  return { pool, fails, top, avg, events, week: mode === "week" };
+}
 // Inspections staff may see (POC: GMC only), this week and this semester to date.
 export function inspData(X) {
   const all = T("inspections").filter((i) => X.C[i.cadet_id] && canSeeSensitive(X.C[i.cadet_id]) && i.inspection_date <= X.we);

@@ -7,8 +7,10 @@ import { typeOf, PMT, pmtOf, opExtras } from "../../lib/portal.js";
 import { uniformName, marksText, resultPill } from "../../lib/inspect.js";
 import { icon } from "../../lib/icons.js";
 import { ws } from "./report-state.js";
-import { nb, none } from "./helpers.js";
-import { evStats, evalWindow, sensEvals, inspData, pfraTests, bins } from "./week.js";
+import { nb, none, f2Label } from "./helpers.js";
+import { evStats, evalWindow, sensEvals, inspData, pfraTests, bins, f2Data } from "./week.js";
+import { markOf, passes } from "../../lib/form2.js";
+import { scoreText, byDate } from "../../lib/form2ui.js";
 
 const tiles = (list) => `<div class="mt-tl">${list.filter(Boolean).map(([l, b, sm, bad]) => `<div class="${bad ? "bad" : ""}"><span>${l}</span><b>${b}</b><small>${sm || ""}</small></div>`).join("")}</div>`;
 export const DRAWERS = {
@@ -23,6 +25,7 @@ export const DRAWERS = {
     const evs = sens ? T("evaluations").filter((e) => e.cadet_id === c.id && e.eval_date >= X.termStart && e.eval_date <= X.we).sort(by((e) => e.eval_date + e.created_at)).reverse() : [];
     const n = { green: 0, yellow: 0, red: 0 }; evs.forEach((e) => { const o = overallOf(e, items); if (o) n[o]++; });
     const disc = sens ? T("discipline").filter((x) => x.cadet_id === c.id && x.incident_date >= X.termStart && x.incident_date <= X.we).sort(by((x) => x.incident_date)).reverse() : [];
+    const f2s = sens ? T("form2s").filter((f) => f.cadet_id === c.id && f.assess_date >= X.termStart && f.assess_date <= X.we).sort(byDate).reverse() : [];
     const insp = sens ? T("inspections").filter((x) => x.cadet_id === c.id && x.inspection_date >= X.termStart && x.inspection_date <= X.we).sort(by((x) => x.inspection_date + x.created_at)).reverse() : [];
     const notes = sens ? T("cadet_notes").filter((x) => x.cadet_id === c.id).sort(by((x) => x.created_at)).reverse() : [];
     const counted = X.termEvs.filter((e) => e.counts && eventApplies(e, c)).sort(by((e) => e.event_date));
@@ -35,6 +38,7 @@ export const DRAWERS = {
         ["Unexcused", String(st.PT.unx + st.LLAB.unx), esc([lp && `PT: ${lp.action}`, ll && `LLAB: ${ll.action}`].filter(Boolean).join(" · ") || "None"), st.PT.unx + st.LLAB.unx > 0],
         ["PFRA", P.latest == null ? "—" : fs(P.latest), P.delta != null ? `${signed(P.delta)} since first` : P.latest == null ? "No score" : "One score", P.latest == null || P.latest < s.pfa_pass],
         sens && ["Evaluations", String(evs.length), evs.length ? `${n.green} green · ${n.yellow} yel · ${n.red} red` : "None yet", n.red > 0],
+        sens && ["Form 2s", f2s.length ? scoreText(f2s[0].score) : "—", f2s.length ? `Latest ${passes(f2s[0].score) ? "pass" : "fail"} · ${esc(f2s[0].event_label || "")} · ${f2s.length} filed` : "None yet", f2s.length > 0 && !passes(f2s[0].score)],
         sens && ["Discipline", String(disc.length), disc.length ? esc(disc[0].action || disc[0].reason || "") : "None", disc.length > 0],
         sens && ["Inspections", insp.length ? fs(+insp[0].score) : "—", insp.length ? `Latest ${insp[0].passed ? "pass" : "fail"} · ${insp.filter((x) => !x.passed).length} failed of ${insp.length}` : "None yet", insp.length > 0 && !insp[0].passed]])}
       ${counted.length ? `<h4>Attendance</h4><div class="ast-c mt-dots">${counted.map((e) => { const r = X.A[e.id + "|" + c.id], k = r ? ATT[r.status] : null; return `<button type="button" class="ast-i ${k ? k.cls : "none"}" data-event="${e.id}" title="${esc(fmtDay(e.event_date) + " · " + e.name + ": " + (k ? k.label : "Not taken") + (r && r.note ? " (" + r.note + ")" : ""))}"></button>`; }).join("")}</div>` : ""}
@@ -82,6 +86,13 @@ export const DRAWERS = {
     const hit = pool.filter((e) => ["yellow", "red"].includes((e.scores || {})[v.id])).sort(by((e) => (e.scores[v.id] === "red" ? "0" : "1") + X.C[e.cadet_id].last_name));
     return `<h3 class="nm">${esc(it ? (it.kind === "sob" ? `${it.code} ${it.label}` : it.label) : v.id)}</h3><p class="mt-eb">${it && it.kind === "sob" ? "SOB" : "Trait"} · ${v.mode === "week" ? "dated this week" : "latest to date"}</p><p class="mt-sub">${plural(hit.length, "cadet")} below green</p>
       <div data-list>${hit.map((e) => { const c = X.C[e.cadet_id], r = e.scores[v.id], cm = (e.comments || {})[v.id]; return `<div class="mt-ec" style="--c:${r === "red" ? "var(--red)" : "#E2A400"}"><p>${nb(X, c)} <span class="chip ${RATING[r].cls}">${RATING[r].label}</span> <span class="mut small">${esc(fmtDay(e.eval_date))} · ${esc(e.event_label || "")}</span></p>${cm ? `<p>${esc(cm)}</p>` : ""}</div>`; }).join("") || none("Nobody.")}</div>`;
+  },
+
+  form2(X, v) {
+    const F = f2Data(X, v.mode), loc = v.id.startsWith("loc:") ? v.id.slice(4) : null;
+    const hit = F.pool.filter((f) => (loc ? (f.loc || {})[loc] === "F" : markOf(f.marks, v.id) === -1)).sort(by((f) => X.C[f.cadet_id].last_name + f.assess_date));
+    return `<h3 class="nm">${esc(f2Label(v.id))}</h3><p class="mt-eb">Form 2 · ${F.week ? "dated this week" : "each cadet's latest this semester"}</p><p class="mt-sub">${plural(hit.length, "cadet")} ${loc ? "marked Fail" : "with a −1"}</p>
+      <div data-list>${hit.map((f) => { const cm = loc ? "" : (f.comments || {})[v.id]; return `<div class="mt-ec" style="--c:var(--red)"><p>${nb(X, X.C[f.cadet_id])} <span class="mut small">${esc(fmtDay(f.assess_date))} · ${esc(f.event_label || "")} · ${esc(f.assessor_label || "")}</span></p>${cm ? `<p>${esc(cm)}</p>` : ""}<p><a class="small" href="#/form2/${f.id}" target="_blank" rel="noopener">Open the Form 2${icon("ext")}</a></p></div>`; }).join("") || none("Nobody.")}</div>`;
   },
 
   insp(X, v) {

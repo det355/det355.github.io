@@ -88,6 +88,7 @@ SHOTS = [
   S("meeting-discipline", "poc", "meeting", js=MT("discipline"), h=860),
   S("meeting-inspections", "poc", "meeting", js=MT("inspections"), h=860),
   S("meeting-evals", "poc", "meeting", js=MT("evals") + [CL('[data-seg="ev:latest"]')], h=860),
+  S("meeting-form2", "poc", "meeting", js=MT("evals") + [CL('[data-seg="ev:week"]'), SV(".mt-f2"), "window.scrollBy(0,-90)"], h=860),
   S("meeting-pfra", "poc", "meeting", js=MT("pfra"), h=860),
   S("meeting-debrief", "poc", "meeting", js=MT("debrief"), h=860),
   S("meeting-upcoming", "poc", "meeting", js=MT("upcoming"), h=860),

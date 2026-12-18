@@ -225,9 +225,26 @@ try:
     check("Event on the OPORD" in lab and "No event" not in text(pg, "#ev"), "inspections: OPORD events only", lab[:60])
     problems(pg, "inspections")
 
+    # ---- Staff meeting: Form 2s on the Evaluations slide (week of 7 Dec: LLAB 14's five Form 2s)
+    pg.go("poc", "meeting"); pg.settle()
+    click(pg, '[data-go="evals"]', 0.5); click(pg, '[data-seg="ev:week"]', 0.5)
+    blk = text(pg, ".mt-f2")
+    blk = " ".join(blk.split())
+    check("LLAB 14" in blk and "5 Filed" in blk and "2 Failed" in blk and "+1.8 Average" in blk, "meeting: Form 2 block shows LLAB 14, 5 filed, 2 failed, average +1.8", blk[:200])
+    click(pg, '.mt-f2 [data-f2="L1"]', 0.5)
+    dr = text(pg, "#dr")
+    check("L1 Decision Making" in dr and "2 cadets with a −1" in dr and "Froze when" in dr, "meeting: a competency opens who got the −1, with the comment", dr[:200])
+    click(pg, '[data-dr="close"]', 0.3); click(pg, ".mt-f2 [data-cadet]", 0.5)
+    check("Form 2s" in text(pg, "#dr") and "Latest fail" in text(pg, "#dr"), "meeting: the cadet panel has a Form 2s tile", text(pg, "#dr")[:200])
+    click(pg, '[data-dr="close"]', 0.3); click(pg, '[data-seg="ev:latest"]', 0.5)
+    check("each cadet's latest this semester" in text(pg, ".mt-f2") and "Cadets" in text(pg, ".mt-f2"), "meeting: Latest to date counts each cadet's latest", text(pg, ".mt-f2")[:120])
+    pg.js("window.print=()=>{}; document.querySelector('#print').click()"); time.sleep(0.6)
+    check(pg.js("[...document.querySelectorAll('#printDeck > *')].some(s => /Form 2s/.test(s.innerText) && /Most often/.test(s.innerText))"), "meeting: printed slides include a Form 2s slide")
+    problems(pg, "meeting")
+
     # ---- Before the database update: nothing breaks
     miss = "missing=form2s,form2_plans,form2_setters"
-    for r in ("evals", "form2", "form2/setup", f"cadet/{CAL}", "staff", "todo"):
+    for r in ("evals", "form2", "form2/setup", f"cadet/{CAL}", "staff", "todo", "meeting"):
         pg.go("poc", r, miss); st = pg.settle()
         check(not st.get("timeout") and not pg.problems(), f"no SQL yet: #/{r} loads cleanly", "; ".join(pg.problems())[:300])
     pg.go("poc", "form2", miss); pg.settle()

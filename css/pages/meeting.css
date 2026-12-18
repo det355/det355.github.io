@@ -243,3 +243,6 @@ table.mt-t .mt-n{margin:0}
 /* status swatches keep their status color (the generic .sw rule above would gray them) */
 .sw.a-p{background:#7CC596}.sw.a-l{background:#C9D58E}.sw.a-e{background:#E9C34E}.sw.a-u{background:#C8102E}.sw.a-pe{background:#F59B5C}.sw.none{background:transparent;border:1.5px dashed var(--line)}
 .mt-col i.a-e{background:#EBC85A}.mt-col i.a-pe{background:#F59B5C}
+/* Form 2s, under the evaluations */
+.mt-f2{margin-top:22px;padding-top:18px;border-top:1px solid var(--line2)}
+.mt-f2>h3 .mut{font-weight:500}

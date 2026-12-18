@@ -6,8 +6,9 @@ import { ATT, latestColors, pfaSummary, attendanceStats, belowGoal } from "../..
 import { markShort } from "../../lib/inspect.js";
 import { icon } from "../../lib/icons.js";
 import { SECTIONS, TITLE, EDITABLE, DEBRIEF, ws, at, evMode, attTab, choosing, logged } from "./report-state.js";
-import { lines, footUnit, nb, none, ul } from "./helpers.js";
-import { evStats, autoTitle, evalWindow, sensEvals, inspData, lad, pfraTests, weekLines, roadParts, heads, bins } from "./week.js";
+import { lines, footUnit, nb, none, ul, f2Label } from "./helpers.js";
+import { evStats, autoTitle, evalWindow, sensEvals, inspData, lad, pfraTests, weekLines, roadParts, heads, bins, f2Data, f2Short } from "./week.js";
+import { scoreText } from "../../lib/form2ui.js";
 
 // The sections in this week's meeting: the overview always, the rest unless left out.
 export const shown = (D) => SECTIONS.filter(([k]) => k === "overview" || !D.skip.includes(k));
@@ -153,13 +154,21 @@ export const SECTION_VIEWS = {
     const lab = Object.fromEntries(items.map((i) => [i.code, i.kind === "sob" ? `${i.code} ${i.label}` : i.label]));
     const top = Object.entries(f).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const noEval = evMode === "latest" ? cad.filter((c) => c.tier === "GMC" && !col[c.id]).sort(by((c) => c.last_name)) : [];
+    // Form 2s, under the evaluations.
+    const F = f2Data(X), pass = F.pool.length - F.fails.length;
+    const f2 = `<div class="mt-blk mt-f2"><h3>Form 2s <span class="mut">${F.pool.length ? esc(F.week ? F.events.join(", ") : "each cadet's latest this semester") : ""}</span></h3>
+      ${F.pool.length ? `<div class="mt-k"><div><b>${F.pool.length}</b><span>${F.week ? "Filed" : "Cadets"}</span></div><div><b>${pct(pass / F.pool.length)}</b><span>Passed</span></div><div class="${F.fails.length ? "bad" : ""}"><b>${F.fails.length}</b><span>Failed</span></div><div><b>${f2Short(F.avg)}</b><span>Average score</span></div></div>
+      <div class="mt-two"><div><div class="mt-blk"><h3>Failed <span class="mut">${F.fails.length}</span></h3>${F.fails.length ? `<div data-list>${F.fails.map((f) => nb(X, X.C[f.cadet_id], ` <small>${scoreText(f.score)}</small>`, "r")).join("")}</div>` : none("Everyone passed.")}</div></div>
+        <div><div class="mt-blk"><h3>Most often −1</h3>${F.top.length ? `<div class="mt-items">${F.top.map(([k, n]) => `<button type="button" class="mt-item" data-f2="${esc(k)}"><span>${esc(f2Label(k))}</span><b>${n}</b></button>`).join("")}</div>` : none("No −1s.")}</div></div></div>
+      <p class="mt-cap">+1 or better passes. Click a name for the cadet, or a competency for who got a −1.</p>`
+      : none(F.week ? "No Form 2s dated this week." : "No Form 2s this semester yet.")}</div>`;
     return {
       title: "Evaluations", sub: evMode === "week" ? `Dated ${fmtDay(ws)} to ${fmtDay(X.we)}` : `Each cadet's latest through ${fmtDay(X.we)}`, tools: seg,
       body: boxes ? `<div class="mt-evw"><div class="mt-evb">${boxes}</div>
         <aside class="mt-blk"><h3>Most often below green</h3>${top.length ? `<div class="mt-items">${top.map(([k, n]) => `<button type="button" class="mt-item" data-item="${esc(k)}"><span>${esc(lab[k] || k)}</span><b>${n}</b></button>`).join("")}</div>` : none("Everything rated was green.")}
         ${noEval.length ? `<details class="mt-more"><summary>${plural(noEval.length, "GMC cadet")} with no evaluation yet</summary><div data-list>${noEval.map((c) => nb(X, c)).join("")}</div></details>` : ""}</aside></div>
-        <p class="mt-cap">* follow-up recommended. Click a name for that cadet's evaluations, or an item for who struggled with it.</p>`
-        : none(evMode === "week" ? "No evaluations dated this week. Switch to Latest to date to see everyone." : "No evaluations yet."),
+        <p class="mt-cap">* follow-up recommended. Click a name for that cadet's evaluations, or an item for who struggled with it.</p>${f2}`
+        : none(evMode === "week" ? "No evaluations dated this week. Switch to Latest to date to see everyone." : "No evaluations yet.") + f2,
     };
   },
 

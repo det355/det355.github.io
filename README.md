@@ -818,7 +818,7 @@ The rail on the left lists the sections, with a badge for anything that needs at
 | 03 | **Attendance** | Three views. *Ladder*: unexcused PT and LLAB rungs, with each cadet in place. *This week*: each event's breakdown. *Semester*: absences at every event, plus who is below the 90% goal. | A name for the cadet drawer; a bar for the cadets behind it |
 | 04 | **Discipline** | This week's entries, and repeat names this semester | A name. *Log an entry* adds one without leaving the meeting. |
 | 05 | **Inspections** | Inspected, passed, failed and average score this week; who failed this week; who has failed more than once this semester; the most common discrepancies | A name for the cadet drawer; a discrepancy for everyone marked down on it |
-| 06 | **Evaluations** | Green / yellow / red by AS level, *dated this week* or *latest to date*, and the SOBs most often rated below green | A name for their evaluations; an SOB for who struggled with it and what evaluators wrote |
+| 06 | **Evaluations** | Green / yellow / red by AS level, *dated this week* or *latest to date*, and the SOBs most often rated below green. Under them, **Form 2s** the same way round (those dated this week, or each cadet's latest this semester): filed, passed, failed, average score, who failed, and the competencies most often marked −1 (Leader of character Fails included) | A name for their evaluations; an SOB for who struggled with it and what evaluators wrote; a Form 2 competency for who got the −1, the assessor's comment and a link to the Form 2 |
 | 07 | **PFRA** | Average, how many have a score, how many are below the cutoff or top; a histogram; the below-cutoff and most-improved lists | A bar for the cadets in it; a name for their history |
 | 08 | **Ops debrief** | Week's events, plus typed strengths, weaknesses, lessons learned / action items, highlights, GMC SOB evaluation and wellness | Event names |
 | 09 | **AARs** | One card per after-action report | |
@@ -841,6 +841,8 @@ The rail on the left lists the sections, with a badge for anything that needs at
 
 ![Evaluations section](docs/screenshots/meeting-evals.jpg)
 
+![Form 2s on the Evaluations section](docs/screenshots/meeting-form2.jpg)
+
 ![PFRA section](docs/screenshots/meeting-pfra.jpg)
 
 ![Ops debrief](docs/screenshots/meeting-debrief.jpg)
@@ -853,7 +855,7 @@ The rail on the left lists the sections, with a badge for anything that needs at
 
 Click any **cadet name** and a drawer slides in with their semester at a glance:
 
-- PT, LLAB and unexcused counts, PFRA, evaluations, inspections and discipline.
+- PT, LLAB and unexcused counts, PFRA, evaluations, their latest Form 2, inspections and discipline.
 - An attendance strip, one square per event.
 - Their latest three evaluations (*did well* and *focus on*) and latest three inspections.
 - Discipline and observations.
@@ -897,7 +899,7 @@ Under **More**:
 
 - **Choose sections** hides sections you don't need this week. It's remembered for that week.
 - **Download PowerPoint** builds a .pptx of the shown sections, if wing wants slides.
-- **Print slides / save as PDF** prints one section per page.
+- **Print slides / save as PDF** prints one section per page. Both add a **Form 2s** slide after Evaluations when there are Form 2s to show.
 
 ![Meeting More menu](docs/screenshots/meeting-menu.jpg)
 
