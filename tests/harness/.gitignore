@@ -1,0 +1,12 @@
+# Rebuilt by sync.py, setup.sh and the data generator: never commit them.
+site/js/
+site/css/
+site/img/
+site/index.html
+unit/js/
+gen/out/
+gen/work/
+shots/
+snap/
+*.log
+__pycache__/
