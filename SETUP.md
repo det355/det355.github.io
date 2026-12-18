@@ -58,18 +58,6 @@ The repo is set to publish with GitHub Pages from the `main` branch. If it isn't
 
 An account marked **all detachments** (for the commander) can switch between detachments or see both together. Everyone else sees only their own detachment.
 
-## A test database (optional)
-
-A second, free Supabase project with made-up cadets, for trying out features without touching real records. Admins switch to it from **Admin** → **Settings** → **Open the test database**, or by adding `?test=1` after the site's address (`?test=0` goes back). A yellow and black striped bar shows on every page while it's on, and the browser tab title starts with TEST. Only that browser switches, and each database has its own logins.
-
-1. Create another **New project** on Supabase, for example `tiger-hq-test`.
-2. In its SQL Editor, run every file in `supabase/migrations/` oldest first, as in step 1. Then create its first admin as in step 2. A test admin can have the same username as your real one, but it's a separate account.
-3. Load made-up data if you want some. Never load it into the real project.
-4. Turn off public sign-ups for it too, as in step 3.
-5. Copy its **Project URL** and **publishable** key into `TEST_SUPABASE_URL` and `TEST_SUPABASE_KEY` in [`js/config.js`](js/config.js). Commit.
-
-When a change needs a database update, run the new file on both projects.
-
 ## Updating the site later
 
 Change files, commit and push; GitHub Pages republishes in about a minute. If a change needs the database too, add a new file in `supabase/migrations/` and run it in the SQL Editor once.

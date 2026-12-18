@@ -3,21 +3,9 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { CONFIG } from "../config.js";
 import { esc } from "./util.js";
 
-// The test database (CONFIG.TEST_*): this browser uses it once switched on (Admin > Settings, or ?test=1 after the
-// address; ?test=0 or the bar's button switches back). Its sign-in is kept apart from the real site's.
-const DB_KEY = "tigerhq-db";
-export const TEST_READY = !!(CONFIG.TEST_SUPABASE_URL && CONFIG.TEST_SUPABASE_KEY);
-const keepDb = (test) => { try { test ? localStorage.setItem(DB_KEY, "test") : localStorage.removeItem(DB_KEY); } catch { /* private mode */ } };
-if (typeof location !== "undefined" && /[?&]test=/.test(location.search || "")) {
-  const u = new URLSearchParams(location.search), q = u.get("test");
-  if (q !== null) { keepDb(q === "1" && TEST_READY); u.delete("test"); history.replaceState(null, "", location.pathname + (String(u) ? "?" + u : "") + location.hash); }
-}
-export const TEST_MODE = TEST_READY && (() => { try { return localStorage.getItem(DB_KEY) === "test"; } catch { return false; } })();
-export function setTestMode(on) { keepDb(on && TEST_READY); location.hash = "#/"; location.reload(); }
-
-export const sb = TEST_MODE
-  ? createClient(CONFIG.TEST_SUPABASE_URL, CONFIG.TEST_SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "tigerhq-auth-test" } })
-  : createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "tigerhq-auth" } });
+export const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: "tigerhq-auth" },
+});
 
 export const S = {
   missing: {},       // tables and functions the database doesn't have yet (SQL update not run)

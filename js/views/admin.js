@@ -1,4 +1,4 @@
-import { sb, S, need, stale, T, ok, settingsFor, saveSettings, DEFAULT_SETTINGS, ROLE_LABEL, detName, termsFor, termOf, guessTerm, unitsFor, TEST_READY, TEST_MODE, setTestMode } from "../lib/data.js";
+import { sb, S, need, stale, T, ok, settingsFor, saveSettings, DEFAULT_SETTINGS, ROLE_LABEL, detName, termsFor, termOf, guessTerm, unitsFor } from "../lib/data.js";
 import { esc, toast, by, download, toCSV, today, addDays, weekStart, fmtDayY, matchCadet } from "../lib/util.js";
 import { pageHead, editDialog, confirmDialog } from "../lib/ui.js";
 import { icon } from "../lib/icons.js";
@@ -306,17 +306,6 @@ function parseLocation(text, tzText) {
   return { lat: +lat.toFixed(5), lon: +lon.toFixed(5), tz };
 }
 
-// The test database: a second Supabase project with made-up data (js/config.js, TEST_*). Switching changes only
-// this browser, and each database has its own sign-in.
-function testDb() {
-  const body = TEST_MODE
-    ? `<p class="note">You're on the <b>test database</b>: made-up cadets and records for trying things out. Nothing here touches the real site.</p><div class="toolbar"><button class="btn" type="button" data-db="real">Back to the real site</button></div>`
-    : TEST_READY
-      ? `<p class="note">A separate copy of the site with made-up cadets, for trying out features without touching real records. It has its own logins, and switching changes only this browser. You can also open it with <code>?test=1</code> after the site's address.</p><div class="toolbar"><button class="btn" type="button" data-db="test">Open the test database</button></div>`
-      : `<p class="note">Not set up. A test database is a second, free Supabase project with made-up data for trying out features. The steps are in SETUP.md under "A test database".</p>`;
-  return `<div class="panel section testdb-p"><h2>Test database</h2>${body}</div>`;
-}
-
 function settings(el, redraw) {
   el.innerHTML = S.dets.map((d) => {
     const s = settingsFor(d.id), loc = s.location;
@@ -333,7 +322,7 @@ function settings(el, redraw) {
       <label class="f wide">Unexcused LLAB ladder<textarea name="ladder_llab">${esc(lad(s.ladder_llab))}</textarea></label>
       <label class="f wide">Standard flight positions <span class="mut">name | how many, one per line. Each flight commander can change their own flight's list.</span><textarea name="positions" style="min-height:160px">${esc(unitsFor(d.id).positions.map((x) => `${x.name} | ${x.slots}`).join("\n"))}</textarea></label>
     </div><div class="toolbar"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-reset>Back to defaults</button></div></form>`;
-  }).join("") + testDb() + `<datalist id="tzs">${(Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : []).map((z) => `<option value="${z}">`).join("")}</datalist>`;
+  }).join("") + `<datalist id="tzs">${(Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : []).map((z) => `<option value="${z}">`).join("")}</datalist>`;
   const parsePos = (t) => [...new Set(t.split(/\n/).map((x) => x.trim()).filter(Boolean))].map((l) => { const [n, k] = l.split("|"); return { name: n.trim().slice(0, 60), slots: Math.min(6, Math.max(1, parseInt(k, 10) || 1)) }; }).filter((x) => x.name);
   // "3 | Letter of counseling": a line without a number first would apply from the first absence, so it's refused.
   const parseLad = (t) => t.split(/\n/).filter((l) => l.trim()).map((l) => {
@@ -357,7 +346,6 @@ function settings(el, redraw) {
       if (await confirmDialog("Go back to the default settings?", "The cutoffs, both unexcused ladders and the standard flight positions go back to the defaults. Semesters, To-do owners and the location stay.", "Use defaults")) save((data) => ({ ...DEFAULT_SETTINGS, units: { ...(data.units || {}), positions: undefined } }));
     };
   });
-  el.querySelector("[data-db]")?.addEventListener("click", (e) => setTestMode(e.currentTarget.dataset.db === "test"));
   el.querySelectorAll("[data-newterm]").forEach((b) => (b.onclick = () => newSemester(Number(b.dataset.newterm), redraw)));
   const termAt = (key) => { const [det, start] = key.split("|"), id = Number(det); return [id, termsFor(id).find((x) => x.start === start)]; };
   el.querySelectorAll("[data-edterm]").forEach((b) => (b.onclick = () => { const [id, t] = termAt(b.dataset.edterm); if (t) editSemester(id, t, redraw); }));

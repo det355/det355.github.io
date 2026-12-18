@@ -92,15 +92,3 @@ a.card:hover{border-color:var(--line-strong)}
 .card h3{font:650 16px/1.3 var(--sans);margin:0 0 6px}
 .empty{padding:28px;text-align:center;color:var(--ink2)}
 .empty .ic{display:block;margin:0 auto 10px;width:26px;height:26px;color:var(--muted)}
-
-/* The test database: a striped bar across the top of every page, sign-in included. */
-body.testdb{--testh:36px;padding-top:var(--testh)}
-body.testdb .side,body.testdb .top{top:var(--testh)}
-.testbar{position:fixed;inset:0 0 auto 0;height:var(--testh);z-index:80;display:flex;align-items:center;justify-content:center;padding:0 8px;background:repeating-linear-gradient(-45deg,#F6C200 0 12px,#17170F 12px 24px);font:600 13px/1.2 var(--sans)}
-.testbar>span{display:flex;align-items:center;gap:10px;min-width:0;background:#F6C200;color:#17170F;padding:4px 4px 4px 12px;border-radius:6px;box-shadow:0 0 0 2px #17170F}
-.testbar b{text-transform:uppercase;letter-spacing:.07em;white-space:nowrap}
-.testbar .tb-x{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.testbar button{font:inherit;background:#17170F;color:#F6C200;border:0;border-radius:4px;padding:5px 9px;cursor:pointer;white-space:nowrap}
-.testbar button:focus-visible{outline:2px solid #17170F;outline-offset:2px}
-@media (max-width:620px){.testbar .tb-x{display:none}}
-@media print{body.testdb{padding-top:0}.testbar{position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact}}

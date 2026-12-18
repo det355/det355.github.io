@@ -1021,8 +1021,6 @@ Each semester in the list shows its dates and how many events it has:
   - **Remove the semester only.** Nothing else goes. Its events and records count with the semester before it.
   - **Delete the semester and everything in it.** It lists what will go first: events and their attendance, OPORDs, schedule lines, evaluations, Form 2s, inspections, discipline, PFRA tests, flight rotations, weekly reports, to-dos and taskings dated in it, and ranking cycles with its name as their Term. Then you type the semester's name to confirm. Cadets, accounts, the org chart and resources stay. This one needs `supabase/migrations/20261218000000_semester_delete.sql` run once.
 
-**Test database.** If the detachment has set one up (see "A test database" in [SETUP.md](SETUP.md)), **Open the test database** switches this browser to a separate copy of the site with made-up cadets, so you can try features without touching real records. A yellow and black striped bar shows on every page while it's on, with **Back to the real site**. Test logins are separate from real ones.
-
 ![Semesters](docs/screenshots/admin-semesters.jpg)
 
 **Detachment settings:**

@@ -1,6 +1,6 @@
 // App shell: sign-in, the menu (a sidebar on laptops; a tab bar and a drawer on phones), and routing.
 import { CONFIG } from "./config.js";
-import { sb, S, T, need, loadMe, signIn, signOut, resetCache, authLost, isStaff, isAdmin, isMember, onDuty, multiDet, setDet, defaultDet, ROLE_LABEL, TEST_MODE, setTestMode } from "./lib/data.js";
+import { sb, S, T, need, loadMe, signIn, signOut, resetCache, authLost, isStaff, isAdmin, isMember, onDuty, multiDet, setDet, defaultDet, ROLE_LABEL } from "./lib/data.js";
 import { esc, $, today } from "./lib/util.js";
 import { openFinder, setPages } from "./lib/finder.js";
 import { jobsAccess } from "./lib/jobs.js";
@@ -70,15 +70,8 @@ const UNIT_SHORT = [CONFIG.UNIT_LINE.replace(/^AFROTC\s+Detachment\s+/i, "Det ")
 // The unit patch heads the menu on every page, and the sign-in page.
 const PATCH = (cls) => `<img class="${cls}" src="img/unit-patch.png" alt="" width="522" height="600">`;
 const BRAND = `<a class="brand" href="#/">${PATCH("patch")}<span><b>${esc(CONFIG.SITE_NAME)}</b><small>${esc(UNIT_SHORT)}</small></span></a>`;
-// Tab titles end with the site's name; on the test database they start with TEST.
-const SITE = TEST_MODE ? `TEST · ${CONFIG.SITE_NAME}` : CONFIG.SITE_NAME;
+const SITE = CONFIG.SITE_NAME;
 document.title = SITE;
-// The test database gets a striped bar on every page, sign-in included, so nobody takes it for the real site.
-if (TEST_MODE) {
-  document.body.classList.add("testdb");
-  document.body.insertAdjacentHTML("afterbegin", `<div class="testbar" role="status"><span><b>Test database</b><span class="tb-x">Made-up data. Nothing here touches the real site.</span><button type="button" data-realdb>Back to the real site</button></span></div>`);
-  document.querySelector("[data-realdb]").onclick = () => setTestMode(false);
-}
 $("#footUnit").innerHTML = `<b>${esc(CONFIG.SITE_NAME)}</b> · ${esc(CONFIG.UNIT_LINE)}`;
 
 // "#/flights?f=A%26B" is the flights page with f = "A&B": the query is split before anything is decoded.
@@ -264,8 +257,8 @@ function loginView() {
       ${SHARK}
     </section>
     <section class="gate-form"><div class="login">
-      <h1>${TEST_MODE ? "Sign in to the test database" : "Sign in"}</h1>
-      <p class="sub">${TEST_MODE ? "Test logins are separate from the real site's. Your real account works here only if an admin made it here too." : "Use the username and password your admin gave you."}</p>
+      <h1>Sign in</h1>
+      <p class="sub">Use the username and password your admin gave you.</p>
       <form id="loginForm" autocomplete="on">
         <label class="f">Username<input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
         <label class="f">Password<input type="password" name="password" autocomplete="current-password" required></label>
